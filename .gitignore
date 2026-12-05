@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+.env*
+!.env.example
+*.local
+*.log
+*.tsbuildinfo
+.DS_Store
+.vscode/
+.aws/
+.agents/
+.codex/
+backups/
