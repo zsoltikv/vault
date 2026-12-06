@@ -1,4 +1,4 @@
-import { OwnerAccess } from "../auth/OwnerAccess";
+import type { ReactNode } from "react";
 import {
   Aperture,
   Clapperboard,
@@ -13,7 +13,7 @@ const shelves = [
   { title: "Games", label: "Game collection", Icon: Gamepad2 },
 ];
 
-export function LaunchScreen() {
+export function LaunchScreen({ children }: { children: ReactNode }) {
   return (
     <div className="shell">
       <header className="mast flex items-center justify-between">
@@ -40,7 +40,7 @@ export function LaunchScreen() {
               A private collection for the films, series, and games that stay
               with you.
             </p>
-            <OwnerAccess />
+            {children}
           </div>
           <div className="print" aria-hidden="true">
             <div className="stars" />

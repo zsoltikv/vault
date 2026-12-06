@@ -1,6 +1,6 @@
 # VAULT
 
-Your media. Your universe. A private, single-owner media archive in development. Phase 2 adds an optional owner-only Supabase archive to the public-safe launch screen. See [Supabase setup](docs/SUPABASE_SETUP.md) before enabling authentication.
+Your media. Your universe. A private, single-owner media archive in development. Phase 3 adds a cinematic, owner-only dashboard and searchable movie, TV and game collections to the secure Supabase foundation. See [Supabase setup](docs/SUPABASE_SETUP.md) before enabling authentication.
 
 ## Run locally
 
@@ -26,7 +26,7 @@ On Linux the Playwright system dependencies may require administrator access or 
 
 ## Publish
 
-In GitHub Settings → Pages, select GitHub Actions. The workflow validates pull requests and main, and publishes only a validated main artifact. Expected project URL: https://zsoltikv.github.io/vault/. Do not include private data in the public build. Use fragment navigation for future screens; GitHub Pages does not provide arbitrary route rewrites.
+In GitHub Settings → Pages, select GitHub Actions. The workflow validates pull requests and main, and publishes only a validated main artifact. Expected project URL: https://zsoltikv.github.io/vault/. Do not include private data in the public build. Private screens use fragment navigation; GitHub Pages does not provide arbitrary route rewrites.
 
 ## Project guide
 

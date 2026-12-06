@@ -1,5 +1,4 @@
-import { LaunchScreen } from "../features/launch/LaunchScreen";
-
+import { OwnerAccess } from "../features/auth/OwnerAccess";
 export function App() {
-  return <LaunchScreen />;
+  return <OwnerAccess />;
 }

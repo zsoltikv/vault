@@ -1,3 +1,5 @@
+import { LaunchScreen } from "../launch/LaunchScreen";
+import { Archive } from "../archive/Archive";
 import { useEffect, useState } from "react";
 import { LockKeyhole } from "lucide-react";
 import { client, beginSignIn, finishRedirect } from "../../services/client";
@@ -61,81 +63,84 @@ export function OwnerAccess() {
       setActionError(true);
     }
   }
+  const signOut = () =>
+    act(async () => {
+      const { error } = await client!.auth.signOut({ scope: "local" });
+      if (error) throw error;
+    });
+  if (view.state === "owner")
+    return (
+      <Archive
+        entries={view.entries}
+        seasons={view.seasons}
+        signOut={signOut}
+        actionError={actionError}
+      />
+    );
   if (!client)
     return (
-      <div className="access">
-        <LockKeyhole size={17} />
-        <div>
-          <strong>Owner access is not configured.</strong>
-          <p>Foundation preview · No private data is connected.</p>
+      <LaunchScreen>
+        <div className="access">
+          <LockKeyhole size={17} />
+          <div>
+            <strong>Owner access is not configured.</strong>
+            <p>Foundation preview · No private data is connected.</p>
+          </div>
         </div>
-      </div>
+      </LaunchScreen>
     );
   return (
-    <section className="access" aria-label="Owner access">
-      <LockKeyhole size={17} />
-      <div aria-live="polite">
-        {view.state === "loading" && <p>Opening your archive…</p>}
-        {view.state === "signed-out" && (
-          <>
-            <strong>Owner access</strong>
-            <p>Sign in to open your private collection.</p>
-          </>
-        )}
-        {view.state === "expired" && (
-          <p>Your session has expired. Sign in again.</p>
-        )}
-        {view.state === "denied" && (
-          <p>This account does not have access to VAULT.</p>
-        )}
-        {view.state === "error" && (
-          <>
-            <p>Your archive could not be loaded.</p>
-            <button onClick={() => retry((n) => n + 1)}>Try again</button>
-          </>
-        )}
-        {view.state === "owner" && (
-          <>
-            <strong>Your private archive</strong>
-            {view.titles.length ? (
-              <>
-                <p>Recently added</p>
-                <ol>
-                  {view.titles.map((title, index) => (
-                    <li key={index}>{title}</li>
-                  ))}
-                </ol>
-              </>
-            ) : (
-              <p>Your collection is empty.</p>
-            )}
-          </>
-        )}
-        {(view.state === "expired" || view.state === "signed-out") && (
-          <button onClick={() => void act(beginSignIn)}>
-            Continue with GitHub
-          </button>
-        )}
-        {view.state !== "signed-out" && view.state !== "loading" && (
-          <button
-            onClick={() =>
-              void act(async () => {
-                const { error } = await client!.auth.signOut({
-                  scope: "local",
-                });
-                if (error) throw error;
-              })
-            }
-          >
-            Sign out
-          </button>
-        )}
-        {actionError && (
-          <p role="alert">
-            The account request did not finish. Please try again.
-          </p>
-        )}
-      </div>
-    </section>
+    <LaunchScreen>
+      <section className="access" aria-label="Owner access">
+        <LockKeyhole size={17} />
+        <div aria-live="polite">
+          {view.state === "loading" && (
+            <p className="skeleton">Opening your archive…</p>
+          )}
+          {view.state === "signed-out" && (
+            <>
+              <strong>Owner access</strong>
+              <p>Sign in to open your private collection.</p>
+            </>
+          )}
+          {view.state === "expired" && (
+            <p>Your session has expired. Sign in again.</p>
+          )}
+          {view.state === "denied" && (
+            <p>This account does not have access to VAULT.</p>
+          )}
+          {view.state === "error" && (
+            <>
+              <p>Your archive could not be loaded.</p>
+              <button onClick={() => retry((n) => n + 1)}>Try again</button>
+            </>
+          )}
+          {(view.state === "expired" || view.state === "signed-out") && (
+            <button onClick={() => void act(beginSignIn)}>
+              Continue with GitHub
+            </button>
+          )}
+          {view.state !== "signed-out" && view.state !== "loading" && (
+            <button
+              onClick={() =>
+                void act(async () => {
+                  const { error } = await client!.auth.signOut({
+                    scope: "local",
+                  });
+                  if (error) throw error;
+                })
+              }
+            >
+              Sign out
+            </button>
+          )}
+          {actionError && (
+            <p role="alert">
+              The account request did not finish. Please try again.
+            </p>
+          )}
+        </div>
+      </section>
+    </LaunchScreen>
   );
 }

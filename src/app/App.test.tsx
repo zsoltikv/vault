@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { App } from "./App";
+vi.mock("../services/client", () => ({ client: null }));
 
 it("presents a preview of the three collection spaces, not a signed-in library", () => {
   const html = renderToStaticMarkup(<App />);

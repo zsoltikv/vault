@@ -3,7 +3,7 @@ export type MediaState =
   | { kind: "tv"; status: "Watchlist" | "Watching" | "Completed" }
   | { kind: "game"; status: "Wishlist" | "Backlog" | "Playing" | "Completed" };
 
-type Entry = MediaState & {
+export type Entry = MediaState & {
   id: string;
   title: string;
   added_at: string;

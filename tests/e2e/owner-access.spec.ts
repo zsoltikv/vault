@@ -47,7 +47,15 @@ async function providerFixture(
       }
     } else if (path.endsWith("/collection_entries")) {
       reads++;
-      body = [{ title: "Synthetic archive title" }];
+      body = [
+        {
+          id: "fixture",
+          kind: "movie",
+          title: "Synthetic archive title",
+          status: "Watched",
+          added_at: "2000-01-01T00:00:00Z",
+        },
+      ];
     } else if (path.endsWith("/logout")) body = {};
     else throw new Error("Unexpected fixture request: " + path);
     return route.fulfill({ status, json: body });
@@ -83,6 +91,7 @@ test("owner restoration reads from the server after reload and fresh login after
   await login(page);
   await expect(page.getByText("Synthetic archive title")).toBeVisible();
   expect(reads()).toBeGreaterThanOrEqual(3);
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(
     page.getByRole("button", { name: "Continue with GitHub" }),
@@ -112,3 +121,106 @@ for (const expired of [false, true]) {
     },
   );
 }
+test("archive navigation, filters, keyboard detail and search", async ({
+  page,
+  context,
+}, info) => {
+  await providerFixture(context, true);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await login(page);
+  await expect(
+    page.getByRole("heading", { name: "Recently added" }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("dashboard.png"),
+    fullPage: true,
+  });
+  await page
+    .getByRole("navigation")
+    .getByRole("link", { name: "Movies" })
+    .click();
+  await page.getByRole("button", { name: "Watchlist", exact: true }).click();
+  await expect(page.getByText("No titles in this view.")).toBeVisible();
+  await page.getByRole("button", { name: "Watched", exact: true }).click();
+  const card = page.getByRole("button", { name: /Synthetic archive title/ });
+  await card.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(card).toBeFocused();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByRole("searchbox").fill("missing");
+  await expect(page.getByText("No matching titles.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page
+    .getByRole("navigation")
+    .getByRole("link", { name: "Games" })
+    .click();
+  await expect(page.getByText("No titles in this view.")).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Games", exact: true }),
+  ).toBeVisible();
+  expect(
+    await page
+      .locator("article")
+      .evaluate((el) => getComputedStyle(el).animationName),
+  ).toBe("none");
+  for (const [width, height] of [
+    [820, 1180],
+    [667, 375],
+    [320, 568],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  }
+});
+test("empty archive shows real zeros, not invented titles", async ({
+  page,
+  context,
+}) => {
+  await providerFixture(context, true);
+  await context.route("**/rest/v1/collection_entries?**", (route) =>
+    route.fulfill({ json: [] }),
+  );
+  await login(page);
+  await expect(
+    page.getByText("Your archive is empty. Saved titles will appear here."),
+  ).toBeVisible();
+  await expect(page.locator(".metrics b")).toHaveText(["0", "0", "0"]);
+});
+test("TV detail displays stored season-level progress", async ({
+  page,
+  context,
+}) => {
+  await providerFixture(context, true);
+  await context.route("**/rest/v1/collection_entries?**", (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: "fixture-tv",
+          kind: "tv",
+          title: "Test series",
+          status: "Watching",
+        },
+      ],
+    }),
+  );
+  await context.route("**/rest/v1/season_progress?**", (route) =>
+    route.fulfill({
+      json: [{ entry_id: "fixture-tv", season_number: 2, watched: true }],
+    }),
+  );
+  await login(page);
+  await page
+    .getByRole("navigation")
+    .getByRole("link", { name: "TV Shows" })
+    .click();
+  await page.getByRole("button", { name: "Test series Watching" }).click();
+  await expect(page.getByText("Season 2 · Watched")).toBeVisible();
+});
