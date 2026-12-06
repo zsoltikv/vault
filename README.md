@@ -31,3 +31,5 @@ In GitHub Settings → Pages, select GitHub Actions. The workflow validates pull
 ## Project guide
 
 [Requirements](docs/PROJECT_SPEC.md) · [Architecture](docs/ARCHITECTURE.md) · [Design](docs/DESIGN_SYSTEM.md) · [Roadmap](docs/ROADMAP.md) · [Progress](docs/PROGRESS.md) · [Contributor instructions](AGENTS.md)
+
+[TMDB backend setup and verification](docs/TMDB_SETUP.md) is optional and separate from the Pages deployment. The current UI does not require the catalog backend.

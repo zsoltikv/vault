@@ -1,3 +1,4 @@
+import type { Details } from "../../supabase/functions/tmdb/contracts";
 export type MediaState =
   | { kind: "movie"; status: "Watchlist" | "Watched" }
   | { kind: "tv"; status: "Watchlist" | "Watching" | "Completed" }
@@ -20,6 +21,27 @@ export type Database = {
   public: {
     Tables: {
       collection_entries: Table<Entry>;
+      tmdb_metadata: Table<{
+        entry_id: string;
+        kind: "movie" | "tv";
+        provider: "tmdb";
+        external_id: string;
+        original_title: string | null;
+        release_date: string | null;
+        overview: string | null;
+        runtime: number | null;
+        poster_path: string | null;
+        backdrop_path: string | null;
+        genres: Details["genres"];
+      }>;
+      tmdb_seasons: Table<{
+        entry_id: string;
+        kind: "tv";
+        season_number: number;
+        name: string | null;
+        poster_path: string | null;
+        episode_count: number | null;
+      }>;
       external_identifiers: Table<{
         entry_id: string;
         kind: MediaState["kind"];
@@ -43,6 +65,10 @@ export type Database = {
     };
     Views: Record<never, never>;
     Functions: {
+      save_tmdb_details: {
+        Args: { p_details: Details; p_status: string | null };
+        Returns: string;
+      };
       is_vault_owner: { Args: Record<never, never>; Returns: boolean };
       add_collection_entry: {
         Args: {

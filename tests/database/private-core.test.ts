@@ -135,3 +135,80 @@ it("denies anonymous and other authenticated users on all collection tables", as
     ),
   ).toEqual([{ allowed: false }]);
 });
+
+it("upgrades the existing archive; metadata refresh leaves status and season progress untouched", async () => {
+  await asRole(
+    "authenticated",
+    owner,
+    "select public.add_collection_entry('movie','Legacy fixture','Watched','test','legacy')",
+  );
+  await db.exec(
+    await readFile(
+      "supabase/migrations/202612060001_tmdb_metadata.sql",
+      "utf8",
+    ),
+  );
+  expect(
+    await asRole(
+      "authenticated",
+      owner,
+      "select status from collection_entries where primary_external_id='legacy'",
+    ),
+  ).toEqual([{ status: "Watched" }]);
+  const details = JSON.stringify({
+    kind: "tv",
+    id: 7,
+    title: "Fixture series",
+    seasons: [{ number: 1, episodeCount: null }],
+  });
+  const save =
+    "select public.save_tmdb_details('" +
+    details +
+    "'::jsonb,'Watchlist') as id";
+  const [{ id }] = (await asRole<{ id: string }>(
+    "authenticated",
+    owner,
+    save,
+  )) as [{ id: string }];
+  await expect(asRole("authenticated", owner, save)).rejects.toThrow(
+    /duplicate key/,
+  );
+  await asRole(
+    "authenticated",
+    owner,
+    `update collection_entries set status='Watching' where id='${id}'`,
+  );
+  await asRole(
+    "authenticated",
+    owner,
+    `insert into season_progress(entry_id,season_number,watched) values ('${id}',1,true)`,
+  );
+  await asRole(
+    "authenticated",
+    owner,
+    `select public.save_tmdb_details('${details}',null)`,
+  );
+  expect(
+    await asRole(
+      "authenticated",
+      owner,
+      `select status,watched,runtime from collection_entries join season_progress on entry_id=id join tmdb_metadata using(entry_id) where id='${id}'`,
+    ),
+  ).toEqual([{ status: "Watching", watched: true, runtime: null }]);
+  for (const table of ["tmdb_metadata", "tmdb_seasons"]) {
+    expect(
+      await asRole("authenticated", outsider, "select * from " + table),
+    ).toEqual([]);
+    await expect(asRole("anon", "", "select * from " + table)).rejects.toThrow(
+      /permission denied/,
+    );
+  }
+  await asRole(
+    "authenticated",
+    owner,
+    `delete from collection_entries where id='${id}'`,
+  );
+  expect(
+    await asRole("authenticated", owner, "select * from tmdb_seasons"),
+  ).toEqual([]);
+});

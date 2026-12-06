@@ -1,4 +1,10 @@
 import { defineConfig } from "vitest/config";
 export default defineConfig({
-  test: { include: ["src/**/*.test.tsx", "tests/database/*.test.ts"] },
+  test: {
+    include: [
+      "src/**/*.test.tsx",
+      "tests/database/*.test.ts",
+      "tests/tmdb/*.test.ts",
+    ],
+  },
 });
