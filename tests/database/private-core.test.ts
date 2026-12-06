@@ -1,0 +1,137 @@
+import { PGlite } from "@electric-sql/pglite";
+import { readFile } from "node:fs/promises";
+import { beforeAll, afterAll, expect, it } from "vitest";
+
+// Actual PostgreSQL engine/policies; only the Supabase-managed Auth schema and JWT subject are fixtures.
+const db = new PGlite();
+const owner = "00000000-0000-4000-8000-000000000001";
+const outsider = "00000000-0000-4000-8000-000000000002";
+const tables = [
+  "collection_entries",
+  "external_identifiers",
+  "season_progress",
+  "platform_ownership",
+];
+beforeAll(async () => {
+  await db.exec(`create role anon; create role authenticated; create schema auth;
+ create table auth.users(id uuid primary key);
+ create table auth.identities(user_id uuid references auth.users, provider text,provider_id text,unique(provider,provider_id));
+ create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+ insert into auth.users values ('${outsider}');`);
+  await db.exec(
+    await readFile("supabase/migrations/202612050001_private_core.sql", "utf8"),
+  );
+  await db.exec(
+    "insert into vault_private.owner_identity(github_id) values ('101')",
+  );
+  await db.transaction(async (tx) => {
+    await tx.query("insert into auth.users values ($1)", [owner]);
+    await tx.query("insert into auth.identities values ($1,'github','101')", [
+      owner,
+    ]);
+  });
+}, 30000);
+afterAll(() => db.close());
+async function asRole<T>(
+  role: "anon" | "authenticated",
+  subject: string,
+  sql: string,
+) {
+  return db.transaction(async (tx) => {
+    await tx.exec("set local role " + role);
+    await tx.query("select set_config('request.jwt.claim.sub',$1,true)", [
+      subject,
+    ]);
+    return (await tx.query<T>(sql)).rows;
+  });
+}
+const createGame =
+  "select public.add_collection_entry('game','Fixture game','Playing','steam','42') as id";
+it("rolls back registrations without the matching verified identity", async () => {
+  await expect(
+    db.transaction(async (tx) => {
+      await tx.exec(
+        "insert into auth.users values ('00000000-0000-4000-8000-000000000003'); insert into auth.identities values ('00000000-0000-4000-8000-000000000003','github','999')",
+      );
+    }),
+  ).rejects.toThrow("Registration is closed");
+});
+it("permits owner CRUD and prevents duplicates, invalid statuses and cross-type progress", async () => {
+  const [entry] = await asRole<{ id: string }>(
+    "authenticated",
+    owner,
+    createGame,
+  );
+  const id = entry!.id;
+  await expect(asRole("authenticated", owner, createGame)).rejects.toThrow(
+    /duplicate key/,
+  );
+  await expect(
+    asRole(
+      "authenticated",
+      owner,
+      `update collection_entries set status='Watched' where id='${id}'`,
+    ),
+  ).rejects.toThrow(/check constraint/);
+  await expect(
+    asRole(
+      "authenticated",
+      owner,
+      `insert into season_progress(entry_id,season_number) values ('${id}',1)`,
+    ),
+  ).rejects.toThrow(/foreign key/);
+  await asRole(
+    "authenticated",
+    owner,
+    `insert into platform_ownership(entry_id,platform,platform_game_id) values ('${id}','steam','42')`,
+  );
+  await asRole(
+    "authenticated",
+    owner,
+    "update platform_ownership set last_synced_at=now()",
+  );
+  expect(
+    await asRole(
+      "authenticated",
+      owner,
+      "select status from collection_entries",
+    ),
+  ).toEqual([{ status: "Playing" }]);
+});
+it("denies anonymous and other authenticated users on all collection tables", async () => {
+  for (const table of tables) {
+    await expect(asRole("anon", "", `select * from ${table}`)).rejects.toThrow(
+      /permission denied/,
+    );
+    expect(
+      await asRole("authenticated", outsider, `select * from ${table}`),
+    ).toEqual([]);
+    expect(
+      await asRole(
+        "authenticated",
+        outsider,
+        `delete from ${table} returning *`,
+      ),
+    ).toEqual([]);
+  }
+  await expect(asRole("anon", "", createGame)).rejects.toThrow(
+    /permission denied/,
+  );
+  await expect(asRole("authenticated", outsider, createGame)).rejects.toThrow(
+    /row-level security/,
+  );
+  await expect(
+    asRole(
+      "authenticated",
+      outsider,
+      "update vault_private.owner_identity set github_id='999'",
+    ),
+  ).rejects.toThrow(/permission denied/);
+  expect(
+    await asRole(
+      "authenticated",
+      outsider,
+      "select public.is_vault_owner() as allowed",
+    ),
+  ).toEqual([{ allowed: false }]);
+});

@@ -1,0 +1,141 @@
+import { useEffect, useState } from "react";
+import { LockKeyhole } from "lucide-react";
+import { client, beginSignIn, finishRedirect } from "../../services/client";
+import { loadArchive, type Access } from "../../services/collection";
+
+type View = Access | { state: "loading" | "signed-out" };
+export function OwnerAccess() {
+  const [view, setView] = useState<View>({ state: "loading" });
+  const [attempt, retry] = useState(0);
+  const [actionError, setActionError] = useState(false);
+  useEffect(() => {
+    const db = client;
+    if (!db) return;
+    let active = true,
+      generation = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    let unsubscribe: (() => void) | undefined;
+    void finishRedirect().then((ok) => {
+      if (!active) return;
+      setActionError(!ok);
+      const { data } = db.auth.onAuthStateChange((_event, session) => {
+        const current = ++generation;
+        clearTimeout(timer);
+        if (!active) return;
+        if (!session) {
+          setView({ state: "signed-out" });
+          return;
+        }
+        const remaining = (session.expires_at ?? 0) * 1000 - Date.now();
+        if (remaining <= 0) {
+          setView({ state: "expired" });
+          return;
+        }
+        timer = setTimeout(() => {
+          generation++;
+          setView({ state: "expired" });
+        }, remaining);
+        setView({ state: "loading" });
+        // Leave the SDK auth callback before making another authenticated request.
+        void Promise.resolve()
+          .then(() => loadArchive(db))
+          .catch(() => ({ state: "error" }) as const)
+          .then((result) => {
+            if (active && current === generation) setView(result);
+          });
+      });
+      unsubscribe = () => data.subscription.unsubscribe();
+    });
+    return () => {
+      active = false;
+      generation++;
+      clearTimeout(timer);
+      unsubscribe?.();
+    };
+  }, [attempt]);
+  async function act(action: () => Promise<unknown>) {
+    setActionError(false);
+    try {
+      await action();
+    } catch {
+      setActionError(true);
+    }
+  }
+  if (!client)
+    return (
+      <div className="access">
+        <LockKeyhole size={17} />
+        <div>
+          <strong>Owner access is not configured.</strong>
+          <p>Foundation preview · No private data is connected.</p>
+        </div>
+      </div>
+    );
+  return (
+    <section className="access" aria-label="Owner access">
+      <LockKeyhole size={17} />
+      <div aria-live="polite">
+        {view.state === "loading" && <p>Opening your archive…</p>}
+        {view.state === "signed-out" && (
+          <>
+            <strong>Owner access</strong>
+            <p>Sign in to open your private collection.</p>
+          </>
+        )}
+        {view.state === "expired" && (
+          <p>Your session has expired. Sign in again.</p>
+        )}
+        {view.state === "denied" && (
+          <p>This account does not have access to VAULT.</p>
+        )}
+        {view.state === "error" && (
+          <>
+            <p>Your archive could not be loaded.</p>
+            <button onClick={() => retry((n) => n + 1)}>Try again</button>
+          </>
+        )}
+        {view.state === "owner" && (
+          <>
+            <strong>Your private archive</strong>
+            {view.titles.length ? (
+              <>
+                <p>Recently added</p>
+                <ol>
+                  {view.titles.map((title, index) => (
+                    <li key={index}>{title}</li>
+                  ))}
+                </ol>
+              </>
+            ) : (
+              <p>Your collection is empty.</p>
+            )}
+          </>
+        )}
+        {(view.state === "expired" || view.state === "signed-out") && (
+          <button onClick={() => void act(beginSignIn)}>
+            Continue with GitHub
+          </button>
+        )}
+        {view.state !== "signed-out" && view.state !== "loading" && (
+          <button
+            onClick={() =>
+              void act(async () => {
+                const { error } = await client!.auth.signOut({
+                  scope: "local",
+                });
+                if (error) throw error;
+              })
+            }
+          >
+            Sign out
+          </button>
+        )}
+        {actionError && (
+          <p role="alert">
+            The account request did not finish. Please try again.
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}

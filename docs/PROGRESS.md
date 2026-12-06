@@ -2,8 +2,8 @@
 
 Phase 1 scope: project documentation, lockfile-based React/Vite tooling, responsive launch artwork and three static collection spaces. The Pages workflow verifies formatting, lint, strict compilation, unit tests, production build and desktop Chromium/iPhone WebKit smoke tests before deployment.
 
-No private collection, sign-in, API responses, provider import, backup, PWA installation or authenticated navigation is implemented. No real credentials are needed. Emulation is not a physical iPhone test. Live deployments and CI outcomes are recorded by GitHub Actions, not inferred from a local build.
-
-Next: confirm Pages uses the Actions source, then begin the private core only with the owner's authorization. Provider configuration and live API verification belong to subsequent phases.
-
 Foundation verification: clean npm ci on Node 22.23.1, zero npm audit findings, Prettier, ESLint, strict TypeScript, Vitest (1/1), production build and Playwright (2/2). Both the desktop Chromium and iPhone 13 WebKit profiles passed direct navigation, reload, overflow and browser-error checks. Fedora required temporary Ubuntu ICU 74 and libjpeg-turbo8 libraries for the Playwright WebKit binary; these are not application dependencies.
+
+Phase 2: owner-only GitHub PKCE and Supabase persistence foundation, SQL migration, role/constraint integration tests, isolated browser auth fixtures and owner provisioning guide. The zero-config deployment remains disconnected. Steam requirements and staged telemetry migrations are documented; no integration or final dashboard was implemented. Hosted OAuth, hosted RLS and physical Safari restoration require the owner to provision and verify the external project.
+
+Phase 2 local verification: Prettier, ESLint, strict TypeScript and both configured-fixture and disconnected production builds passed. Invalid key configuration was rejected. Four Vitest tests passed (one render test and three embedded PostgreSQL integration scenarios); eight browser tests passed across desktop Chromium and iPhone-profile WebKit. Provider traffic in authentication tests was intercepted; no personal records, accounts or credentials were used. Phase 1 history/tracked-path review found no credential signatures or tracked private directories, environment values, build or test output. CI uses updated checkout, Node setup, Pages artifact and deploy actions.

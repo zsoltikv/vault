@@ -14,3 +14,10 @@ test-results/
 .agents/
 .codex/
 backups/
+supabase/.temp/
+supabase/.branches/
+*.pem
+*.p12
+*.key
+.pgpass
+.npmrc

@@ -1,3 +1,4 @@
+import { OwnerAccess } from "../auth/OwnerAccess";
 import {
   Aperture,
   Clapperboard,
@@ -39,9 +40,7 @@ export function LaunchScreen() {
               A private collection for the films, series, and games that stay
               with you.
             </p>
-            <div className="status">
-              <i /> Foundation preview
-            </div>
+            <OwnerAccess />
           </div>
           <div className="print" aria-hidden="true">
             <div className="stars" />

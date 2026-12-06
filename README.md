@@ -1,6 +1,6 @@
 # VAULT
 
-Your media. Your universe. A private, single-owner media archive in development. Phase 1 is an English, public-safe launch screen with original CSS eclipse artwork, not a working collection or a login demo.
+Your media. Your universe. A private, single-owner media archive in development. Phase 2 adds an optional owner-only Supabase archive to the public-safe launch screen. See [Supabase setup](docs/SUPABASE_SETUP.md) before enabling authentication.
 
 ## Run locally
 
