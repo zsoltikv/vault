@@ -17,3 +17,7 @@ Phase 3 local verification: formatting, lint, strict compilation and production 
 Phase 4A: TMDB v3 movie/TV search, details, normalized season metadata, bounded caching, verified owner-only Edge access and atomic catalog persistence are implemented in source. Frontend services are not wired into the live UI. No external token, hosted migration or production function deployment was performed. Live provider and hosted authorization acceptance remain manual; follow [TMDB setup](TMDB_SETUP.md).
 
 Phase 4A verification: 23 Vitest checks passed, including mocked Auth/TMDB HTTP and local PostgreSQL migration, RLS, duplicate, refresh and cascade checks. Prettier, ESLint, strict TypeScript, Deno entry-point checking and production build passed. Existing desktop/iPhone-profile Playwright coverage exercises the unchanged archive UI, not a live catalog.
+
+Phase 4A hosted acceptance (owner report, not a local test or CI result): the owner configured TMDB and confirmed GitHub authentication, real movie search, real TV show search and season metadata retrieval. An anonymous Edge Function request returned HTTP 401. Hosted denial with an invalid token and denial for an authenticated non-owner remain unverified.
+
+Phase 4C planning: the project design skill and [design system](DESIGN_SYSTEM.md) establish an experimental black-and-gold gallery direction. The [roadmap](ROADMAP.md) divides the overhaul into independently verifiable slices. No Phase 4B or 4C implementation is part of this milestone.

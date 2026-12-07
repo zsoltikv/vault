@@ -13,3 +13,16 @@ At each phase, verify the production path, record limitations, update progress, 
 Games phase sequence: validate official Steam API visibility/terms and free-tier budget → migrate telemetry tables → initial/manual idempotent imports → incremental daily sync → game detail and gaming dashboard. Preserve statuses and partial-data semantics at each step. Phase 2 provides only provider identifiers and ownership/import timestamps.
 
 Film/TV split: 4A delivers backend proxy, metadata migration and typed services only. 4B will connect search, details, artwork, credits and collection edits to the UI after separate authorization and hosted acceptance.
+
+## Phase 4C: Experimental Cinematic Visual Overhaul
+
+Planned only; this does not start 4B or 4C. Work one small slice at a time and reuse the visual decisions from the preceding slice.
+
+| Slice | Deliverable                                                  | How to verify it                                                                                                                                   |
+| ----- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 4C.1  | One archive scene concept, desktop and iPhone                | Identify the primary action in both stills; compare type, focal point and materials with the design direction.                                     |
+| 4C.2  | Apply the composition to the workspace shell and navigation  | Compare browser screenshots with the concept; reach each destination by keyboard and touch.                                                        |
+| 4C.3  | One original procedural sculpture and its static counterpart | Disable WebGL and enable reduced motion separately; the composition and immediate access to the archive must survive both.                         |
+| 4C.4  | One collection-to-detail gallery transition                  | Open a title and return; verify artwork continuity, focus restoration and the missing-artwork state.                                               |
+| 4C.5  | Full-screen archive search                                   | Find a title, handle no results and dismiss back to the invoking control, including with the iPhone keyboard visible.                              |
+| 4C.6  | Performance and fidelity pass on the delivered scenes        | Compare final desktop and iPhone renders; profile rendering on scroll and tab hide, and distinguish physical Safari results from WebKit emulation. |

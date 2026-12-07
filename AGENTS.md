@@ -7,3 +7,5 @@ Keep components under src/features, composition under src/app, and shared design
 For every milestone inspect the diff for scope, credentials and personal data; synchronize docs; run format:check, lint, test, build (includes strict typecheck), and the applicable desktop/mobile Playwright suite. Use conventional commits and push verified changes to the agreed branch; never force push. Distinguish locally tested behavior, CI results and live provider verification.
 
 Steam playtime and achievements are permitted provider telemetry, not manual statuses. Never fabricate missing data or treat a failed refresh as a zero. Keep Steam credentials in Supabase server secrets and respect privacy and free-tier limits.
+
+For VAULT visual development, use [$vault-cinematic-design](.agents/skills/vault-cinematic-design/SKILL.md) for the project’s art direction. Pair it with `$frontend-app-builder` for major frontend work: design the concept first and compare the real desktop and iPhone renders before sign-off.
