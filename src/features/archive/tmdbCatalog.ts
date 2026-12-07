@@ -1,0 +1,72 @@
+import type { Entry } from "../../services/database";
+import { CatalogError, type SearchPage, type Kind } from "../../services/tmdb";
+
+export type SearchCategory = "all" | Kind;
+
+export function findArchiveMatch(
+  entries: Entry[],
+  kind: Kind,
+  tmdbId: number,
+  title: string,
+): Entry | null {
+  const externalId = String(tmdbId);
+  const byProvider = entries.find(
+    (e) =>
+      e.kind === kind &&
+      e.primary_provider === "tmdb" &&
+      e.primary_external_id === externalId,
+  );
+  if (byProvider) return byProvider;
+
+  const normalized = title.trim().toLowerCase();
+  if (!normalized) return null;
+  return (
+    entries.find(
+      (e) => e.kind === kind && e.title.trim().toLowerCase() === normalized,
+    ) ?? null
+  );
+}
+
+export function catalogErrorMessage(error: unknown): string {
+  if (error instanceof CatalogError) {
+    switch (error.code) {
+      case "limited":
+        return error.retryAfter
+          ? `TMDB rate limit reached. Try again in ${error.retryAfter}s.`
+          : "TMDB rate limit reached. Please wait a moment before trying again.";
+      case "session":
+        return "Your session has expired. Sign in again to access the TMDB catalog.";
+      case "denied":
+        return "Owner authorization is required to access the TMDB catalog.";
+      case "configuration":
+        return "TMDB catalog is not configured in this environment.";
+      case "unavailable":
+      default:
+        return "TMDB catalog is temporarily unavailable. Try again later.";
+    }
+  }
+  return "TMDB catalog is temporarily unavailable. Try again later.";
+}
+
+export function mergeSearchPages(
+  movies: SearchPage | null,
+  shows: SearchPage | null,
+  page: number,
+): SearchPage {
+  const movieResults = movies?.results ?? [];
+  const showResults = shows?.results ?? [];
+  const results = [];
+  const maxLen = Math.max(movieResults.length, showResults.length);
+  for (let i = 0; i < maxLen; i++) {
+    const m = movieResults[i];
+    if (m) results.push(m);
+    const s = showResults[i];
+    if (s) results.push(s);
+  }
+  const totalPages = Math.max(movies?.totalPages ?? 0, shows?.totalPages ?? 0);
+  return {
+    page,
+    totalPages,
+    results,
+  };
+}

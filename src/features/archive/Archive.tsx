@@ -15,6 +15,9 @@ import {
 } from "lucide-react";
 import type { Entry } from "../../services/database";
 import type { Season } from "../../services/collection";
+import { SearchModal } from "./SearchModal";
+import { TmdbAttribution } from "./TmdbAttribution";
+import { TmdbDetailView } from "./TmdbDetailView";
 import "../../styles/archive.css";
 const pages = {
   dashboard: "Dashboard",
@@ -149,7 +152,6 @@ export function Archive({ entries, seasons, signOut, actionError }: Props) {
     [filter, setFilter] = useState("All"),
     [sort, setSort] = useState("Recent"),
     [search, setSearch] = useState(false),
-    [query, setQuery] = useState(""),
     [detail, open] = useState<Entry | null>(null);
   const main = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -223,7 +225,6 @@ export function Archive({ entries, seasons, signOut, actionError }: Props) {
               title="Search collection"
               onClick={() => {
                 setSearch(true);
-                setQuery("");
               }}
             >
               <Search size={17} /> Search
@@ -353,7 +354,14 @@ export function Archive({ entries, seasons, signOut, actionError }: Props) {
               </section>
               <section>
                 <h2>Integrations</h2>
-                <p>TMDB, IGDB, Steam and Xbox are not connected.</p>
+                <p>
+                  TMDB catalog search and details are connected. IGDB, Steam and
+                  Xbox are not connected.
+                </p>
+              </section>
+              <section>
+                <h2>About &amp; Credits</h2>
+                <TmdbAttribution />
               </section>
             </>
           )}
@@ -372,22 +380,11 @@ export function Archive({ entries, seasons, signOut, actionError }: Props) {
         </article>
       </main>
       {search && !detail && (
-        <Modal title="Search your archive" close={() => setSearch(false)}>
-          <input
-            autoFocus
-            type="search"
-            aria-label="Search titles"
-            placeholder="Movies, TV shows, games…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          {grid(
-            entries.filter((e) =>
-              e.title.toLowerCase().includes(query.trim().toLowerCase()),
-            ),
-            "No matching titles.",
-          )}
-        </Modal>
+        <SearchModal
+          entries={entries}
+          onClose={() => setSearch(false)}
+          onOpenLocal={(entry) => open(entry)}
+        />
       )}
       {detail && (
         <Modal title={detail.title} close={() => open(null)}>
@@ -415,6 +412,16 @@ export function Archive({ entries, seasons, signOut, actionError }: Props) {
               unavailable.
             </p>
           )}
+          {detail.kind !== "game" &&
+            detail.primary_provider === "tmdb" &&
+            /^\d+$/.test(detail.primary_external_id) && (
+              <TmdbDetailView
+                kind={detail.kind}
+                id={Number(detail.primary_external_id)}
+                initialTitle={detail.title}
+                entries={entries}
+              />
+            )}
         </Modal>
       )}
     </div>

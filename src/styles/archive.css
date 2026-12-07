@@ -466,3 +466,430 @@
     animation: v-light 1s alternate infinite;
   }
 }
+
+/* Phase 4B.1: Global TMDB Search & Media Details */
+.workspace dialog.search-dialog {
+  width: min(880px, 94vw);
+  max-height: 88svh;
+  background: #0b0b0d;
+  border: 1px solid #d4af3740;
+  padding: 28px;
+}
+.workspace dialog.search-dialog h2 {
+  font-family: Georgia, serif;
+  font-weight: 400;
+  font-size: clamp(22px, 3vw, 28px);
+  color: #f2d58a;
+  margin: 4px 0 0;
+}
+.search-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+}
+.workspace .search-controls input {
+  margin: 0;
+  background: #080809;
+  border: 1px solid #ffffff22;
+  color: #f5f5f5;
+  font-size: 15px;
+}
+.workspace .search-controls input:focus-visible {
+  outline: 2px solid #d4af37;
+  outline-offset: 2px;
+}
+.search-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.search-tabs button {
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid #ffffff1c;
+  background: #121214;
+  color: #c5bda9;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.search-tabs button[aria-pressed="true"] {
+  border-color: #d4af37;
+  color: #f2d58a;
+  background: #1a1711;
+}
+.search-section {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid #ffffff16;
+}
+.search-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.search-section-head h3 {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #c5bda9;
+  margin: 0;
+}
+.search-section-head span {
+  font-size: 12px;
+  color: #9f9683;
+}
+.tmdb-poster-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
+  gap: 16px;
+}
+.tmdb-card {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  background: #121214;
+  border: 1px solid #ffffff16;
+  padding: 0;
+  color: #f5f5f5;
+  cursor: pointer;
+  overflow: hidden;
+}
+.tmdb-card:focus-visible {
+  outline: 2px solid #d4af37;
+  outline-offset: 2px;
+}
+.tmdb-card-poster {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  width: 100%;
+  background: #080809;
+  overflow: hidden;
+}
+.tmdb-card-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.poster-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px;
+  text-align: center;
+  background: radial-gradient(circle at 50% 30%, #1c1912, #080809 75%);
+  color: #d4af37;
+}
+.poster-fallback span {
+  font-size: 12px;
+  line-height: 1.35;
+  color: #c5bda9;
+  overflow-wrap: anywhere;
+}
+.archive-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: #080809e6;
+  border: 1px solid #d4af3799;
+  color: #f2d58a;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  padding: 3px 7px;
+}
+.tmdb-detail-badges .archive-badge {
+  position: static;
+}
+.tmdb-card-info {
+  padding: 10px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tmdb-card-kind {
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #9f9683;
+}
+.tmdb-card-info strong {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: #f5f5f5;
+  overflow-wrap: anywhere;
+}
+.tmdb-card-skeleton {
+  aspect-ratio: 2 / 3;
+  background: #121214;
+  border: 1px solid #ffffff12;
+}
+.tmdb-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid #ffffff14;
+}
+.tmdb-pagination button {
+  min-height: 38px;
+  padding: 6px 14px;
+  border: 1px solid #d4af3766;
+  background: #121214;
+  color: #f2d58a;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.tmdb-pagination button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.tmdb-pagination span {
+  font-size: 12px;
+  color: #c5bda9;
+}
+.tmdb-state.error {
+  border: 1px solid #d4af3755;
+  background: #161310;
+  padding: 14px 16px;
+  color: #f2d58a;
+  font-size: 14px;
+}
+.tmdb-detail {
+  position: relative;
+  margin-top: 14px;
+}
+.tmdb-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 12px;
+  margin-bottom: 16px;
+  border: 1px solid #ffffff22;
+  background: #121214;
+  color: #f2d58a;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.tmdb-backdrop {
+  position: relative;
+  height: 140px;
+  margin-bottom: -48px;
+  overflow: hidden;
+  border: 1px solid #ffffff12;
+  mask-image: linear-gradient(to bottom, black 25%, transparent 100%);
+}
+.tmdb-backdrop img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.35;
+}
+.tmdb-detail-layout {
+  position: relative;
+  display: grid;
+  grid-template-columns: 185px 1fr;
+  gap: 24px;
+  align-items: start;
+}
+.tmdb-detail-poster {
+  aspect-ratio: 2 / 3;
+  background: #080809;
+  border: 1px solid #d4af3733;
+  overflow: hidden;
+}
+.tmdb-detail-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.tmdb-detail-badges {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.tmdb-detail-title {
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+  font-size: clamp(24px, 3.2vw, 32px);
+  line-height: 1.15;
+  color: #f2d58a;
+  margin: 8px 0 4px;
+  overflow-wrap: anywhere;
+}
+.tmdb-original-title {
+  font-size: 13px;
+  color: #9f9683;
+  margin: 0 0 10px;
+}
+.tmdb-facts {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: #c5bda9;
+  margin-bottom: 12px;
+}
+.tmdb-genres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 14px;
+}
+.tmdb-genres li {
+  border: 1px solid #ffffff1e;
+  background: #121214;
+  padding: 3px 10px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: #f5f5f5;
+}
+.tmdb-overview {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #e4e1d8;
+  margin: 0;
+}
+.tmdb-seasons {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid #ffffff18;
+}
+.tmdb-seasons h4 {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #c5bda9;
+  margin: 0 0 12px;
+}
+.tmdb-season-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.tmdb-season-item {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 8px;
+  background: #121214;
+  border: 1px solid #ffffff14;
+}
+.tmdb-season-poster {
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  background: #080809;
+}
+.tmdb-season-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.tmdb-season-poster .poster-fallback {
+  padding: 4px;
+}
+.tmdb-season-poster .poster-fallback span {
+  display: none;
+}
+.tmdb-season-item strong {
+  display: block;
+  font-size: 13px;
+  color: #f5f5f5;
+}
+.tmdb-season-item span,
+.tmdb-season-item small {
+  display: block;
+  font-size: 12px;
+  color: #9f9683;
+}
+.tmdb-detail-loading {
+  display: grid;
+  grid-template-columns: 185px 1fr;
+  gap: 24px;
+  align-items: start;
+}
+.tmdb-detail-skeleton-poster {
+  aspect-ratio: 2 / 3;
+  background: #121214;
+  border: 1px solid #ffffff12;
+}
+.tmdb-attribution {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid #ffffff14;
+}
+.tmdb-mark {
+  height: 14px;
+  width: auto;
+  display: block;
+}
+.tmdb-attribution p {
+  margin: 0;
+  font-size: 11px;
+  color: #9f9683;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .tmdb-card {
+    transition:
+      transform 0.18s ease,
+      border-color 0.18s ease;
+  }
+  .tmdb-card:hover {
+    transform: translateY(-2px);
+    border-color: #d4af3788;
+  }
+}
+@media (max-width: 640px) {
+  .workspace dialog.search-dialog {
+    width: 96vw;
+    max-height: 92svh;
+    padding: 18px;
+  }
+  .tmdb-poster-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .tmdb-detail-layout,
+  .tmdb-detail-loading {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .tmdb-detail-poster,
+  .tmdb-detail-skeleton-poster {
+    max-width: 170px;
+  }
+}
