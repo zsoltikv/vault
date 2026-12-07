@@ -289,6 +289,7 @@ test("add TV show, track seasons and specials without auto-completing, refresh m
   await expect(
     detail.getByText("2 of 2 seasons watched · 0 of 1 specials"),
   ).toBeVisible();
+  await expect(detail.getByText("In archive · Watching")).toBeVisible();
 
   // Change status manually to Completed
   await detail

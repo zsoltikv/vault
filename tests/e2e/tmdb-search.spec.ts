@@ -1,6 +1,12 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 const base = "http://127.0.0.1:4174/vault/";
+
+declare global {
+  interface Window {
+    vaultAbortCount: number;
+  }
+}
 const user = {
   id: "00000000-0000-4000-8000-000000000001",
   aud: "authenticated",
@@ -309,4 +315,96 @@ test("global TMDB search, categories, pagination, duplicate detection, details, 
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+});
+
+test("aborts an obsolete TMDB search and keeps the newer results", async ({
+  page,
+  context,
+}) => {
+  await page.addInitScript(() => {
+    window.vaultAbortCount = 0;
+    const NativeAbortController = window.AbortController;
+    window.AbortController = class extends NativeAbortController {
+      constructor() {
+        super();
+        this.signal.addEventListener("abort", () => {
+          window.vaultAbortCount++;
+        });
+      }
+    };
+  });
+  await setupArchive(context);
+
+  let obsoleteRequestWasCanceled = false;
+  let releaseSlowRoute!: () => void;
+  const slowRouteCompleted = new Promise<void>((resolve) => {
+    releaseSlowRoute = resolve;
+  });
+  await context.route(
+    (url) =>
+      url.hostname === "fixture.supabase.co" &&
+      url.pathname.endsWith("/functions/v1/tmdb"),
+    async (route) => {
+      if (new URL(route.request().url()).searchParams.get("query") !== "slow")
+        return route.fallback();
+
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      try {
+        await route.fulfill({
+          status: 200,
+          json: {
+            page: 1,
+            totalPages: 1,
+            results: [
+              {
+                kind: "movie",
+                id: 7000,
+                title: "Obsolete Search Result",
+                originalTitle: null,
+                date: null,
+                year: null,
+                overview: null,
+                poster: null,
+                backdrop: null,
+                genreIds: [],
+              },
+            ],
+          },
+        });
+      } catch (error) {
+        if (!obsoleteRequestWasCanceled) throw error;
+      } finally {
+        releaseSlowRoute();
+      }
+    },
+  );
+  await login(page);
+
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Movies", exact: true }).click();
+  const search = dialog.getByRole("searchbox");
+  const obsoleteRequest = page.waitForRequest((request) => {
+    return new URL(request.url()).searchParams.get("query") === "slow";
+  });
+  await search.fill("slow");
+  await obsoleteRequest;
+
+  const abortCount = await page.evaluate(() => window.vaultAbortCount);
+  const obsoleteFailure = page.waitForEvent("requestfailed", (request) => {
+    return new URL(request.url()).searchParams.get("query") === "slow";
+  });
+  await search.fill("Solaris");
+  await obsoleteFailure;
+  obsoleteRequestWasCanceled = true;
+  await expect
+    .poll(() => page.evaluate(() => window.vaultAbortCount))
+    .toBeGreaterThan(abortCount);
+  await expect(
+    dialog.getByRole("button", { name: /Solaris \(2002\)/ }),
+  ).toBeVisible();
+  await slowRouteCompleted;
+  await expect(
+    dialog.getByRole("button", { name: /Obsolete Search Result/ }),
+  ).toHaveCount(0);
 });

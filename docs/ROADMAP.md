@@ -14,6 +14,18 @@ Games phase sequence: validate official Steam API visibility/terms and free-tier
 
 Film/TV split: 4A delivers backend proxy, metadata migration and typed services only. 4B will connect search, details, artwork, credits and collection edits to the UI after separate authorization and hosted acceptance.
 
+## Phase 4B.5: Functional Verification and Finalization
+
+Phase 4B implementation is complete. Final verification covers the wired movie/TV search, pagination and obsolete-request cancellation; details and collection mutations; canonical duplicate prevention; TV season progress and metadata refresh; dashboard synchronization and dynamic artwork; fallback/error states; responsive and accessible behavior; and required TMDB attribution. Automated browser tests use synthetic provider/Auth responses, while database tests use a local embedded database; these do not establish hosted authorization or provider acceptance.
+
+Remaining manual acceptance:
+
+- In a controlled hosted environment, verify invalid/expired bearer tokens are denied with HTTP 401 and an authenticated non-owner is denied with HTTP 403. Do not create an unauthorized production account.
+- With the authorized owner account, verify the deployed Phase 4B movie/TV search, detail, add/update/remove, season progress, metadata refresh, dashboard artwork/synchronization and TMDB attribution.
+- Test native Safari on a physical iPhone. Browser emulation and CI's iPhone-profile WebKit are not physical-device acceptance.
+
+Do not begin Phase 4C until this acceptance is deliberately authorized; its redesign remains separately planned below.
+
 ## Phase 4C: Experimental Cinematic Visual Overhaul
 
 Planned only; this does not start 4B or 4C. Work one small slice at a time and reuse the visual decisions from the preceding slice.
