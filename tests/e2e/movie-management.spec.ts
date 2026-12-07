@@ -1,4 +1,10 @@
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import {
+  expect,
+  test,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 
 const base = "http://127.0.0.1:4174/vault/";
 const user = {
@@ -720,6 +726,21 @@ test("desktop gateway settles, restores its context and respects reduced motion"
   await expect(canvas).toHaveCount(0);
 });
 
+async function expectLoadedArtwork(image: Locator, filename: string) {
+  // Intersect lazy posters before waiting for the browser to select a source.
+  // WebKit can reject decode() while the initial image request is being set up.
+  await image.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() =>
+      image.evaluate((img: HTMLImageElement) =>
+        img.complete && img.naturalWidth > 0
+          ? new URL(img.currentSrc).pathname.split("/").pop()
+          : null,
+      ),
+    )
+    .toBe(filename);
+}
+
 test("gallery keeps artwork identity, dialog history and focus", async ({
   page,
   context,
@@ -731,9 +752,7 @@ test("gallery keeps artwork identity, dialog history and focus", async ({
     .getByRole("link", { name: "Movies" })
     .click();
   const tile = page.getByRole("button", { name: /Solaris Watched/ });
-  await tile
-    .locator("img")
-    .evaluate((image: HTMLImageElement) => image.decode());
+  await expectLoadedArtwork(tile.locator("img"), "solaris1972.jpg");
   const dialog = page.getByRole("dialog", { name: "Solaris" });
   await page.evaluate(() => {
     const animate = Element.prototype.animate;
@@ -796,9 +815,7 @@ test("gallery keeps artwork identity, dialog history and focus", async ({
     .getByRole("link", { name: "TV Shows" })
     .click();
   const show = page.getByRole("button", { name: /Severance Watching/ });
-  await show
-    .locator("img")
-    .evaluate((image: HTMLImageElement) => image.decode());
+  await expectLoadedArtwork(show.locator("img"), "severance.jpg");
   await show.click();
   const tv = page.getByRole("dialog", { name: "Severance" });
   await expect(tv.locator(".detail-opening-art")).toHaveAttribute(
@@ -817,9 +834,7 @@ test("gallery keeps artwork identity, dialog history and focus", async ({
     name: "Severance Watching",
     exact: true,
   });
-  await featured
-    .locator("img")
-    .evaluate((image: HTMLImageElement) => image.decode());
+  await expectLoadedArtwork(featured.locator("img"), "severance-bg.jpg");
   await page.evaluate(() => {
     Object.defineProperty(Element.prototype, "animate", {
       value: undefined,
