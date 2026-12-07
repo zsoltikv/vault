@@ -36,7 +36,13 @@ type StoredMetadata = {
 
 async function setupMovieFixture(
   context: BrowserContext,
-  options: { failUpdate?: boolean } = {},
+  options: {
+    failUpdate?: boolean;
+    empty?: boolean;
+    missingArtwork?: boolean;
+    failBackdrop?: boolean;
+    watchingShow?: boolean;
+  } = {},
 ) {
   const claims = {
     sub: user.id,
@@ -48,40 +54,78 @@ async function setupMovieFixture(
       .map((x) => Buffer.from(JSON.stringify(x)).toString("base64url"))
       .join(".") + ".ZmFrZQ";
 
-  const storedEntries: StoredEntry[] = [
-    {
-      id: "entry-solaris-1972",
-      kind: "movie",
-      title: "Solaris",
-      status: "Watched",
-      added_at: "2026-01-01T00:00:00Z",
-      primary_provider: "tmdb",
-      primary_external_id: "593",
-    },
-  ];
-  const storedMetadata: StoredMetadata[] = [
-    {
-      entry_id: "entry-solaris-1972",
-      kind: "movie",
-      provider: "tmdb",
-      external_id: "593",
-      original_title: "Солярис",
-      release_date: "1972-03-20",
-      overview: "A psychologist is sent to a space station.",
-      runtime: 167,
-      poster_path: "/solaris1972.jpg",
-      backdrop_path: "/solaris1972-bg.jpg",
-      genres: [{ id: 18, name: "Drama" }],
-    },
-  ];
+  const storedEntries: StoredEntry[] = options.empty
+    ? []
+    : [
+        ...(options.watchingShow
+          ? [
+              {
+                id: "entry-severance",
+                kind: "tv" as const,
+                title: "Severance",
+                status: "Watching",
+                added_at: "2026-02-01T00:00:00Z",
+                primary_provider: "tmdb",
+                primary_external_id: "95396",
+              },
+            ]
+          : []),
+        {
+          id: "entry-solaris-1972",
+          kind: "movie",
+          title: "Solaris",
+          status: "Watched",
+          added_at: "2026-01-01T00:00:00Z",
+          primary_provider: "tmdb",
+          primary_external_id: "593",
+        },
+      ];
+  const storedMetadata: StoredMetadata[] = options.empty
+    ? []
+    : [
+        ...(options.watchingShow
+          ? [
+              {
+                entry_id: "entry-severance",
+                kind: "tv" as const,
+                provider: "tmdb" as const,
+                external_id: "95396",
+                original_title: null,
+                release_date: "2022-02-18",
+                overview: "Mark leads a team of office workers.",
+                runtime: null,
+                poster_path: "/severance.jpg",
+                backdrop_path: "/severance-bg.jpg",
+                genres: [{ id: 18, name: "Drama" }],
+              },
+            ]
+          : []),
+        {
+          entry_id: "entry-solaris-1972",
+          kind: "movie",
+          provider: "tmdb",
+          external_id: "593",
+          original_title: "Солярис",
+          release_date: "1972-03-20",
+          overview: "A psychologist is sent to a space station.",
+          runtime: 167,
+          poster_path: options.missingArtwork ? null : "/solaris1972.jpg",
+          backdrop_path: options.missingArtwork ? null : "/solaris1972-bg.jpg",
+          genres: [{ id: 18, name: "Drama" }],
+        },
+      ];
+  let catalogCalls = 0;
 
-  await context.route("https://image.tmdb.org/**", (route) =>
-    route.fulfill({
+  await context.route("https://image.tmdb.org/**", (route) => {
+    if (options.failBackdrop && route.request().url().includes("w780")) {
+      return route.fulfill({ status: 404, body: "Missing backdrop" });
+    }
+    return route.fulfill({
       status: 200,
       contentType: "image/svg+xml",
       body: `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"><rect width="200" height="300" fill="#161410"/><text x="20" y="150" fill="#D4AF37" font-size="18">POSTER</text></svg>`,
-    }),
-  );
+    });
+  });
 
   await context.route("https://fixture.supabase.co/**", async (route) => {
     const req = route.request();
@@ -135,6 +179,9 @@ async function setupMovieFixture(
     }
 
     if (path.endsWith("/external_identifiers")) {
+      return route.fulfill({ status: 200, json: [] });
+    }
+    if (path.endsWith("/season_progress")) {
       return route.fulfill({ status: 200, json: [] });
     }
     if (path.endsWith("/tmdb_metadata")) {
@@ -198,6 +245,7 @@ async function setupMovieFixture(
     }
 
     if (path.endsWith("/functions/v1/tmdb")) {
+      catalogCalls++;
       const op = url.searchParams.get("op");
       const kind = url.searchParams.get("kind");
       const id = Number(url.searchParams.get("id") ?? "0");
@@ -259,10 +307,31 @@ async function setupMovieFixture(
           },
         });
       }
+      if (op === "details" && kind === "tv" && id === 95396) {
+        return route.fulfill({
+          status: 200,
+          json: {
+            kind: "tv",
+            id,
+            title: "Severance",
+            originalTitle: null,
+            date: "2022-02-18",
+            year: 2022,
+            overview: "Mark leads a team of office workers.",
+            poster: "/severance.jpg",
+            backdrop: "/severance-bg.jpg",
+            genreIds: [18],
+            genres: [{ id: 18, name: "Drama" }],
+            runtime: null,
+            seasons: [],
+          },
+        });
+      }
     }
 
     throw new Error("Unexpected fixture request: " + path);
   });
+  return () => catalogCalls;
 }
 
 async function login(page: Page) {
@@ -299,6 +368,34 @@ test("add identical-title movie with different TMDB ID, change status, remove wi
   // Dashboard metrics synchronized
   await expect(page.locator(".metrics b")).toHaveText(["2", "0", "0"]);
 
+  await page.screenshot({
+    path: info.outputPath("dashboard-desktop.png"),
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({
+    path: info.outputPath("dashboard-iphone.png"),
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(page.locator(".panorama-artwork")).toHaveAttribute(
+    "src",
+    /solaris2002-bg\.jpg/,
+  );
+  const watchlist = page.locator(".queue-watchlist");
+  await expect(
+    watchlist.getByRole("img", { name: "Solaris poster" }),
+  ).toBeVisible();
+  await watchlist.getByRole("button", { name: /Solaris Watchlist/ }).click();
+  const dashboardDetail = page.getByRole("dialog");
+  await expect(dashboardDetail.getByText("99 min")).toBeVisible();
+  await dashboardDetail.getByRole("button", { name: "Close dialog" }).click();
+
   // Navigate to Movies view, verify saved posters & filtering
   await page
     .getByRole("navigation")
@@ -323,6 +420,18 @@ test("add identical-title movie with different TMDB ID, change status, remove wi
   await expect(detail.getByText("Status updated to Watched.")).toBeVisible();
   await expect(detail.getByText("In archive · Watched")).toBeVisible();
 
+  await detail.getByRole("button", { name: "Close dialog" }).click();
+  await page
+    .getByRole("navigation")
+    .getByRole("link", { name: "Dashboard" })
+    .click();
+  await expect(page.locator(".metrics b")).toHaveText(["2", "0", "0"]);
+  await expect(
+    page.locator(".queue-watchlist").getByText("No titles in this queue."),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /Solaris Watched · 2002/ }).click();
+  await expect(detail.getByText("99 min")).toBeVisible();
+
   // Remove with explicit confirmation (Cancel keeps it, Confirm removal deletes it)
   await detail.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(
@@ -339,11 +448,96 @@ test("add identical-title movie with different TMDB ID, change status, remove wi
     .click();
 
   await expect(detail).toHaveCount(0);
-  await page
-    .getByRole("navigation")
-    .getByRole("link", { name: "Dashboard" })
-    .click();
   await expect(page.locator(".metrics b")).toHaveText(["1", "0", "0"]);
+  await expect(
+    page.locator(".queue-watchlist").getByText("No titles in this queue."),
+  ).toBeVisible();
+});
+
+test("dashboard uses saved watching-show art and opens its detail without a catalog load", async ({
+  page,
+  context,
+}, info) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const catalogCalls = await setupMovieFixture(context, {
+    watchingShow: true,
+  });
+  await login(page);
+
+  await expect(page.locator(".panorama-artwork")).toHaveAttribute(
+    "src",
+    /severance-bg\.jpg/,
+  );
+  const queue = page.locator(".queue-watching");
+  await expect(
+    queue.getByRole("img", { name: "Severance poster" }),
+  ).toBeVisible();
+  expect(catalogCalls()).toBe(0);
+
+  await page.screenshot({
+    path: info.outputPath("watching-dashboard-desktop.png"),
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({
+    path: info.outputPath("watching-dashboard-iphone.png"),
+    fullPage: true,
+  });
+  await queue.getByRole("button", { name: /Severance Watching/ }).click();
+  const detail = page.getByRole("dialog");
+  await expect(detail.getByText("In archive · Watching")).toBeVisible();
+  expect(catalogCalls()).toBe(1);
+});
+
+test("missing and unavailable dashboard artwork retain the original panorama", async ({
+  page,
+  context,
+}) => {
+  await setupMovieFixture(context, { missingArtwork: true });
+  await login(page);
+
+  await expect(page.locator(".panorama-artwork")).toHaveCount(0);
+  await expect(
+    page.locator(".media-tile-art .poster-fallback span"),
+  ).toHaveText("Solaris");
+  expect(
+    await page.locator(".panorama").evaluate((element) => {
+      const image = getComputedStyle(element).backgroundImage;
+      return image !== "none" && !image.includes("image.tmdb.org");
+    }),
+  ).toBe(true);
+
+  await setupMovieFixture(context, { failBackdrop: true });
+  await page.reload();
+  await expect(page.locator(".panorama-artwork")).toHaveCount(0);
+  expect(
+    await page.locator(".panorama").evaluate((element) => {
+      const image = getComputedStyle(element).backgroundImage;
+      return image !== "none" && !image.includes("image.tmdb.org");
+    }),
+  ).toBe(true);
+});
+
+test("empty dashboard keeps the original artwork and real zero counts", async ({
+  page,
+  context,
+}) => {
+  await setupMovieFixture(context, { empty: true });
+  await login(page);
+
+  await expect(page.locator(".panorama-artwork")).toHaveCount(0);
+  await expect(page.locator(".metrics b")).toHaveText(["0", "0", "0"]);
+  await expect(
+    page.getByText("Your archive is empty. Saved titles will appear here."),
+  ).toBeVisible();
+  await expect(
+    page.locator(".queues").getByText("No titles in this queue."),
+  ).toHaveCount(4);
 });
 
 test("failed movie status mutation shows accessible error without corrupting state", async ({

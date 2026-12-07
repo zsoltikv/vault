@@ -226,6 +226,7 @@ test("TV detail displays stored season-level progress", async ({
     .getByRole("navigation")
     .getByRole("link", { name: "TV Shows" })
     .click();
+  await expect(page.getByRole("heading", { name: "TV Shows" })).toBeVisible();
   await page.getByRole("button", { name: "Test series Watching" }).click();
   await expect(page.getByText("Season 2 · Watched")).toBeVisible();
 });

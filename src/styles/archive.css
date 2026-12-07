@@ -153,17 +153,38 @@
   overflow: hidden;
   padding: clamp(28px, 4vw, 65px);
   background:
-    linear-gradient(90deg, #090b10cc, transparent 83%),
-    url("./horizon.svg") center/cover;
+    url("./horizon.svg") center/cover,
+    #080809;
   border: 1px solid #625749;
+}
+.panorama-artwork {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  pointer-events: none;
 }
 .panorama:before {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
-  z-index: -1;
-  background: radial-gradient(ellipse at 75% 15%, #f2d58a26, transparent 60%);
+  z-index: 1;
+  background:
+    linear-gradient(90deg, #090b10e8 0%, #090b1077 45%, #090b1012 100%),
+    linear-gradient(0deg, #090b1080, transparent 72%),
+    radial-gradient(ellipse at 75% 15%, #f2d58a26, transparent 60%);
+}
+.panorama-content {
+  position: relative;
+  z-index: 3;
+  max-width: 660px;
+}
+.dust {
+  z-index: 2;
 }
 .panorama a {
   display: inline-flex;
@@ -381,6 +402,9 @@
   .workspace .media-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .panorama-artwork {
+    object-position: 60% center;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .workspace article,
@@ -402,6 +426,9 @@
   }
   .panorama:before {
     animation: v-light 8s ease-in-out 2 alternate;
+  }
+  .panorama-artwork {
+    animation: v-reveal 0.6s ease-out both;
   }
   .dust {
     pointer-events: none;
@@ -945,6 +972,10 @@
   text-align: left;
   overflow: hidden;
   background: #121214;
+}
+.queues .queue-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(145px, 100%), 1fr));
+  gap: 8px;
 }
 .media-tile-art {
   aspect-ratio: 2 / 3;

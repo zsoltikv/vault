@@ -19,11 +19,13 @@ import type {
   Season,
   TmdbMetadataRow,
 } from "../../services/collection";
+import { imageUrl } from "../../services/tmdb";
 import { MediaArchiveActions } from "./MediaArchiveActions";
 import { PosterFrame } from "./PosterFrame";
 import { SearchModal } from "./SearchModal";
 import { TmdbAttribution } from "./TmdbAttribution";
 import { TmdbDetailView } from "./TmdbDetailView";
+import { selectDashboardBackdrop } from "./dashboard";
 import "../../styles/archive.css";
 const pages = {
   dashboard: "Dashboard",
@@ -100,15 +102,17 @@ function MediaGrid({
   metadataByEntry,
   open,
   empty,
+  className = "",
 }: {
   items: Entry[];
   metadataByEntry: Map<string, TmdbMetadataRow>;
   open: (e: Entry) => void;
   empty: string;
+  className?: string;
 }) {
   if (!items.length) return <p className="quiet">{empty}</p>;
   return (
-    <div className="media-grid">
+    <div className={`media-grid ${className}`.trim()}>
       {items.map((e) => {
         const Icon = icons[e.kind];
         const meta = metadataByEntry.get(e.id);
@@ -154,6 +158,43 @@ function MediaGrid({
           </button>
         );
       })}
+    </div>
+  );
+}
+function DashboardHero({ backdropPath }: { backdropPath: string | null }) {
+  const [failed, setFailed] = useState(false);
+  const backdropUrl = failed ? null : imageUrl(backdropPath, "w780");
+
+  return (
+    <div className="panorama">
+      {backdropUrl && (
+        <img
+          className="panorama-artwork"
+          src={backdropUrl}
+          alt=""
+          aria-hidden="true"
+          loading="eager"
+          fetchPriority="high"
+          decoding="async"
+          onError={() => setFailed(true)}
+        />
+      )}
+      <div className="dust" />
+      <div className="panorama-content">
+        <p className="archive-label">Private collection</p>
+        <h1>
+          Your media.
+          <br />
+          <em>Your universe.</em>
+        </h1>
+        <a
+          href="#movie"
+          onPointerMove={followPointer}
+          onPointerLeave={resetPointer}
+        >
+          Browse movies <ArrowUpRight size={16} />
+        </a>
+      </div>
     </div>
   );
 }
@@ -205,6 +246,7 @@ export function Archive({
     ? (entries.find((e) => e.id === detail.id) ?? null)
     : null;
   const metadataByEntry = new Map(metadata.map((m) => [m.entry_id, m]));
+  const dashboardBackdrop = selectDashboardBackdrop(entries, metadata);
   const main = useRef<HTMLElement>(null);
   useEffect(() => {
     function navigate() {
@@ -244,12 +286,13 @@ export function Archive({
     (e) => e.kind === collections && (filter === "All" || e.status === filter),
   );
   if (sort === "Title") matches.sort((a, b) => a.title.localeCompare(b.title));
-  const grid = (items: Entry[], empty: string) => (
+  const grid = (items: Entry[], empty: string, className = "") => (
     <MediaGrid
       items={items}
       metadataByEntry={metadataByEntry}
       open={open}
       empty={empty}
+      className={className}
     />
   );
   return (
@@ -298,22 +341,10 @@ export function Archive({
         <article key={page}>
           {page === "dashboard" ? (
             <>
-              <div className="panorama">
-                <div className="dust" />
-                <p className="archive-label">Private collection</p>
-                <h1>
-                  Your media.
-                  <br />
-                  <em>Your universe.</em>
-                </h1>
-                <a
-                  href="#movie"
-                  onPointerMove={followPointer}
-                  onPointerLeave={resetPointer}
-                >
-                  Browse movies <ArrowUpRight size={16} />
-                </a>
-              </div>
+              <DashboardHero
+                key={dashboardBackdrop?.backdrop_path ?? "original-panorama"}
+                backdropPath={dashboardBackdrop?.backdrop_path ?? null}
+              />
               <div className="metrics">
                 {kinds.map((k) => {
                   const Icon = icons[k];
@@ -336,38 +367,57 @@ export function Archive({
                 )}
               </section>
               <div className="queues">
-                {(["Watching", "Playing", "Watchlist", "Backlog"] as const).map(
-                  (s, i) => {
-                    const kind = (["tv", "game", "movie", "game"] as const)[i]!;
-                    const items = entries.filter(
-                      (e) => e.kind === kind && e.status === s,
-                    );
-                    return (
-                      <section key={s}>
-                        <h3>
-                          <a href={"#" + kind}>
-                            {
-                              [
-                                "Currently watching",
-                                "Currently playing",
-                                "Movie watchlist",
-                                "Game backlog",
-                              ][i]
-                            }{" "}
-                            <ArrowUpRight size={14} />
-                          </a>
-                        </h3>
-                        {items.length ? (
-                          <button onClick={() => open(items[0]!)}>
-                            {items[0]!.title}
-                          </button>
-                        ) : (
-                          <p>No titles in this queue.</p>
-                        )}
-                      </section>
-                    );
+                {[
+                  {
+                    id: "watching",
+                    title: "Currently watching",
+                    href: "#tv",
+                    items: entries.filter(
+                      (entry) =>
+                        entry.kind === "tv" && entry.status === "Watching",
+                    ),
                   },
-                )}
+                  {
+                    id: "playing",
+                    title: "Currently playing",
+                    href: "#game",
+                    items: entries.filter(
+                      (entry) =>
+                        entry.kind === "game" && entry.status === "Playing",
+                    ),
+                  },
+                  {
+                    id: "watchlist",
+                    title: "Watchlist",
+                    href: "#movie",
+                    items: entries.filter(
+                      (entry) =>
+                        entry.kind !== "game" && entry.status === "Watchlist",
+                    ),
+                  },
+                  {
+                    id: "backlog",
+                    title: "Game backlog",
+                    href: "#game",
+                    items: entries.filter(
+                      (entry) =>
+                        entry.kind === "game" && entry.status === "Backlog",
+                    ),
+                  },
+                ].map((queue) => (
+                  <section className={`queue-${queue.id}`} key={queue.id}>
+                    <h3>
+                      <a href={queue.href}>
+                        {queue.title} <ArrowUpRight size={14} />
+                      </a>
+                    </h3>
+                    {grid(
+                      queue.items,
+                      "No titles in this queue.",
+                      "queue-grid",
+                    )}
+                  </section>
+                ))}
               </div>
             </>
           ) : collections ? (

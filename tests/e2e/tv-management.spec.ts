@@ -253,6 +253,7 @@ test("add TV show, track seasons and specials without auto-completing, refresh m
     .getByRole("navigation")
     .getByRole("link", { name: "TV Shows" })
     .click();
+  await expect(page.getByRole("heading", { name: "TV Shows" })).toBeVisible();
   await page.getByRole("button", { name: /Severance Watching/ }).click();
 
   const detail = page.getByRole("dialog");
