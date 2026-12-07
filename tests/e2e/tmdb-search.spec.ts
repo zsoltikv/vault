@@ -73,6 +73,11 @@ async function setupArchive(context: BrowserContext) {
           },
         ],
       });
+    if (
+      path.endsWith("/external_identifiers") ||
+      path.endsWith("/tmdb_metadata")
+    )
+      return route.fulfill({ status: 200, json: [] });
     if (path.endsWith("/functions/v1/tmdb")) {
       const op = url.searchParams.get("op");
       const kind = url.searchParams.get("kind");

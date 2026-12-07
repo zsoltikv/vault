@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
+import type { ExternalIdentifierRow } from "../../src/services/collection";
 import type { Entry } from "../../src/services/database";
 import { CatalogError } from "../../src/services/tmdb";
 import {
   catalogErrorMessage,
   findArchiveMatch,
   mergeSearchPages,
+  mutationErrorMessage,
 } from "../../src/features/archive/tmdbCatalog";
 
 const entries: Entry[] = [
@@ -19,37 +21,72 @@ const entries: Entry[] = [
   },
   {
     id: "2",
+    kind: "movie",
+    status: "Watchlist",
+    title: "Solaris",
+    added_at: "2026-01-02T00:00:00Z",
+    primary_provider: "tmdb",
+    primary_external_id: "593",
+  },
+  {
+    id: "3",
     kind: "tv",
     status: "Watching",
     title: "Severance",
-    added_at: "2026-01-02T00:00:00Z",
+    added_at: "2026-01-03T00:00:00Z",
     primary_provider: "manual",
-    primary_external_id: "manual-2",
+    primary_external_id: "manual-3",
+  },
+];
+
+const externalMappings: ExternalIdentifierRow[] = [
+  {
+    entry_id: "3",
+    kind: "tv",
+    provider: "tmdb",
+    external_id: "95396",
   },
 ];
 
 describe("findArchiveMatch", () => {
-  it("matches by tmdb provider and external id", () => {
+  it("matches by tmdb primary provider and external id", () => {
     expect(
-      findArchiveMatch(entries, "movie", 438631, "Dune: Part One")?.id,
+      findArchiveMatch(entries, externalMappings, "movie", 438631)?.id,
     ).toBe("1");
   });
 
-  it("matches by normalized title within the same kind", () => {
-    expect(findArchiveMatch(entries, "tv", 95396, "  severance ")?.id).toBe(
-      "2",
+  it("matches by confirmed external_identifiers mapping", () => {
+    expect(findArchiveMatch(entries, externalMappings, "tv", 95396)?.id).toBe(
+      "3",
     );
-    expect(findArchiveMatch(entries, "movie", 999, "Severance")).toBeNull();
+  });
+
+  it("does not match a different TMDB movie with an identical title", () => {
+    expect(
+      findArchiveMatch(entries, externalMappings, "movie", 2103),
+    ).toBeNull();
+  });
+
+  it("does not match across different media kinds", () => {
+    expect(
+      findArchiveMatch(entries, externalMappings, "movie", 95396),
+    ).toBeNull();
   });
 });
 
-describe("catalogErrorMessage", () => {
-  it("formats rate-limit messages with and without Retry-After", () => {
+describe("catalogErrorMessage and mutationErrorMessage", () => {
+  it("formats rate-limit and duplicate messages", () => {
     expect(catalogErrorMessage(new CatalogError("limited", 12))).toContain(
       "12s",
     );
     expect(catalogErrorMessage(new CatalogError("limited", null))).toContain(
       "wait a moment",
+    );
+    expect(mutationErrorMessage(new CatalogError("duplicate"))).toContain(
+      "already in your archive",
+    );
+    expect(mutationErrorMessage({ code: "23505" })).toContain(
+      "already in your archive",
     );
   });
 
@@ -61,7 +98,9 @@ describe("catalogErrorMessage", () => {
     expect(catalogErrorMessage(new CatalogError("configuration"))).toContain(
       "configured",
     );
-    expect(catalogErrorMessage(new Error("boom"))).toContain("unavailable");
+    expect(mutationErrorMessage(new Error("boom"))).toContain(
+      "Unable to update",
+    );
   });
 });
 

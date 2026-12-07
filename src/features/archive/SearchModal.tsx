@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Film, Gamepad2, TvMinimal, X } from "lucide-react";
+import type { ExternalIdentifierRow } from "../../services/collection";
 import type { Entry } from "../../services/database";
 import {
+  addMedia,
+  CatalogError,
+  mediaDetails,
   searchMovies,
   searchShows,
   type Kind,
@@ -14,6 +18,7 @@ import {
   catalogErrorMessage,
   findArchiveMatch,
   mergeSearchPages,
+  mutationErrorMessage,
   type SearchCategory,
 } from "./tmdbCatalog";
 
@@ -31,12 +36,16 @@ const kindIcons = {
 
 export function SearchModal({
   entries,
+  externalMappings,
   initialQuery = "",
+  onRefreshArchive,
   onClose,
   onOpenLocal,
 }: {
   entries: Entry[];
+  externalMappings: ExternalIdentifierRow[];
   initialQuery?: string;
+  onRefreshArchive: () => Promise<void>;
   onClose: () => void;
   onOpenLocal: (entry: Entry) => void;
 }) {
@@ -52,6 +61,11 @@ export function SearchModal({
     kind: Kind;
     id: number;
     title: string;
+  } | null>(null);
+  const [pendingMovieId, setPendingMovieId] = useState<number | null>(null);
+  const [cardFeedback, setCardFeedback] = useState<{
+    kind: "status" | "error";
+    text: string;
   } | null>(null);
 
   const pageBounds = useRef({ movie: 1, tv: 1 });
@@ -142,6 +156,32 @@ export function SearchModal({
     setSelectedTmdb(null);
   }
 
+  async function handleQuickAdd(
+    movieId: number,
+    title: string,
+    status: "Watchlist" | "Watched",
+  ) {
+    if (pendingMovieId !== null) return;
+    setPendingMovieId(movieId);
+    setCardFeedback(null);
+    try {
+      const details = await mediaDetails("movie", movieId);
+      await addMedia(details, { kind: "movie", status });
+      await onRefreshArchive();
+      setCardFeedback({
+        kind: "status",
+        text: `"${title}" added to ${status}.`,
+      });
+    } catch (err: unknown) {
+      if (err instanceof CatalogError && err.code === "duplicate") {
+        await onRefreshArchive();
+      }
+      setCardFeedback({ kind: "error", text: mutationErrorMessage(err) });
+    } finally {
+      setPendingMovieId(null);
+    }
+  }
+
   return (
     <dialog
       ref={ref}
@@ -182,6 +222,9 @@ export function SearchModal({
           id={selectedTmdb.id}
           initialTitle={selectedTmdb.title}
           entries={entries}
+          externalMappings={externalMappings}
+          onRefreshArchive={onRefreshArchive}
+          onRemoved={() => setSelectedTmdb(null)}
           onBack={() => setSelectedTmdb(null)}
         />
       ) : (
@@ -288,46 +331,99 @@ export function SearchModal({
               tmdbResults &&
               tmdbResults.results.length > 0 && (
                 <>
+                  {cardFeedback && (
+                    <p
+                      className={
+                        cardFeedback.kind === "error"
+                          ? "tmdb-state error"
+                          : "tmdb-state success"
+                      }
+                      role={cardFeedback.kind === "error" ? "alert" : "status"}
+                    >
+                      {cardFeedback.text}
+                    </p>
+                  )}
                   <div className="tmdb-poster-grid">
                     {tmdbResults.results.map((item) => {
                       const match = findArchiveMatch(
                         entries,
+                        externalMappings,
                         item.kind,
                         item.id,
-                        item.title,
                       );
+                      const isPending = pendingMovieId === item.id;
                       return (
-                        <button
+                        <div
                           key={`${item.kind}-${item.id}`}
-                          type="button"
                           className="tmdb-card"
-                          onClick={() =>
-                            setSelectedTmdb({
-                              kind: item.kind,
-                              id: item.id,
-                              title: item.title,
-                            })
-                          }
                         >
-                          <div className="tmdb-card-poster">
-                            <PosterFrame
-                              path={item.poster}
-                              title={item.title}
-                              kind={item.kind}
-                              size="w500"
-                            />
-                            {match && (
-                              <span className="archive-badge">In archive</span>
-                            )}
-                          </div>
-                          <div className="tmdb-card-info">
-                            <span className="tmdb-card-kind">
-                              {item.kind === "movie" ? "Movie" : "TV"}
-                              {item.year ? ` · ${item.year}` : ""}
-                            </span>
-                            <strong>{item.title}</strong>
-                          </div>
-                        </button>
+                          <button
+                            type="button"
+                            className="tmdb-card-trigger"
+                            onClick={() =>
+                              setSelectedTmdb({
+                                kind: item.kind,
+                                id: item.id,
+                                title: item.title,
+                              })
+                            }
+                          >
+                            <div className="tmdb-card-poster">
+                              <PosterFrame
+                                path={item.poster}
+                                title={item.title}
+                                kind={item.kind}
+                                size="w500"
+                              />
+                              {match && (
+                                <span className="archive-badge">
+                                  In archive
+                                </span>
+                              )}
+                            </div>
+                            <div className="tmdb-card-info">
+                              <span className="tmdb-card-kind">
+                                {item.kind === "movie" ? "Movie" : "TV"}
+                                {item.year ? ` · ${item.year}` : ""}
+                              </span>
+                              <strong>{item.title}</strong>
+                            </div>
+                          </button>
+                          {item.kind === "movie" && !match && (
+                            <div
+                              className="tmdb-card-actions"
+                              role="group"
+                              aria-label={`Add ${item.title}`}
+                            >
+                              <button
+                                type="button"
+                                disabled={pendingMovieId !== null}
+                                onClick={() =>
+                                  void handleQuickAdd(
+                                    item.id,
+                                    item.title,
+                                    "Watchlist",
+                                  )
+                                }
+                              >
+                                {isPending ? "…" : "+ Watchlist"}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={pendingMovieId !== null}
+                                onClick={() =>
+                                  void handleQuickAdd(
+                                    item.id,
+                                    item.title,
+                                    "Watched",
+                                  )
+                                }
+                              >
+                                {isPending ? "…" : "+ Watched"}
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       );
                     })}
                   </div>

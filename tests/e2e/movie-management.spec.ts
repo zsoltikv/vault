@@ -1,0 +1,372 @@
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+
+const base = "http://127.0.0.1:4174/vault/";
+const user = {
+  id: "00000000-0000-4000-8000-000000000001",
+  aud: "authenticated",
+  role: "authenticated",
+  app_metadata: { provider: "github" },
+  user_metadata: {},
+  created_at: "2000-01-01T00:00:00Z",
+};
+
+type StoredEntry = {
+  id: string;
+  kind: "movie" | "tv" | "game";
+  title: string;
+  status: string;
+  added_at: string;
+  primary_provider: string;
+  primary_external_id: string;
+};
+
+type StoredMetadata = {
+  entry_id: string;
+  kind: "movie" | "tv";
+  provider: "tmdb";
+  external_id: string;
+  original_title: string | null;
+  release_date: string | null;
+  overview: string | null;
+  runtime: number | null;
+  poster_path: string | null;
+  backdrop_path: string | null;
+  genres: { id: number; name: string }[];
+};
+
+async function setupMovieFixture(
+  context: BrowserContext,
+  options: { failUpdate?: boolean } = {},
+) {
+  const claims = {
+    sub: user.id,
+    role: "authenticated",
+    exp: Math.floor(Date.now() / 1000) + 3600,
+  };
+  const token =
+    [{ alg: "HS256", typ: "JWT" }, claims]
+      .map((x) => Buffer.from(JSON.stringify(x)).toString("base64url"))
+      .join(".") + ".ZmFrZQ";
+
+  const storedEntries: StoredEntry[] = [
+    {
+      id: "entry-solaris-1972",
+      kind: "movie",
+      title: "Solaris",
+      status: "Watched",
+      added_at: "2026-01-01T00:00:00Z",
+      primary_provider: "tmdb",
+      primary_external_id: "593",
+    },
+  ];
+  const storedMetadata: StoredMetadata[] = [
+    {
+      entry_id: "entry-solaris-1972",
+      kind: "movie",
+      provider: "tmdb",
+      external_id: "593",
+      original_title: "Солярис",
+      release_date: "1972-03-20",
+      overview: "A psychologist is sent to a space station.",
+      runtime: 167,
+      poster_path: "/solaris1972.jpg",
+      backdrop_path: "/solaris1972-bg.jpg",
+      genres: [{ id: 18, name: "Drama" }],
+    },
+  ];
+
+  await context.route("https://image.tmdb.org/**", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "image/svg+xml",
+      body: `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"><rect width="200" height="300" fill="#161410"/><text x="20" y="150" fill="#D4AF37" font-size="18">POSTER</text></svg>`,
+    }),
+  );
+
+  await context.route("https://fixture.supabase.co/**", async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const path = url.pathname;
+    if (path.endsWith("/authorize"))
+      return route.fulfill({ contentType: "text/html", body: "Test provider" });
+    if (path.endsWith("/token"))
+      return route.fulfill({
+        status: 200,
+        json: {
+          access_token: token,
+          refresh_token: "fixture-only",
+          expires_in: 3600,
+          token_type: "bearer",
+          user,
+        },
+      });
+    if (path.endsWith("/user"))
+      return route.fulfill({ status: 200, json: user });
+    if (path.endsWith("/is_vault_owner"))
+      return route.fulfill({ status: 200, json: true });
+
+    if (path.endsWith("/collection_entries")) {
+      if (req.method() === "GET") {
+        return route.fulfill({ status: 200, json: storedEntries });
+      }
+      if (req.method() === "PATCH") {
+        if (options.failUpdate) {
+          return route.fulfill({
+            status: 500,
+            json: { message: "Database error" },
+          });
+        }
+        const idFilter = url.searchParams.get("id")?.replace("eq.", "");
+        const body = req.postDataJSON() as { status: string };
+        const target = storedEntries.find((e) => e.id === idFilter);
+        if (!target) return route.fulfill({ status: 404, json: {} });
+        target.status = body.status;
+        return route.fulfill({ status: 200, json: target });
+      }
+      if (req.method() === "DELETE") {
+        const idFilter = url.searchParams.get("id")?.replace("eq.", "");
+        const idx = storedEntries.findIndex((e) => e.id === idFilter);
+        if (idx === -1) return route.fulfill({ status: 404, json: {} });
+        const [removed] = storedEntries.splice(idx, 1);
+        const mIdx = storedMetadata.findIndex((m) => m.entry_id === idFilter);
+        if (mIdx !== -1) storedMetadata.splice(mIdx, 1);
+        return route.fulfill({ status: 200, json: removed });
+      }
+    }
+
+    if (path.endsWith("/external_identifiers")) {
+      return route.fulfill({ status: 200, json: [] });
+    }
+    if (path.endsWith("/tmdb_metadata")) {
+      return route.fulfill({ status: 200, json: storedMetadata });
+    }
+
+    if (path.endsWith("/save_tmdb_details")) {
+      const payload = req.postDataJSON() as {
+        p_details: {
+          id: number;
+          kind: "movie";
+          title: string;
+          originalTitle: string | null;
+          date: string | null;
+          overview: string | null;
+          runtime: number | null;
+          poster: string | null;
+          backdrop: string | null;
+          genres: { id: number; name: string }[];
+        };
+        p_status: string;
+      };
+      const extId = String(payload.p_details.id);
+      if (
+        storedEntries.some(
+          (e) =>
+            e.kind === "movie" &&
+            e.primary_provider === "tmdb" &&
+            e.primary_external_id === extId,
+        )
+      ) {
+        return route.fulfill({
+          status: 409,
+          json: { code: "23505", message: "duplicate" },
+        });
+      }
+      const newId = `entry-${extId}`;
+      storedEntries.unshift({
+        id: newId,
+        kind: "movie",
+        title: payload.p_details.title,
+        status: payload.p_status,
+        added_at: "2026-02-01T00:00:00Z",
+        primary_provider: "tmdb",
+        primary_external_id: extId,
+      });
+      storedMetadata.push({
+        entry_id: newId,
+        kind: "movie",
+        provider: "tmdb",
+        external_id: extId,
+        original_title: payload.p_details.originalTitle,
+        release_date: payload.p_details.date,
+        overview: payload.p_details.overview,
+        runtime: payload.p_details.runtime,
+        poster_path: payload.p_details.poster,
+        backdrop_path: payload.p_details.backdrop,
+        genres: payload.p_details.genres,
+      });
+      return route.fulfill({ status: 200, json: newId });
+    }
+
+    if (path.endsWith("/functions/v1/tmdb")) {
+      const op = url.searchParams.get("op");
+      const kind = url.searchParams.get("kind");
+      const id = Number(url.searchParams.get("id") ?? "0");
+      if (op === "search" && kind === "movie") {
+        return route.fulfill({
+          status: 200,
+          json: {
+            page: 1,
+            totalPages: 1,
+            results: [
+              {
+                kind: "movie",
+                id: 593,
+                title: "Solaris",
+                originalTitle: "Солярис",
+                date: "1972-03-20",
+                year: 1972,
+                overview: "A psychologist is sent to a space station.",
+                poster: "/solaris1972.jpg",
+                backdrop: "/solaris1972-bg.jpg",
+                genreIds: [18],
+              },
+              {
+                kind: "movie",
+                id: 2103,
+                title: "Solaris",
+                originalTitle: null,
+                date: "2002-11-27",
+                year: 2002,
+                overview: "A remake set on Prometheus.",
+                poster: "/solaris2002.jpg",
+                backdrop: "/solaris2002-bg.jpg",
+                genreIds: [18],
+              },
+            ],
+          },
+        });
+      }
+      if (op === "details" && kind === "movie") {
+        const isRemake = id === 2103;
+        return route.fulfill({
+          status: 200,
+          json: {
+            kind: "movie",
+            id,
+            title: "Solaris",
+            originalTitle: isRemake ? null : "Солярис",
+            date: isRemake ? "2002-11-27" : "1972-03-20",
+            year: isRemake ? 2002 : 1972,
+            overview: isRemake
+              ? "A remake set on Prometheus."
+              : "A psychologist is sent to a space station.",
+            poster: isRemake ? "/solaris2002.jpg" : "/solaris1972.jpg",
+            backdrop: isRemake ? "/solaris2002-bg.jpg" : "/solaris1972-bg.jpg",
+            genreIds: [18],
+            genres: [{ id: 18, name: "Drama" }],
+            runtime: isRemake ? 99 : 167,
+            seasons: [],
+          },
+        });
+      }
+    }
+
+    throw new Error("Unexpected fixture request: " + path);
+  });
+}
+
+async function login(page: Page) {
+  await page.goto(base);
+  await page.getByRole("button", { name: "Continue with GitHub" }).click();
+  await page.waitForURL("https://fixture.supabase.co/auth/v1/authorize**");
+  await page.goto(base + "?code=fixture-code");
+}
+
+test("add identical-title movie with different TMDB ID, change status, remove with confirmation", async ({
+  page,
+  context,
+}, info) => {
+  await setupMovieFixture(context);
+  await login(page);
+
+  await expect(page.locator(".metrics b")).toHaveText(["1", "0", "0"]);
+
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Movies", exact: true }).click();
+  await dialog.getByRole("searchbox").fill("Solaris");
+
+  // 1972 Solaris is in archive; 2002 Solaris (same title, different TMDB ID) has quick-add actions
+  await expect(dialog.getByText("In archive")).toHaveCount(1);
+  const addGroup = dialog.getByRole("group", { name: "Add Solaris" });
+  await addGroup.getByRole("button", { name: "+ Watchlist" }).click();
+
+  await expect(dialog.getByText('"Solaris" added to Watchlist.')).toBeVisible();
+  await expect(dialog.getByText("In archive")).toHaveCount(2);
+
+  await dialog.getByRole("button", { name: "Close dialog" }).click();
+
+  // Dashboard metrics synchronized
+  await expect(page.locator(".metrics b")).toHaveText(["2", "0", "0"]);
+
+  // Navigate to Movies view, verify saved posters & filtering
+  await page
+    .getByRole("navigation")
+    .getByRole("link", { name: "Movies" })
+    .click();
+  await page.screenshot({ path: info.outputPath("movies-grid-desktop.png") });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: info.outputPath("movies-grid-iphone.png") });
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  await page.getByRole("button", { name: "Watchlist", exact: true }).click();
+  await page.getByRole("button", { name: /Solaris Watchlist/ }).click();
+
+  const detail = page.getByRole("dialog");
+  await expect(detail.getByText("99 min")).toBeVisible();
+
+  // Change status to Watched
+  await detail
+    .getByRole("group", { name: "Movie status" })
+    .getByRole("button", { name: "Watched", exact: true })
+    .click();
+  await expect(detail.getByText("Status updated to Watched.")).toBeVisible();
+  await expect(detail.getByText("In archive · Watched")).toBeVisible();
+
+  // Remove with explicit confirmation (Cancel keeps it, Confirm removal deletes it)
+  await detail.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(
+    detail.getByText(/Remove .*Solaris.* from your archive\?/),
+  ).toBeVisible();
+  await detail.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(
+    detail.getByText(/Remove .*Solaris.* from your archive\?/),
+  ).toHaveCount(0);
+
+  await detail.getByRole("button", { name: "Remove", exact: true }).click();
+  await detail
+    .getByRole("button", { name: "Confirm removal", exact: true })
+    .click();
+
+  await expect(detail).toHaveCount(0);
+  await page
+    .getByRole("navigation")
+    .getByRole("link", { name: "Dashboard" })
+    .click();
+  await expect(page.locator(".metrics b")).toHaveText(["1", "0", "0"]);
+});
+
+test("failed movie status mutation shows accessible error without corrupting state", async ({
+  page,
+  context,
+}) => {
+  await setupMovieFixture(context, { failUpdate: true });
+  await login(page);
+
+  await page
+    .getByRole("navigation")
+    .getByRole("link", { name: "Movies" })
+    .click();
+  await page.getByRole("button", { name: /Solaris Watched/ }).click();
+
+  const detail = page.getByRole("dialog");
+  await detail
+    .getByRole("group", { name: "Movie status" })
+    .getByRole("button", { name: "Watchlist", exact: true })
+    .click();
+
+  await expect(detail.getByRole("alert")).toContainText(
+    "Unable to update your archive right now.",
+  );
+  await expect(detail.getByText("In archive · Watched")).toBeVisible();
+});

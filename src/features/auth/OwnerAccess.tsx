@@ -68,11 +68,25 @@ export function OwnerAccess() {
       const { error } = await client!.auth.signOut({ scope: "local" });
       if (error) throw error;
     });
+  const refreshArchive = async () => {
+    if (!client) return;
+    const result = await loadArchive(client);
+    if (
+      result.state === "owner" ||
+      result.state === "expired" ||
+      result.state === "denied"
+    ) {
+      setView(result);
+    }
+  };
   if (view.state === "owner")
     return (
       <Archive
         entries={view.entries}
         seasons={view.seasons}
+        metadata={view.metadata}
+        externalMappings={view.externalMappings}
+        refreshArchive={refreshArchive}
         signOut={signOut}
         actionError={actionError}
       />

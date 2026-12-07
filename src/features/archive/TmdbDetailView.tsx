@@ -1,27 +1,41 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Plus, Check } from "lucide-react";
+import type { ExternalIdentifierRow } from "../../services/collection";
 import type { Entry } from "../../services/database";
 import {
+  addMedia,
+  CatalogError,
   imageUrl,
   mediaDetails,
   type Details,
   type Kind,
 } from "../../services/tmdb";
+import { MovieArchiveActions } from "./MovieArchiveActions";
 import { PosterFrame } from "./PosterFrame";
 import { TmdbAttribution } from "./TmdbAttribution";
-import { catalogErrorMessage, findArchiveMatch } from "./tmdbCatalog";
+import {
+  catalogErrorMessage,
+  findArchiveMatch,
+  mutationErrorMessage,
+} from "./tmdbCatalog";
 
 export function TmdbDetailView({
   kind,
   id,
   initialTitle,
   entries,
+  externalMappings,
+  onRefreshArchive,
+  onRemoved,
   onBack,
 }: {
   kind: Kind;
   id: number;
   initialTitle: string;
   entries: Entry[];
+  externalMappings: ExternalIdentifierRow[];
+  onRefreshArchive: () => Promise<void>;
+  onRemoved?: () => void;
   onBack?: () => void;
 }) {
   const [details, setDetails] = useState<Details | null>(null);
@@ -29,12 +43,19 @@ export function TmdbDetailView({
   const [error, setError] = useState<string | null>(null);
   const [backdropFailed, setBackdropFailed] = useState(false);
 
+  const [adding, setAdding] = useState<"Watchlist" | "Watched" | null>(null);
+  const [actionFeedback, setActionFeedback] = useState<{
+    kind: "status" | "error";
+    text: string;
+  } | null>(null);
+
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setError(null);
     setDetails(null);
     setBackdropFailed(false);
+    setActionFeedback(null);
 
     mediaDetails(kind, id, controller.signal)
       .then((data) => {
@@ -53,14 +74,27 @@ export function TmdbDetailView({
     return () => controller.abort();
   }, [kind, id]);
 
-  const archiveMatch = findArchiveMatch(
-    entries,
-    kind,
-    id,
-    details?.title ?? initialTitle,
-  );
+  const archiveMatch = findArchiveMatch(entries, externalMappings, kind, id);
   const backdropUrl =
     details && !backdropFailed ? imageUrl(details.backdrop, "w780") : null;
+
+  async function handleAddMovie(status: "Watchlist" | "Watched") {
+    if (!details || details.kind !== "movie" || adding) return;
+    setAdding(status);
+    setActionFeedback(null);
+    try {
+      await addMedia(details, { kind: "movie", status });
+      await onRefreshArchive();
+      setActionFeedback({ kind: "status", text: `Added to ${status}.` });
+    } catch (err: unknown) {
+      if (err instanceof CatalogError && err.code === "duplicate") {
+        await onRefreshArchive();
+      }
+      setActionFeedback({ kind: "error", text: mutationErrorMessage(err) });
+    } finally {
+      setAdding(null);
+    }
+  }
 
   return (
     <div className="tmdb-detail">
@@ -145,6 +179,55 @@ export function TmdbDetailView({
               <p className="tmdb-overview">
                 {details.overview || "No overview available."}
               </p>
+
+              {details.kind === "movie" && (
+                <div className="tmdb-movie-controls">
+                  {!archiveMatch ? (
+                    <>
+                      <div className="movie-add-row">
+                        <button
+                          type="button"
+                          disabled={adding !== null}
+                          onClick={() => void handleAddMovie("Watchlist")}
+                        >
+                          <Plus size={14} />{" "}
+                          {adding === "Watchlist"
+                            ? "Adding…"
+                            : "Add to Watchlist"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={adding !== null}
+                          onClick={() => void handleAddMovie("Watched")}
+                        >
+                          <Check size={14} />{" "}
+                          {adding === "Watched" ? "Saving…" : "Mark as Watched"}
+                        </button>
+                      </div>
+                      {actionFeedback && (
+                        <p
+                          className={
+                            actionFeedback.kind === "error"
+                              ? "tmdb-state error"
+                              : "tmdb-state success"
+                          }
+                          role={
+                            actionFeedback.kind === "error" ? "alert" : "status"
+                          }
+                        >
+                          {actionFeedback.text}
+                        </p>
+                      )}
+                    </>
+                  ) : archiveMatch.kind === "movie" ? (
+                    <MovieArchiveActions
+                      entry={archiveMatch}
+                      onRefreshArchive={onRefreshArchive}
+                      onRemoved={onRemoved}
+                    />
+                  ) : null}
+                </div>
+              )}
             </div>
           </div>
 

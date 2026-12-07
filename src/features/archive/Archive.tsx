@@ -14,7 +14,13 @@ import {
   ChevronRight,
 } from "lucide-react";
 import type { Entry } from "../../services/database";
-import type { Season } from "../../services/collection";
+import type {
+  ExternalIdentifierRow,
+  Season,
+  TmdbMetadataRow,
+} from "../../services/collection";
+import { MovieArchiveActions } from "./MovieArchiveActions";
+import { PosterFrame } from "./PosterFrame";
 import { SearchModal } from "./SearchModal";
 import { TmdbAttribution } from "./TmdbAttribution";
 import { TmdbDetailView } from "./TmdbDetailView";
@@ -91,10 +97,12 @@ function Modal({
 }
 function MediaGrid({
   items,
+  metadataByEntry,
   open,
   empty,
 }: {
   items: Entry[];
+  metadataByEntry: Map<string, TmdbMetadataRow>;
   open: (e: Entry) => void;
   empty: string;
 }) {
@@ -103,6 +111,35 @@ function MediaGrid({
     <div className="media-grid">
       {items.map((e) => {
         const Icon = icons[e.kind];
+        const meta = metadataByEntry.get(e.id);
+        const year = meta?.release_date?.slice(0, 4);
+        if (meta && e.kind !== "game") {
+          return (
+            <button
+              key={e.id}
+              onPointerMove={followPointer}
+              onPointerLeave={resetPointer}
+              className={"media-tile media-tile-poster " + e.kind}
+              onClick={() => open(e)}
+            >
+              <div className="media-tile-art">
+                <PosterFrame
+                  path={meta.poster_path}
+                  title={e.title}
+                  kind={e.kind}
+                  size="w500"
+                />
+              </div>
+              <div className="media-tile-body">
+                <strong>{e.title}</strong>
+                <span>
+                  {e.status}
+                  {year ? ` · ${year}` : ""}
+                </span>
+              </div>
+            </button>
+          );
+        }
         return (
           <button
             key={e.id}
@@ -144,15 +181,30 @@ function Count({ value }: { value: number }) {
 type Props = {
   entries: Entry[];
   seasons: Season[];
+  metadata: TmdbMetadataRow[];
+  externalMappings: ExternalIdentifierRow[];
+  refreshArchive: () => Promise<void>;
   signOut: () => void;
   actionError: boolean;
 };
-export function Archive({ entries, seasons, signOut, actionError }: Props) {
+export function Archive({
+  entries,
+  seasons,
+  metadata,
+  externalMappings,
+  refreshArchive,
+  signOut,
+  actionError,
+}: Props) {
   const [page, setPage] = useState<Page>(route),
     [filter, setFilter] = useState("All"),
     [sort, setSort] = useState("Recent"),
     [search, setSearch] = useState(false),
     [detail, open] = useState<Entry | null>(null);
+  const activeDetail = detail
+    ? (entries.find((e) => e.id === detail.id) ?? null)
+    : null;
+  const metadataByEntry = new Map(metadata.map((m) => [m.entry_id, m]));
   const main = useRef<HTMLElement>(null);
   useEffect(() => {
     function navigate() {
@@ -193,7 +245,12 @@ export function Archive({ entries, seasons, signOut, actionError }: Props) {
   );
   if (sort === "Title") matches.sort((a, b) => a.title.localeCompare(b.title));
   const grid = (items: Entry[], empty: string) => (
-    <MediaGrid items={items} open={open} empty={empty} />
+    <MediaGrid
+      items={items}
+      metadataByEntry={metadataByEntry}
+      open={open}
+      empty={empty}
+    />
   );
   return (
     <div className="workspace">
@@ -379,49 +436,60 @@ export function Archive({ entries, seasons, signOut, actionError }: Props) {
           )}
         </article>
       </main>
-      {search && !detail && (
+      {search && !activeDetail && (
         <SearchModal
           entries={entries}
+          externalMappings={externalMappings}
+          onRefreshArchive={refreshArchive}
           onClose={() => setSearch(false)}
           onOpenLocal={(entry) => open(entry)}
         />
       )}
-      {detail && (
-        <Modal title={detail.title} close={() => open(null)}>
-          <p className="archive-label">{pages[detail.kind]}</p>
-          <p>{detail.status}</p>
-          {detail.kind === "tv" && (
+      {activeDetail && (
+        <Modal title={activeDetail.title} close={() => open(null)}>
+          <p className="archive-label">{pages[activeDetail.kind]}</p>
+          <p>{activeDetail.status}</p>
+          {activeDetail.kind === "tv" && (
             <section>
               <h3>Season progress</h3>
               {seasons
-                .filter((s) => s.entry_id === detail.id)
+                .filter((s) => s.entry_id === activeDetail.id)
                 .map((s) => (
                   <p key={s.season_number}>
                     Season {s.season_number} ·{" "}
                     {s.watched ? "Watched" : "Not watched"}
                   </p>
                 ))}
-              {!seasons.some((s) => s.entry_id === detail.id) && (
+              {!seasons.some((s) => s.entry_id === activeDetail.id) && (
                 <p>No seasons recorded.</p>
               )}
             </section>
           )}
-          {detail.kind === "game" && (
+          {activeDetail.kind === "game" && (
             <p>
               Steam playtime, achievements, rarity and perfect-game data are
               unavailable.
             </p>
           )}
-          {detail.kind !== "game" &&
-            detail.primary_provider === "tmdb" &&
-            /^\d+$/.test(detail.primary_external_id) && (
-              <TmdbDetailView
-                kind={detail.kind}
-                id={Number(detail.primary_external_id)}
-                initialTitle={detail.title}
-                entries={entries}
-              />
-            )}
+          {activeDetail.kind !== "game" &&
+          activeDetail.primary_provider === "tmdb" &&
+          /^\d+$/.test(activeDetail.primary_external_id) ? (
+            <TmdbDetailView
+              kind={activeDetail.kind}
+              id={Number(activeDetail.primary_external_id)}
+              initialTitle={activeDetail.title}
+              entries={entries}
+              externalMappings={externalMappings}
+              onRefreshArchive={refreshArchive}
+              onRemoved={() => open(null)}
+            />
+          ) : activeDetail.kind === "movie" ? (
+            <MovieArchiveActions
+              entry={activeDetail}
+              onRefreshArchive={refreshArchive}
+              onRemoved={() => open(null)}
+            />
+          ) : null}
         </Modal>
       )}
     </div>

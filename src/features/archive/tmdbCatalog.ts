@@ -1,3 +1,4 @@
+import type { ExternalIdentifierRow } from "../../services/collection";
 import type { Entry } from "../../services/database";
 import { CatalogError, type SearchPage, type Kind } from "../../services/tmdb";
 
@@ -5,31 +6,34 @@ export type SearchCategory = "all" | Kind;
 
 export function findArchiveMatch(
   entries: Entry[],
+  externalMappings: ExternalIdentifierRow[],
   kind: Kind,
   tmdbId: number,
-  title: string,
 ): Entry | null {
   const externalId = String(tmdbId);
-  const byProvider = entries.find(
+  const byPrimary = entries.find(
     (e) =>
       e.kind === kind &&
       e.primary_provider === "tmdb" &&
       e.primary_external_id === externalId,
   );
-  if (byProvider) return byProvider;
+  if (byPrimary) return byPrimary;
 
-  const normalized = title.trim().toLowerCase();
-  if (!normalized) return null;
+  const mapping = externalMappings.find(
+    (m) =>
+      m.kind === kind && m.provider === "tmdb" && m.external_id === externalId,
+  );
+  if (!mapping) return null;
   return (
-    entries.find(
-      (e) => e.kind === kind && e.title.trim().toLowerCase() === normalized,
-    ) ?? null
+    entries.find((e) => e.id === mapping.entry_id && e.kind === kind) ?? null
   );
 }
 
 export function catalogErrorMessage(error: unknown): string {
   if (error instanceof CatalogError) {
     switch (error.code) {
+      case "duplicate":
+        return "This title is already in your archive.";
       case "limited":
         return error.retryAfter
           ? `TMDB rate limit reached. Try again in ${error.retryAfter}s.`
@@ -46,6 +50,29 @@ export function catalogErrorMessage(error: unknown): string {
     }
   }
   return "TMDB catalog is temporarily unavailable. Try again later.";
+}
+
+export function mutationErrorMessage(error: unknown): string {
+  if (error instanceof CatalogError) {
+    return catalogErrorMessage(error);
+  }
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code?: unknown }).code === "23505"
+  ) {
+    return "This title is already in your archive.";
+  }
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "status" in error &&
+    (error as { status?: unknown }).status === 401
+  ) {
+    return "Your session has expired. Sign in again to update your archive.";
+  }
+  return "Unable to update your archive right now. Try again.";
 }
 
 export function mergeSearchPages(

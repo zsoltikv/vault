@@ -56,7 +56,12 @@ async function providerFixture(
           added_at: "2000-01-01T00:00:00Z",
         },
       ];
-    } else if (path.endsWith("/logout")) body = {};
+    } else if (
+      path.endsWith("/logout") ||
+      path.endsWith("/external_identifiers") ||
+      path.endsWith("/tmdb_metadata")
+    )
+      body = path.endsWith("/logout") ? {} : [];
     else throw new Error("Unexpected fixture request: " + path);
     return route.fulfill({ status, json: body });
   });
