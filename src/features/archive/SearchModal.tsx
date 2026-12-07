@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Film, Gamepad2, TvMinimal, X } from "lucide-react";
-import type { ExternalIdentifierRow } from "../../services/collection";
+import type {
+  ExternalIdentifierRow,
+  Season as ProgressSeason,
+} from "../../services/collection";
 import type { Entry } from "../../services/database";
 import {
   addMedia,
@@ -36,6 +39,7 @@ const kindIcons = {
 
 export function SearchModal({
   entries,
+  seasons,
   externalMappings,
   initialQuery = "",
   onRefreshArchive,
@@ -43,6 +47,7 @@ export function SearchModal({
   onOpenLocal,
 }: {
   entries: Entry[];
+  seasons: ProgressSeason[];
   externalMappings: ExternalIdentifierRow[];
   initialQuery?: string;
   onRefreshArchive: () => Promise<void>;
@@ -62,7 +67,7 @@ export function SearchModal({
     id: number;
     title: string;
   } | null>(null);
-  const [pendingMovieId, setPendingMovieId] = useState<number | null>(null);
+  const [pendingCardKey, setPendingCardKey] = useState<string | null>(null);
   const [cardFeedback, setCardFeedback] = useState<{
     kind: "status" | "error";
     text: string;
@@ -157,16 +162,28 @@ export function SearchModal({
   }
 
   async function handleQuickAdd(
-    movieId: number,
+    kind: Kind,
+    itemId: number,
     title: string,
-    status: "Watchlist" | "Watched",
+    status: "Watchlist" | "Watched" | "Watching" | "Completed",
   ) {
-    if (pendingMovieId !== null) return;
-    setPendingMovieId(movieId);
+    if (pendingCardKey !== null) return;
+    const key = `${kind}-${itemId}`;
+    setPendingCardKey(key);
     setCardFeedback(null);
     try {
-      const details = await mediaDetails("movie", movieId);
-      await addMedia(details, { kind: "movie", status });
+      const details = await mediaDetails(kind, itemId);
+      if (kind === "movie") {
+        await addMedia(details, {
+          kind: "movie",
+          status: status as "Watchlist" | "Watched",
+        });
+      } else {
+        await addMedia(details, {
+          kind: "tv",
+          status: status as "Watchlist" | "Watching" | "Completed",
+        });
+      }
       await onRefreshArchive();
       setCardFeedback({
         kind: "status",
@@ -178,7 +195,7 @@ export function SearchModal({
       }
       setCardFeedback({ kind: "error", text: mutationErrorMessage(err) });
     } finally {
-      setPendingMovieId(null);
+      setPendingCardKey(null);
     }
   }
 
@@ -222,6 +239,7 @@ export function SearchModal({
           id={selectedTmdb.id}
           initialTitle={selectedTmdb.title}
           entries={entries}
+          seasons={seasons}
           externalMappings={externalMappings}
           onRefreshArchive={onRefreshArchive}
           onRemoved={() => setSelectedTmdb(null)}
@@ -351,7 +369,12 @@ export function SearchModal({
                         item.kind,
                         item.id,
                       );
-                      const isPending = pendingMovieId === item.id;
+                      const isPending =
+                        pendingCardKey === `${item.kind}-${item.id}`;
+                      const quickStatuses =
+                        item.kind === "movie"
+                          ? (["Watchlist", "Watched"] as const)
+                          : (["Watchlist", "Watching", "Completed"] as const);
                       return (
                         <div
                           key={`${item.kind}-${item.id}`}
@@ -389,38 +412,33 @@ export function SearchModal({
                               <strong>{item.title}</strong>
                             </div>
                           </button>
-                          {item.kind === "movie" && !match && (
+                          {!match && (
                             <div
-                              className="tmdb-card-actions"
+                              className={
+                                item.kind === "tv"
+                                  ? "tmdb-card-actions tmdb-card-actions-tv"
+                                  : "tmdb-card-actions"
+                              }
                               role="group"
                               aria-label={`Add ${item.title}`}
                             >
-                              <button
-                                type="button"
-                                disabled={pendingMovieId !== null}
-                                onClick={() =>
-                                  void handleQuickAdd(
-                                    item.id,
-                                    item.title,
-                                    "Watchlist",
-                                  )
-                                }
-                              >
-                                {isPending ? "…" : "+ Watchlist"}
-                              </button>
-                              <button
-                                type="button"
-                                disabled={pendingMovieId !== null}
-                                onClick={() =>
-                                  void handleQuickAdd(
-                                    item.id,
-                                    item.title,
-                                    "Watched",
-                                  )
-                                }
-                              >
-                                {isPending ? "…" : "+ Watched"}
-                              </button>
+                              {quickStatuses.map((status) => (
+                                <button
+                                  key={status}
+                                  type="button"
+                                  disabled={pendingCardKey !== null}
+                                  onClick={() =>
+                                    void handleQuickAdd(
+                                      item.kind,
+                                      item.id,
+                                      item.title,
+                                      status,
+                                    )
+                                  }
+                                >
+                                  {isPending ? "…" : `+ ${status}`}
+                                </button>
+                              ))}
                             </div>
                           )}
                         </div>

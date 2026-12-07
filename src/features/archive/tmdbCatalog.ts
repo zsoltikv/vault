@@ -1,6 +1,14 @@
-import type { ExternalIdentifierRow } from "../../services/collection";
+import type {
+  ExternalIdentifierRow,
+  Season as ProgressSeason,
+} from "../../services/collection";
 import type { Entry } from "../../services/database";
-import { CatalogError, type SearchPage, type Kind } from "../../services/tmdb";
+import {
+  CatalogError,
+  type SearchPage,
+  type Kind,
+  type Season as CatalogSeason,
+} from "../../services/tmdb";
 
 export type SearchCategory = "all" | Kind;
 
@@ -95,5 +103,29 @@ export function mergeSearchPages(
     page,
     totalPages,
     results,
+  };
+}
+
+export function summarizeSeasonProgress(
+  catalogSeasons: CatalogSeason[],
+  progressRows: ProgressSeason[],
+) {
+  const watchedSet = new Set(
+    progressRows.filter((r) => r.watched).map((r) => r.season_number),
+  );
+  const regular = catalogSeasons.filter((s) => s.number > 0);
+  const specials = catalogSeasons.filter((s) => s.number === 0);
+  const regularWatched = regular.filter((s) => watchedSet.has(s.number)).length;
+  const specialsWatched = specials.filter((s) =>
+    watchedSet.has(s.number),
+  ).length;
+  return {
+    regular,
+    specials,
+    regularWatched,
+    regularTotal: regular.length,
+    specialsWatched,
+    specialsTotal: specials.length,
+    watchedSet,
   };
 }

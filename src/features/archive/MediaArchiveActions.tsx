@@ -1,35 +1,52 @@
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import type { Entry } from "../../services/database";
-import { removeMedia, updateStatus } from "../../services/tmdb";
+import { removeMedia, updateStatus, type Kind } from "../../services/tmdb";
 import { mutationErrorMessage } from "./tmdbCatalog";
 
-const movieStatuses = ["Watchlist", "Watched"] as const;
+const statusesByKind = {
+  movie: ["Watchlist", "Watched"],
+  tv: ["Watchlist", "Watching", "Completed"],
+} as const;
 
-export function MovieArchiveActions({
+type MediaEntry = Extract<Entry, { kind: Kind }>;
+
+export function MediaArchiveActions({
   entry,
   onRefreshArchive,
   onRemoved,
 }: {
-  entry: Extract<Entry, { kind: "movie" }>;
+  entry: MediaEntry;
   onRefreshArchive: () => Promise<void>;
   onRemoved?: (() => void) | undefined;
 }) {
-  const [pending, setPending] = useState<
-    "Watchlist" | "Watched" | "remove" | null
-  >(null);
+  const [pending, setPending] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [feedback, setFeedback] = useState<{
     kind: "status" | "error";
     text: string;
   } | null>(null);
 
-  async function handleStatus(status: (typeof movieStatuses)[number]) {
+  const statuses = statusesByKind[entry.kind];
+  const label = entry.kind === "movie" ? "Movie status" : "TV show status";
+
+  async function handleStatus(status: MediaEntry["status"]) {
     if (pending || entry.status === status) return;
     setPending(status);
     setFeedback(null);
     try {
-      await updateStatus(entry.id, { kind: "movie", status });
+      await updateStatus(
+        entry.id,
+        entry.kind === "movie"
+          ? {
+              kind: "movie",
+              status: status as "Watchlist" | "Watched",
+            }
+          : {
+              kind: "tv",
+              status: status as "Watchlist" | "Watching" | "Completed",
+            },
+      );
       await onRefreshArchive();
       setFeedback({ kind: "status", text: `Status updated to ${status}.` });
     } catch (err: unknown) {
@@ -44,7 +61,7 @@ export function MovieArchiveActions({
     setPending("remove");
     setFeedback(null);
     try {
-      await removeMedia(entry.id, "movie");
+      await removeMedia(entry.id, entry.kind);
       await onRefreshArchive();
       setConfirming(false);
       onRemoved?.();
@@ -56,8 +73,8 @@ export function MovieArchiveActions({
 
   return (
     <div className="movie-actions">
-      <div className="movie-status-row" role="group" aria-label="Movie status">
-        {movieStatuses.map((status) => (
+      <div className="movie-status-row" role="group" aria-label={label}>
+        {statuses.map((status) => (
           <button
             key={status}
             type="button"
@@ -88,7 +105,7 @@ export function MovieArchiveActions({
         <div
           className="movie-confirm"
           role="region"
-          aria-label="Confirm movie removal"
+          aria-label="Confirm removal"
         >
           <p>Remove &ldquo;{entry.title}&rdquo; from your archive?</p>
           <div className="movie-confirm-actions">

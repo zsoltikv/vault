@@ -1,29 +1,39 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Plus, Check } from "lucide-react";
-import type { ExternalIdentifierRow } from "../../services/collection";
+import { ArrowLeft, Check, Plus, RefreshCw } from "lucide-react";
+import type {
+  ExternalIdentifierRow,
+  Season as ProgressSeason,
+} from "../../services/collection";
 import type { Entry } from "../../services/database";
 import {
   addMedia,
   CatalogError,
   imageUrl,
   mediaDetails,
+  refreshMedia,
+  setSeasonWatched,
   type Details,
   type Kind,
+  type Season as CatalogSeason,
 } from "../../services/tmdb";
-import { MovieArchiveActions } from "./MovieArchiveActions";
+import { MediaArchiveActions } from "./MediaArchiveActions";
 import { PosterFrame } from "./PosterFrame";
 import { TmdbAttribution } from "./TmdbAttribution";
 import {
   catalogErrorMessage,
   findArchiveMatch,
   mutationErrorMessage,
+  summarizeSeasonProgress,
 } from "./tmdbCatalog";
+
+const tvStatuses = ["Watchlist", "Watching", "Completed"] as const;
 
 export function TmdbDetailView({
   kind,
   id,
   initialTitle,
   entries,
+  seasons = [],
   externalMappings,
   onRefreshArchive,
   onRemoved,
@@ -33,6 +43,7 @@ export function TmdbDetailView({
   id: number;
   initialTitle: string;
   entries: Entry[];
+  seasons?: ProgressSeason[];
   externalMappings: ExternalIdentifierRow[];
   onRefreshArchive: () => Promise<void>;
   onRemoved?: () => void;
@@ -43,7 +54,9 @@ export function TmdbDetailView({
   const [error, setError] = useState<string | null>(null);
   const [backdropFailed, setBackdropFailed] = useState(false);
 
-  const [adding, setAdding] = useState<"Watchlist" | "Watched" | null>(null);
+  const [adding, setAdding] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [pendingSeason, setPendingSeason] = useState<number | null>(null);
   const [actionFeedback, setActionFeedback] = useState<{
     kind: "status" | "error";
     text: string;
@@ -78,12 +91,24 @@ export function TmdbDetailView({
   const backdropUrl =
     details && !backdropFailed ? imageUrl(details.backdrop, "w780") : null;
 
-  async function handleAddMovie(status: "Watchlist" | "Watched") {
-    if (!details || details.kind !== "movie" || adding) return;
+  async function handleAdd(
+    status: "Watchlist" | "Watched" | "Watching" | "Completed",
+  ) {
+    if (!details || adding) return;
     setAdding(status);
     setActionFeedback(null);
     try {
-      await addMedia(details, { kind: "movie", status });
+      if (details.kind === "movie") {
+        await addMedia(details, {
+          kind: "movie",
+          status: status as "Watchlist" | "Watched",
+        });
+      } else {
+        await addMedia(details, {
+          kind: "tv",
+          status: status as "Watchlist" | "Watching" | "Completed",
+        });
+      }
       await onRefreshArchive();
       setActionFeedback({ kind: "status", text: `Added to ${status}.` });
     } catch (err: unknown) {
@@ -94,6 +119,89 @@ export function TmdbDetailView({
     } finally {
       setAdding(null);
     }
+  }
+
+  async function handleRefreshMetadata() {
+    if (!details || !archiveMatch || refreshing) return;
+    setRefreshing(true);
+    setActionFeedback(null);
+    try {
+      await refreshMedia(details);
+      await onRefreshArchive();
+      setActionFeedback({
+        kind: "status",
+        text: "Metadata refreshed without changing status or season progress.",
+      });
+    } catch (err: unknown) {
+      setActionFeedback({ kind: "error", text: mutationErrorMessage(err) });
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
+  async function handleSeasonToggle(seasonNumber: number, watched: boolean) {
+    if (!archiveMatch || pendingSeason !== null) return;
+    setPendingSeason(seasonNumber);
+    setActionFeedback(null);
+    try {
+      await setSeasonWatched(archiveMatch.id, seasonNumber, watched);
+      await onRefreshArchive();
+    } catch (err: unknown) {
+      setActionFeedback({ kind: "error", text: mutationErrorMessage(err) });
+    } finally {
+      setPendingSeason(null);
+    }
+  }
+
+  const entryProgress = archiveMatch
+    ? seasons.filter((s) => s.entry_id === archiveMatch.id)
+    : [];
+  const seasonSummary =
+    details && details.kind === "tv"
+      ? summarizeSeasonProgress(details.seasons, entryProgress)
+      : null;
+
+  function renderSeasonItem(season: CatalogSeason, watched: boolean) {
+    const isSavedShow = archiveMatch && archiveMatch.kind === "tv";
+    const isSpecial = season.number === 0;
+    const heading = isSpecial ? "Specials" : `Season ${season.number}`;
+    return (
+      <li key={season.number} className="tmdb-season-item">
+        <div className="tmdb-season-poster">
+          <PosterFrame
+            path={season.poster}
+            title={season.name || heading}
+            kind="tv"
+            size="w185"
+          />
+        </div>
+        <div className="tmdb-season-info">
+          <strong>{heading}</strong>
+          {season.name && season.name !== heading && <span>{season.name}</span>}
+          {season.episodeCount !== null && (
+            <small>
+              {season.episodeCount}{" "}
+              {season.episodeCount === 1 ? "episode" : "episodes"}
+            </small>
+          )}
+        </div>
+        {isSavedShow && (
+          <button
+            type="button"
+            className="season-toggle"
+            aria-pressed={watched}
+            disabled={pendingSeason !== null}
+            onClick={() => void handleSeasonToggle(season.number, !watched)}
+          >
+            {pendingSeason === season.number
+              ? "Saving…"
+              : watched
+                ? "Watched"
+                : "Mark watched"}
+          </button>
+        )}
+      </li>
+    );
   }
 
   return (
@@ -180,15 +288,15 @@ export function TmdbDetailView({
                 {details.overview || "No overview available."}
               </p>
 
-              {details.kind === "movie" && (
-                <div className="tmdb-movie-controls">
-                  {!archiveMatch ? (
-                    <>
-                      <div className="movie-add-row">
+              <div className="tmdb-movie-controls">
+                {!archiveMatch ? (
+                  <div className="movie-add-row">
+                    {details.kind === "movie" ? (
+                      <>
                         <button
                           type="button"
                           disabled={adding !== null}
-                          onClick={() => void handleAddMovie("Watchlist")}
+                          onClick={() => void handleAdd("Watchlist")}
                         >
                           <Plus size={14} />{" "}
                           {adding === "Watchlist"
@@ -198,72 +306,103 @@ export function TmdbDetailView({
                         <button
                           type="button"
                           disabled={adding !== null}
-                          onClick={() => void handleAddMovie("Watched")}
+                          onClick={() => void handleAdd("Watched")}
                         >
                           <Check size={14} />{" "}
                           {adding === "Watched" ? "Saving…" : "Mark as Watched"}
                         </button>
-                      </div>
-                      {actionFeedback && (
-                        <p
-                          className={
-                            actionFeedback.kind === "error"
-                              ? "tmdb-state error"
-                              : "tmdb-state success"
-                          }
-                          role={
-                            actionFeedback.kind === "error" ? "alert" : "status"
-                          }
+                      </>
+                    ) : (
+                      tvStatuses.map((status) => (
+                        <button
+                          key={status}
+                          type="button"
+                          disabled={adding !== null}
+                          onClick={() => void handleAdd(status)}
                         >
-                          {actionFeedback.text}
-                        </p>
-                      )}
-                    </>
-                  ) : archiveMatch.kind === "movie" ? (
-                    <MovieArchiveActions
+                          <Plus size={14} />{" "}
+                          {adding === status ? "Saving…" : `Add to ${status}`}
+                        </button>
+                      ))
+                    )}
+                  </div>
+                ) : archiveMatch.kind !== "game" ? (
+                  <>
+                    <MediaArchiveActions
                       entry={archiveMatch}
                       onRefreshArchive={onRefreshArchive}
                       onRemoved={onRemoved}
                     />
-                  ) : null}
-                </div>
-              )}
+                    <button
+                      type="button"
+                      className="tmdb-refresh-btn"
+                      disabled={refreshing}
+                      onClick={() => void handleRefreshMetadata()}
+                    >
+                      <RefreshCw size={13} />{" "}
+                      {refreshing ? "Refreshing…" : "Refresh metadata"}
+                    </button>
+                  </>
+                ) : null}
+
+                {actionFeedback && (
+                  <p
+                    className={
+                      actionFeedback.kind === "error"
+                        ? "tmdb-state error"
+                        : "tmdb-state success"
+                    }
+                    role={actionFeedback.kind === "error" ? "alert" : "status"}
+                  >
+                    {actionFeedback.text}
+                  </p>
+                )}
+              </div>
             </div>
           </div>
 
-          {details.kind === "tv" && (
+          {details.kind === "tv" && seasonSummary && (
             <section className="tmdb-seasons">
-              <h4>Seasons</h4>
-              {details.seasons.length > 0 ? (
+              <div className="tmdb-seasons-head">
+                <h4>Seasons</h4>
+                {archiveMatch && (
+                  <span className="tmdb-season-progress-summary">
+                    {seasonSummary.regularWatched} of{" "}
+                    {seasonSummary.regularTotal}{" "}
+                    {seasonSummary.regularTotal === 1 ? "season" : "seasons"}{" "}
+                    watched
+                    {seasonSummary.specialsTotal > 0
+                      ? ` · ${seasonSummary.specialsWatched} of ${seasonSummary.specialsTotal} specials`
+                      : ""}
+                  </span>
+                )}
+              </div>
+
+              {seasonSummary.regular.length > 0 ? (
                 <ul className="tmdb-season-list">
-                  {details.seasons.map((season) => (
-                    <li key={season.number} className="tmdb-season-item">
-                      <div className="tmdb-season-poster">
-                        <PosterFrame
-                          path={season.poster}
-                          title={season.name || `Season ${season.number}`}
-                          kind="tv"
-                          size="w185"
-                        />
-                      </div>
-                      <div>
-                        <strong>Season {season.number}</strong>
-                        {season.name &&
-                          season.name !== `Season ${season.number}` && (
-                            <span>{season.name}</span>
-                          )}
-                        {season.episodeCount !== null && (
-                          <small>
-                            {season.episodeCount}{" "}
-                            {season.episodeCount === 1 ? "episode" : "episodes"}
-                          </small>
-                        )}
-                      </div>
-                    </li>
-                  ))}
+                  {seasonSummary.regular.map((season) =>
+                    renderSeasonItem(
+                      season,
+                      seasonSummary.watchedSet.has(season.number),
+                    ),
+                  )}
                 </ul>
               ) : (
-                <p className="quiet">No season metadata available.</p>
+                <p className="quiet">No numbered season metadata available.</p>
+              )}
+
+              {seasonSummary.specials.length > 0 && (
+                <div className="tmdb-specials">
+                  <h5>Specials</h5>
+                  <ul className="tmdb-season-list">
+                    {seasonSummary.specials.map((season) =>
+                      renderSeasonItem(
+                        season,
+                        seasonSummary.watchedSet.has(season.number),
+                      ),
+                    )}
+                  </ul>
+                </div>
               )}
             </section>
           )}

@@ -19,7 +19,7 @@ import type {
   Season,
   TmdbMetadataRow,
 } from "../../services/collection";
-import { MovieArchiveActions } from "./MovieArchiveActions";
+import { MediaArchiveActions } from "./MediaArchiveActions";
 import { PosterFrame } from "./PosterFrame";
 import { SearchModal } from "./SearchModal";
 import { TmdbAttribution } from "./TmdbAttribution";
@@ -439,6 +439,7 @@ export function Archive({
       {search && !activeDetail && (
         <SearchModal
           entries={entries}
+          seasons={seasons}
           externalMappings={externalMappings}
           onRefreshArchive={refreshArchive}
           onClose={() => setSearch(false)}
@@ -449,22 +450,6 @@ export function Archive({
         <Modal title={activeDetail.title} close={() => open(null)}>
           <p className="archive-label">{pages[activeDetail.kind]}</p>
           <p>{activeDetail.status}</p>
-          {activeDetail.kind === "tv" && (
-            <section>
-              <h3>Season progress</h3>
-              {seasons
-                .filter((s) => s.entry_id === activeDetail.id)
-                .map((s) => (
-                  <p key={s.season_number}>
-                    Season {s.season_number} ·{" "}
-                    {s.watched ? "Watched" : "Not watched"}
-                  </p>
-                ))}
-              {!seasons.some((s) => s.entry_id === activeDetail.id) && (
-                <p>No seasons recorded.</p>
-              )}
-            </section>
-          )}
           {activeDetail.kind === "game" && (
             <p>
               Steam playtime, achievements, rarity and perfect-game data are
@@ -479,16 +464,37 @@ export function Archive({
               id={Number(activeDetail.primary_external_id)}
               initialTitle={activeDetail.title}
               entries={entries}
+              seasons={seasons}
               externalMappings={externalMappings}
               onRefreshArchive={refreshArchive}
               onRemoved={() => open(null)}
             />
-          ) : activeDetail.kind === "movie" ? (
-            <MovieArchiveActions
-              entry={activeDetail}
-              onRefreshArchive={refreshArchive}
-              onRemoved={() => open(null)}
-            />
+          ) : activeDetail.kind !== "game" ? (
+            <>
+              {activeDetail.kind === "tv" && (
+                <section>
+                  <h3>Season progress</h3>
+                  {seasons
+                    .filter((s) => s.entry_id === activeDetail.id)
+                    .map((s) => (
+                      <p key={s.season_number}>
+                        {s.season_number === 0
+                          ? "Specials"
+                          : `Season ${s.season_number}`}{" "}
+                        · {s.watched ? "Watched" : "Not watched"}
+                      </p>
+                    ))}
+                  {!seasons.some((s) => s.entry_id === activeDetail.id) && (
+                    <p>No seasons recorded.</p>
+                  )}
+                </section>
+              )}
+              <MediaArchiveActions
+                entry={activeDetail}
+                onRefreshArchive={refreshArchive}
+                onRemoved={() => open(null)}
+              />
+            </>
           ) : null}
         </Modal>
       )}

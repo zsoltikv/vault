@@ -1060,3 +1060,82 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Phase 4B.3: TV Show Collection Management & Season Progress */
+.tmdb-card-actions-tv {
+  grid-template-columns: 1fr;
+}
+.tmdb-seasons-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.tmdb-seasons-head h4 {
+  margin: 0;
+}
+.tmdb-season-progress-summary {
+  font-size: 12px;
+  color: #f2d58a;
+}
+.tmdb-specials {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid #ffffff12;
+}
+.tmdb-specials h5 {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #9f9683;
+  margin: 0 0 10px;
+}
+.tmdb-season-item {
+  grid-template-columns: 44px 1fr auto;
+}
+.tmdb-season-info {
+  min-width: 0;
+}
+.season-toggle {
+  min-height: 34px;
+  padding: 5px 10px;
+  border: 1px solid #ffffff26;
+  background: #0b0b0d;
+  color: #c5bda9;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.season-toggle[aria-pressed="true"] {
+  border-color: #d4af37;
+  background: #1d1911;
+  color: #f2d58a;
+}
+.season-toggle:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.tmdb-refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid #ffffff22;
+  background: transparent;
+  color: #9f9683;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.tmdb-refresh-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

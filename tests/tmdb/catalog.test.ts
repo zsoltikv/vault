@@ -7,6 +7,7 @@ import {
   findArchiveMatch,
   mergeSearchPages,
   mutationErrorMessage,
+  summarizeSeasonProgress,
 } from "../../src/features/archive/tmdbCatalog";
 
 const entries: Entry[] = [
@@ -147,5 +148,26 @@ describe("mergeSearchPages", () => {
     );
     expect(merged.totalPages).toBe(4);
     expect(merged.results.map((r) => r.title)).toEqual(["M1", "T1"]);
+  });
+});
+
+describe("summarizeSeasonProgress", () => {
+  it("separates specials (season 0) from regular numbered seasons", () => {
+    const summary = summarizeSeasonProgress(
+      [
+        { number: 0, name: "Specials", poster: null, episodeCount: 2 },
+        { number: 1, name: "Season 1", poster: null, episodeCount: 8 },
+        { number: 2, name: "Season 2", poster: null, episodeCount: 10 },
+      ],
+      [
+        { entry_id: "e1", season_number: 0, watched: true },
+        { entry_id: "e1", season_number: 1, watched: true },
+        { entry_id: "e1", season_number: 2, watched: false },
+      ],
+    );
+    expect(summary.regularTotal).toBe(2);
+    expect(summary.regularWatched).toBe(1);
+    expect(summary.specialsTotal).toBe(1);
+    expect(summary.specialsWatched).toBe(1);
   });
 });
