@@ -38,6 +38,7 @@ export function TmdbDetailView({
   onRefreshArchive,
   onRemoved,
   onBack,
+  openingArtwork = null,
 }: {
   kind: Kind;
   id: number;
@@ -48,6 +49,7 @@ export function TmdbDetailView({
   onRefreshArchive: () => Promise<void>;
   onRemoved?: () => void;
   onBack?: () => void;
+  openingArtwork?: "poster" | "wide" | null;
 }) {
   const [details, setDetails] = useState<Details | null>(null);
   const [loading, setLoading] = useState(true);
@@ -229,7 +231,7 @@ export function TmdbDetailView({
 
       {!loading && !error && details && (
         <>
-          {backdropUrl && (
+          {backdropUrl && openingArtwork !== "wide" && (
             <div className="tmdb-backdrop" aria-hidden="true">
               <img
                 src={backdropUrl}
@@ -239,15 +241,23 @@ export function TmdbDetailView({
             </div>
           )}
 
-          <div className="tmdb-detail-layout">
-            <div className="tmdb-detail-poster">
-              <PosterFrame
-                path={details.poster}
-                title={details.title}
-                kind={details.kind}
-                size="w500"
-              />
-            </div>
+          <div
+            className={
+              openingArtwork === "poster"
+                ? "tmdb-detail-layout single"
+                : "tmdb-detail-layout"
+            }
+          >
+            {openingArtwork !== "poster" && (
+              <div className="tmdb-detail-poster">
+                <PosterFrame
+                  path={details.poster}
+                  title={details.title}
+                  kind={details.kind}
+                  size="w500"
+                />
+              </div>
+            )}
 
             <div className="tmdb-detail-meta">
               <div className="tmdb-detail-badges">
@@ -261,7 +271,9 @@ export function TmdbDetailView({
                 )}
               </div>
 
-              <h3 className="tmdb-detail-title">{details.title}</h3>
+              {(onBack || details.title !== initialTitle) && (
+                <h3 className="tmdb-detail-title">{details.title}</h3>
+              )}
               {details.originalTitle &&
                 details.originalTitle !== details.title && (
                   <p className="tmdb-original-title">{details.originalTitle}</p>

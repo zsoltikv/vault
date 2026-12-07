@@ -1,4 +1,8 @@
-import { followPointer, resetPointer } from "./motion";
+import {
+  captureArtwork,
+  SharedArtwork,
+  type ArtworkOrigin,
+} from "./SharedArtwork";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   House,
@@ -51,10 +55,12 @@ function Modal({
   title,
   close,
   children,
+  cinematic = false,
 }: {
   title: string;
   close: () => void;
   children: ReactNode;
+  cinematic?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -64,13 +70,14 @@ function Modal({
     return () => {
       dialog.close();
       if (trigger instanceof HTMLElement && trigger.isConnected)
-        trigger.focus();
+        trigger.focus({ preventScroll: true });
     };
   }, []);
   return (
     <dialog
       ref={ref}
       aria-label={title}
+      className={cinematic ? "cinematic-detail" : undefined}
       onCancel={close}
       onKeyDownCapture={(event) => {
         if (event.key === "Escape") {
@@ -101,7 +108,7 @@ function MediaGrid({
 }: {
   items: Entry[];
   metadataByEntry: Map<string, TmdbMetadataRow>;
-  open: (e: Entry) => void;
+  open: (e: Entry, trigger: HTMLButtonElement) => void;
   empty: string;
   className?: string;
 }) {
@@ -116,10 +123,8 @@ function MediaGrid({
           return (
             <button
               key={e.id}
-              onPointerMove={followPointer}
-              onPointerLeave={resetPointer}
               className={"media-tile media-tile-poster " + e.kind}
-              onClick={() => open(e)}
+              onClick={(event) => open(e, event.currentTarget)}
             >
               <div className="media-tile-art">
                 <PosterFrame
@@ -142,10 +147,8 @@ function MediaGrid({
         return (
           <button
             key={e.id}
-            onPointerMove={followPointer}
-            onPointerLeave={resetPointer}
             className={"media-tile " + e.kind}
-            onClick={() => open(e)}
+            onClick={(event) => open(e, event.currentTarget)}
           >
             <Icon />
             <strong>{e.title}</strong>
@@ -178,7 +181,16 @@ export function Archive({
     [filter, setFilter] = useState("All"),
     [sort, setSort] = useState("Recent"),
     [search, setSearch] = useState(false),
-    [detail, open] = useState<Entry | null>(null);
+    [detail, setDetail] = useState<{
+      id: string;
+      artwork: ArtworkOrigin | null;
+    } | null>(null);
+  const closing = useRef(false);
+  const dialogReturn = useRef<{
+    trigger: HTMLButtonElement;
+    x: number;
+    y: number;
+  } | null>(null);
   const activeDetail = detail
     ? (entries.find((e) => e.id === detail.id) ?? null)
     : null;
@@ -189,13 +201,57 @@ export function Archive({
       setPage(route());
       setFilter("All");
       setSearch(false);
-      open(null);
+      closing.current = false;
+      dialogReturn.current = null;
+      const id: unknown = history.state?.vaultArtworkDetail;
+      setDetail(typeof id === "string" ? { id, artwork: null } : null);
       main.current?.focus();
       window.scrollTo(0, 0);
     }
+    function restore(event: PopStateEvent) {
+      closing.current = false;
+      if (route() !== page) return;
+      const id: unknown = event.state?.vaultArtworkDetail;
+      setDetail(typeof id === "string" ? { id, artwork: null } : null);
+    }
     window.addEventListener("hashchange", navigate);
-    return () => window.removeEventListener("hashchange", navigate);
-  }, []);
+    window.addEventListener("popstate", restore);
+    return () => {
+      window.removeEventListener("hashchange", navigate);
+      window.removeEventListener("popstate", restore);
+    };
+  }, [page]);
+  useEffect(() => {
+    if (activeDetail || !dialogReturn.current) return;
+    const { trigger, x, y } = dialogReturn.current;
+    dialogReturn.current = null;
+    (trigger.isConnected ? trigger : main.current)?.focus({
+      preventScroll: true,
+    });
+    window.scrollTo({ left: x, top: y, behavior: "instant" });
+  }, [activeDetail]);
+  function open(entry: Entry, trigger?: HTMLButtonElement) {
+    if (trigger && entry.kind !== "game") {
+      // Keep the existing hash route and the gallery mounted behind the dialog.
+      const state = { vaultArtworkDetail: entry.id };
+      if (history.state?.vaultArtworkDetail) history.replaceState(state, "");
+      else history.pushState(state, "");
+      dialogReturn.current = { trigger, x: window.scrollX, y: window.scrollY };
+    }
+    setDetail({
+      id: entry.id,
+      artwork:
+        trigger && entry.kind !== "game" ? captureArtwork(trigger) : null,
+    });
+  }
+  function closeDetail(id: string) {
+    // An async removal for a previous title must not dismiss a newer title.
+    if (history.state?.vaultArtworkDetail === id) {
+      if (closing.current) return;
+      closing.current = true;
+      history.back();
+    } else setDetail((current) => (current?.id === id ? null : current));
+  }
   const nav = (Object.keys(pages) as Page[]).map((key) => {
     const Icon = icons[key];
     return (
@@ -335,7 +391,13 @@ export function Archive({
         />
       )}
       {activeDetail && (
-        <Modal title={activeDetail.title} close={() => open(null)}>
+        <Modal
+          key={activeDetail.id}
+          title={activeDetail.title}
+          cinematic={activeDetail.kind !== "game"}
+          close={() => closeDetail(activeDetail.id)}
+        >
+          {detail?.artwork && <SharedArtwork origin={detail.artwork} />}
           <p className="archive-label">{pages[activeDetail.kind]}</p>
           <p>{activeDetail.status}</p>
           {activeDetail.kind === "game" && (
@@ -351,11 +413,12 @@ export function Archive({
               kind={activeDetail.kind}
               id={Number(activeDetail.primary_external_id)}
               initialTitle={activeDetail.title}
+              openingArtwork={detail?.artwork?.shape ?? null}
               entries={entries}
               seasons={seasons}
               externalMappings={externalMappings}
               onRefreshArchive={refreshArchive}
-              onRemoved={() => open(null)}
+              onRemoved={() => closeDetail(activeDetail.id)}
             />
           ) : activeDetail.kind !== "game" ? (
             <>
@@ -380,7 +443,7 @@ export function Archive({
               <MediaArchiveActions
                 entry={activeDetail}
                 onRefreshArchive={refreshArchive}
-                onRemoved={() => open(null)}
+                onRemoved={() => closeDetail(activeDetail.id)}
               />
             </>
           ) : null}

@@ -1220,3 +1220,145 @@
     );
   }
 }
+
+/* 4C.4 · Open poster shelves and a separate, non-interactive artwork plane. */
+.workspace .media-grid:has(.media-tile:is(.movie, .tv)) {
+  grid-template-columns: repeat(auto-fill, minmax(min(158px, 100%), 235px));
+  gap: clamp(18px, 3vw, 42px);
+  align-items: start;
+}
+.workspace .media-tile:is(.movie, .tv) {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  min-width: 0;
+}
+.workspace .media-tile:is(.movie, .tv):not(.media-tile-poster) {
+  border-top: 1px solid var(--line);
+}
+.media-tile:is(.movie, .tv) .media-tile-body {
+  padding: 14px 0 0;
+  border-top: 1px solid var(--line);
+}
+.media-tile:is(.movie, .tv) strong {
+  font: clamp(20px, 2.3vw, 31px)/1.08 var(--display);
+}
+.media-tile:is(.movie, .tv) span {
+  color: var(--muted);
+}
+.workspace :is(.media-tile, .editorial-row, .feature-link):focus-visible {
+  outline-offset: 4px;
+}
+.workspace .cinematic-detail {
+  width: min(940px, calc(100vw - 56px));
+  height: min(860px, 89svh);
+  max-height: none;
+  overscroll-behavior: contain;
+  padding: clamp(20px, 3.5vw, 48px);
+  background: var(--color-obsidian);
+}
+.cinematic-detail header {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+  margin-bottom: 20px;
+}
+.workspace .cinematic-detail header h2 {
+  font: 400 clamp(36px, 5vw, 76px)/0.98 var(--display);
+  margin: 0;
+}
+.cinematic-detail header button {
+  flex: none;
+}
+.detail-opening-art {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 1;
+  object-fit: cover;
+  margin-bottom: 18px;
+}
+.detail-opening-art.poster {
+  width: clamp(140px, 23vw, 245px);
+  aspect-ratio: 2 / 3;
+}
+.artwork-flight {
+  position: fixed;
+  z-index: 1;
+  display: block;
+  object-fit: cover;
+  transform-origin: top left;
+  pointer-events: none;
+}
+.cinematic-detail .tmdb-backdrop {
+  height: clamp(130px, 25vw, 300px);
+  margin: 0 0 24px;
+  mask-image: none;
+  border: 0;
+}
+.cinematic-detail .tmdb-backdrop img {
+  opacity: 1;
+}
+.cinematic-detail .tmdb-detail-title {
+  color: var(--color-platinum);
+  font: 400 clamp(24px, 3vw, 42px)/1.12 var(--display);
+}
+.cinematic-detail .tmdb-overview {
+  max-width: 66ch;
+  line-height: 1.65;
+}
+@media (max-width: 640px) {
+  .workspace .media-grid:has(.media-tile:is(.movie, .tv)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px 14px;
+  }
+  .workspace .cinematic-detail {
+    width: calc(100vw - 24px);
+    height: calc(
+      100svh - max(14px, env(safe-area-inset-top)) -
+        max(14px, env(safe-area-inset-bottom))
+    );
+    padding: 16px;
+  }
+  .detail-opening-art.wide {
+    aspect-ratio: 2 / 1;
+  }
+  .cinematic-detail .tmdb-detail-layout {
+    grid-template-columns: 1fr;
+  }
+  .cinematic-detail .tmdb-detail-poster {
+    max-width: 112px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cinematic-detail header h2 {
+    animation: title-cut 180ms ease-out both;
+  }
+  @keyframes title-cut {
+    from {
+      opacity: 0.65;
+      transform: translateY(3px);
+    }
+  }
+  :is(.media-tile-art, .editorial-art, .feature-art) img {
+    transition: transform 230ms cubic-bezier(0.22, 0.75, 0.22, 1);
+  }
+  :is(.media-tile, .editorial-row, .feature-link):focus-visible img {
+    transform: scale(1.025);
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :is(.media-tile, .editorial-row, .feature-link):hover img {
+    transform: scale(1.025);
+  }
+}
+.cinematic-detail:has(.detail-opening-art.poster) .tmdb-detail-layout.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 641px) {
+  .detail-opening-art.poster {
+    float: left;
+    margin-right: 28px;
+  }
+  .cinematic-detail:has(.detail-opening-art.poster) .tmdb-detail {
+    display: flow-root;
+  }
+}

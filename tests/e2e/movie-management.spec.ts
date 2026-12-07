@@ -120,10 +120,13 @@ async function setupMovieFixture(
     if (options.failBackdrop && route.request().url().includes("w780")) {
       return route.fulfill({ status: 404, body: "Missing backdrop" });
     }
+    const backdrop = route.request().url().includes("-bg.");
     return route.fulfill({
       status: 200,
       contentType: "image/svg+xml",
-      body: `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"><rect width="200" height="300" fill="#121214"/><text x="20" y="150" fill="#f5f5f5" font-size="18">POSTER</text></svg>`,
+      body: backdrop
+        ? '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 280"><rect width="640" height="280" fill="#8fa9ac"/><path d="M0 0L260 100V194L0 280Z" fill="#43565d"/><path d="M640 0L380 100V194L640 280Z" fill="#596b70"/><path d="M260 194H380L640 280H0Z" fill="#73888d"/><path d="M270 54h100m-90 22h80m-69 15h58" stroke="#f5f5f5" stroke-width="5"/><path d="M314 186v-31q0-12 8-12t8 12v31" fill="#151d22"/></svg>'
+        : '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300"><rect width="200" height="300" fill="#182329"/><circle cx="125" cy="111" r="52" fill="#b26350"/><path d="M0 220l83-72 117 74v78H0Z" fill="#374b55"/><path d="M0 264l102-60 98 35v61H0Z" fill="#11191f"/></svg>',
     });
   });
 
@@ -385,9 +388,9 @@ test("add identical-title movie with different TMDB ID, change status, remove wi
     fullPage: true,
   });
   await page.setViewportSize({ width: 1280, height: 720 });
-  await expect(page.locator(".feature-art img")).toHaveAttribute(
-    "src",
-    /solaris2002-bg\.jpg/,
+  await expect(page.locator(".queue-watching .feature-art img")).toHaveCount(0);
+  await expect(page.locator(".queue-watching")).toContainText(
+    "No titles in this queue.",
   );
   const watchlist = page.locator(".queue-watchlist");
   await expect(
@@ -518,7 +521,7 @@ test("missing and unavailable dashboard artwork retain the original panorama", a
     }),
   ).toBe(true);
 
-  await setupMovieFixture(context, { failBackdrop: true });
+  await setupMovieFixture(context, { failBackdrop: true, watchingShow: true });
   await page.reload();
   await expect(page.locator(".feature-art img")).toHaveCount(0);
   expect(
@@ -715,4 +718,125 @@ test("desktop gateway settles, restores its context and respects reduced motion"
     .getByRole("link", { name: "Movies" })
     .click();
   await expect(canvas).toHaveCount(0);
+});
+
+test("gallery keeps artwork identity, dialog history and focus", async ({
+  page,
+  context,
+}, info) => {
+  await setupMovieFixture(context, { watchingShow: true });
+  await login(page);
+  await page
+    .getByRole("navigation", { name: "Archive" })
+    .getByRole("link", { name: "Movies" })
+    .click();
+  const tile = page.getByRole("button", { name: /Solaris Watched/ });
+  await tile
+    .locator("img")
+    .evaluate((image: HTMLImageElement) => image.decode());
+  const dialog = page.getByRole("dialog", { name: "Solaris" });
+  await page.evaluate(() => {
+    const animate = Element.prototype.animate;
+    Object.defineProperty(Element.prototype, "animate", {
+      configurable: true,
+      value: function (this: Element, ...args: Parameters<Element["animate"]>) {
+        const animation = animate.apply(this, args);
+        if (this.classList.contains("artwork-flight")) {
+          this.setAttribute("data-flight", "captured");
+          animation.pause();
+          animation.currentTime = 85;
+        }
+        return animation;
+      },
+    });
+  });
+  const sequence = page.locator(".artwork-flight");
+  for (const [width, height] of [
+    [1440, 900],
+    [1280, 720],
+    [390, 844],
+    [375, 667],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.screenshot({ path: info.outputPath(`gallery-${width}.png`) });
+    await tile.focus();
+    const scroll = await page.evaluate(() => window.scrollY);
+    await page.keyboard.press("Enter");
+    await expect(
+      dialog.getByRole("button", { name: "Close dialog" }),
+    ).toBeFocused();
+    await expect(dialog.locator(".detail-opening-art")).toHaveAttribute(
+      "src",
+      /solaris1972\.jpg/,
+    );
+    await expect(sequence).toHaveAttribute("data-flight", "captured");
+    if (width === 1440)
+      await page.screenshot({ path: info.outputPath("gallery-flight.png") });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(sequence).toHaveCount(0);
+    await expect(dialog.getByText("167 min")).toBeVisible();
+    expect(
+      await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+    await page.screenshot({ path: info.outputPath(`detail-${width}.png`) });
+    await page.goBack();
+    await expect(dialog).toHaveCount(0);
+    await expect(tile).toBeFocused();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scroll);
+  }
+  await tile.click();
+  await expect(dialog).toBeVisible();
+  await expect(sequence).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page
+    .getByRole("navigation", { name: "Archive" })
+    .getByRole("link", { name: "TV Shows" })
+    .click();
+  const show = page.getByRole("button", { name: /Severance Watching/ });
+  await show
+    .locator("img")
+    .evaluate((image: HTMLImageElement) => image.decode());
+  await show.click();
+  const tv = page.getByRole("dialog", { name: "Severance" });
+  await expect(tv.locator(".detail-opening-art")).toHaveAttribute(
+    "src",
+    /severance\.jpg/,
+  );
+  await tv.getByRole("button", { name: "Close dialog" }).click();
+  await expect(tv).toHaveCount(0);
+  await expect(sequence).toHaveCount(0);
+
+  await page
+    .getByRole("navigation", { name: "Archive" })
+    .getByRole("link", { name: "Dashboard" })
+    .click();
+  const featured = page.getByRole("button", {
+    name: "Severance Watching",
+    exact: true,
+  });
+  await featured
+    .locator("img")
+    .evaluate((image: HTMLImageElement) => image.decode());
+  await page.evaluate(() => {
+    Object.defineProperty(Element.prototype, "animate", {
+      value: undefined,
+      configurable: true,
+    });
+    window.scrollTo(0, 160);
+  });
+  const scroll = await page.evaluate(() => window.scrollY);
+  expect(scroll).toBeGreaterThan(0);
+  await featured.click();
+  await expect(tv.locator(".detail-opening-art")).toHaveAttribute(
+    "src",
+    /severance-bg\.jpg/,
+  );
+  await expect(sequence).toHaveCount(0);
+  await page.goBack();
+  await expect(tv).toHaveCount(0);
+  await expect(featured).toBeFocused();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scroll);
 });

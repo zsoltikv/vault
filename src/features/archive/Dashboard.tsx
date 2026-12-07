@@ -4,7 +4,6 @@ import { ArrowRight, Search } from "lucide-react";
 import type { TmdbMetadataRow } from "../../services/collection";
 import type { Entry } from "../../services/database";
 import { imageUrl } from "../../services/tmdb";
-import { selectDashboardBackdrop } from "./dashboard";
 import { PosterFrame } from "./PosterFrame";
 
 const collections = [
@@ -39,7 +38,7 @@ export function Dashboard({
 }: {
   entries: Entry[];
   metadata: TmdbMetadataRow[];
-  open: (entry: Entry) => void;
+  open: (entry: Entry, trigger: HTMLButtonElement) => void;
   openSearch: () => void;
 }) {
   const records = new Map(metadata.map((record) => [record.entry_id, record]));
@@ -48,9 +47,7 @@ export function Dashboard({
   );
   const featured = watching[0];
   const featuredRecord = featured && records.get(featured.id);
-  const artwork = featured
-    ? (featuredRecord?.backdrop_path ?? featuredRecord?.poster_path)
-    : selectDashboardBackdrop(entries, metadata)?.backdrop_path;
+  const artwork = featuredRecord?.backdrop_path ?? featuredRecord?.poster_path;
   const queues = [
     {
       id: "recent",
@@ -90,7 +87,7 @@ export function Dashboard({
       <button
         key={entry.id}
         className="editorial-row"
-        onClick={() => open(entry)}
+        onClick={(event) => open(entry, event.currentTarget)}
       >
         {showArtwork && entry.kind !== "game" && record && (
           <span className="editorial-art">
@@ -138,7 +135,10 @@ export function Dashboard({
             <a href="#tv">Currently watching</a>
           </h2>
           {featured ? (
-            <button className="feature-link" onClick={() => open(featured)}>
+            <button
+              className="feature-link"
+              onClick={(event) => open(featured, event.currentTarget)}
+            >
               <FeatureArtwork key={artwork} path={artwork} />
               <span className="feature-title">
                 {featured.title}
