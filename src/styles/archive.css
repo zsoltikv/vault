@@ -907,27 +907,6 @@
   align-items: start;
   min-height: clamp(300px, 30vw, 520px);
 }
-.gateway-slot {
-  position: absolute;
-  z-index: -1;
-  inset: 4% 31% 9% -8%;
-  pointer-events: none;
-  mask-image: linear-gradient(117deg, #000, #000 36%, transparent 90%);
-}
-.gateway-slot i {
-  position: absolute;
-  inset: 8% 15% 13% 9%;
-  border: 1px solid #aeb0b766;
-  transform: skew(-17deg, 12deg) rotate(-5deg);
-}
-.gateway-slot i:nth-child(2) {
-  inset: 17% 22% 22% 17%;
-  border-color: #aeb0b74d;
-}
-.gateway-slot i:nth-child(3) {
-  inset: 24% 29% 30% 25%;
-  border-color: #aeb0b733;
-}
 .gateway-wordmark {
   color: var(--color-crimson-deep);
   font: 400 clamp(100px, 24vw, 390px)/0.88 var(--display);
@@ -1124,16 +1103,9 @@
     font-size: clamp(84px, 26vw, 194px);
     margin-top: 16px;
   }
-  .gateway-slot {
-    inset: 0 -18% 0 28%;
-    mask-image: linear-gradient(210deg, #000, transparent 88%);
-  }
   .editorial-dashboard {
     overflow: clip;
     overflow-clip-margin: 4px;
-  }
-  .gateway-slot i {
-    transform: skew(15deg, -22deg) rotate(15deg);
   }
   .metrics {
     inset: 60% auto auto 0;
@@ -1185,15 +1157,66 @@
   color: var(--muted);
   font: 12px system-ui;
 }
-.gateway-slot::after {
-  content: "";
+
+/* Do not isolate the wrapper: its two print planes straddle the DOM wordmark. */
+.image-gateway {
   position: absolute;
-  inset: 9% 15% 13% 9%;
-  border-bottom: 1px solid #c1c3c980;
-  transform: skew(-17deg, 12deg) rotate(-5deg);
+  inset: 0;
+  pointer-events: none;
+}
+.image-gateway picture,
+.image-gateway canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.image-gateway > * {
+  mask-image: var(--gateway-mask);
+}
+.image-gateway img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.gateway-far {
+  z-index: -1;
+}
+.gateway-near,
+.image-gateway canvas {
+  z-index: 1;
+}
+.image-gateway canvas:not([data-ready]) {
+  visibility: hidden;
+}
+.image-gateway:has(canvas[data-ready]) .gateway-near {
+  visibility: hidden;
+}
+.gateway-wordmark {
+  position: relative;
+  z-index: 0;
+  color: var(--color-crimson);
+}
+.gateway-stage .metrics {
+  z-index: 2;
 }
 @media (max-width: 850px) {
-  .gateway-slot::after {
-    transform: skew(15deg, -22deg) rotate(15deg);
+  .gateway-wordmark {
+    color: var(--color-crimson-deep);
+  }
+  .image-gateway {
+    --gateway-mask: linear-gradient(55deg, transparent 11%, black 42%);
+  }
+}
+@media (min-width: 851px) {
+  .image-gateway {
+    left: calc(-1 * var(--pad));
+    --gateway-mask: linear-gradient(
+      to bottom,
+      transparent,
+      black 5%,
+      black 92%,
+      transparent
+    );
   }
 }

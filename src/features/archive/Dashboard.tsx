@@ -1,3 +1,4 @@
+import { ImageGateway } from "./gateway/ImageGateway";
 import { useState } from "react";
 import { ArrowRight, Search } from "lucide-react";
 import type { TmdbMetadataRow } from "../../services/collection";
@@ -115,11 +116,7 @@ export function Dashboard({
     <div className="editorial-dashboard">
       <div className="gateway-stage">
         <h1 className="sr-only">Dashboard</h1>
-        <div className="gateway-slot" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-        </div>
+        <ImageGateway />
         <div className="gateway-wordmark" aria-hidden="true">
           VAULT
         </div>

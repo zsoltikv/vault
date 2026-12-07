@@ -570,3 +570,149 @@ test("failed movie status mutation shows accessible error without corrupting sta
   );
   await expect(detail.getByText("In archive · Watched")).toBeVisible();
 });
+
+test("gateway print survives unavailable WebGL and mobile navigation", async ({
+  page,
+  context,
+}, info) => {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
+      value: function (type: string, ...args: unknown[]) {
+        return type === "webgl"
+          ? null
+          : Reflect.apply(original, this, [type, ...args]);
+      },
+    });
+  });
+  await setupMovieFixture(context, { watchingShow: true });
+  await login(page);
+  const print = page.locator(".gateway-near img");
+  await expect(print).toBeVisible();
+  await print.evaluate((img: HTMLImageElement) => img.decode());
+  await expect(page.locator("canvas[data-ready]")).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("gateway-static.png") });
+  for (const [width, height] of [
+    [390, 844],
+    [375, 667],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect
+      .poll(() => print.evaluate((img: HTMLImageElement) => img.currentSrc))
+      .toContain("portrait-near");
+    await expect(page.locator(".image-gateway canvas")).toHaveCount(0);
+    await print.evaluate((img: HTMLImageElement) => img.decode());
+    await page.screenshot({ path: info.outputPath(`gateway-${width}.png`) });
+  }
+  await page.getByRole("button", { name: "Search collection" }).click();
+  await expect(page.getByRole("searchbox")).toBeFocused();
+});
+
+test("desktop gateway settles, restores its context and respects reduced motion", async ({
+  page,
+  context,
+}, info) => {
+  test.skip(
+    info.project.name !== "desktop",
+    "The phone baseline deliberately allocates no WebGL context.",
+  );
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => {
+    const draw = WebGLRenderingContext.prototype.drawArrays;
+    const samples: number[] = [];
+    Object.assign(window, { gatewaySamples: samples });
+    WebGLRenderingContext.prototype.drawArrays = function (mode, first, count) {
+      if (mode === this.POINTS) samples.push(performance.now());
+      draw.call(this, mode, first, count);
+    };
+  });
+  await setupMovieFixture(context, { watchingShow: true });
+  await login(page);
+  const canvas = page.locator(".image-gateway canvas");
+  await expect(canvas).toHaveAttribute("data-ready", "");
+  const samples = () =>
+    page.evaluate(
+      () => (window as unknown as { gatewaySamples: number[] }).gatewaySamples,
+    );
+  await page.waitForTimeout(900);
+  const idle = (await samples()).length;
+  await page.waitForTimeout(240);
+  expect((await samples()).length).toBe(idle);
+  await page.screenshot({ path: info.outputPath("gateway-1440.png") });
+  await page.mouse.move(700, 300);
+  await expect.poll(async () => (await samples()).length).toBeGreaterThan(idle);
+  await page.waitForTimeout(450);
+  await page.screenshot({ path: info.outputPath("gateway-pointer.png") });
+  const times = (await samples()).slice(0, idle);
+  const gaps = times
+    .slice(1)
+    .map((t, i) => t - times[i]!)
+    .sort((a, b) => a - b);
+  console.log(
+    "Gateway reveal:",
+    times.length,
+    "frames; median / p95 frame interval (ms):",
+    gaps[Math.floor(gaps.length * 0.5)],
+    gaps[Math.floor(gaps.length * 0.95)],
+    "; idle draws: 0",
+  );
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.screenshot({ path: info.outputPath("gateway-1280.png") });
+  console.log(
+    "Drawing buffer:",
+    await canvas.evaluate((el: HTMLCanvasElement) => [el.width, el.height]),
+  );
+  const stage = page.locator(".gateway-stage");
+  // Push the actual stage outside the viewport; pointer events must not wake it.
+  await stage.evaluate((el: HTMLElement) => {
+    el.style.transform = "translateY(-200vh)";
+  });
+  await expect(stage).not.toBeInViewport();
+  await page.waitForTimeout(100);
+  async function assertSuspended() {
+    const before = (await samples()).length;
+    await stage.dispatchEvent("pointermove", {
+      pointerType: "mouse",
+      clientX: 240,
+      clientY: 120,
+    });
+    await page.waitForTimeout(240);
+    expect((await samples()).length).toBe(before);
+  }
+  await assertSuspended();
+  await stage.evaluate((el: HTMLElement) =>
+    el.style.removeProperty("transform"),
+  );
+  await expect(stage).toBeInViewport();
+  // Exercise the visibility handler independently of headless browser throttling.
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", {
+      value: true,
+      configurable: true,
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await assertSuspended();
+  await page.evaluate(() => {
+    Reflect.deleteProperty(document, "hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  const loss = await canvas.evaluateHandle((el: HTMLCanvasElement) =>
+    el.getContext("webgl")!.getExtension("WEBGL_lose_context")!,
+  );
+  await loss.evaluate((ext) => ext.loseContext());
+  await expect(canvas).not.toHaveAttribute("data-ready", "");
+  await expect(page.locator(".gateway-near")).toBeVisible();
+  await loss.evaluate((ext) => ext.restoreContext());
+  await expect(canvas).toHaveAttribute("data-ready", "");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(canvas).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("gateway-reduced.png") });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(canvas).toHaveAttribute("data-ready", "");
+  await page
+    .getByRole("navigation", { name: "Archive" })
+    .getByRole("link", { name: "Movies" })
+    .click();
+  await expect(canvas).toHaveCount(0);
+});
