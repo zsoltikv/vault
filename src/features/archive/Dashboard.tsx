@@ -1,0 +1,180 @@
+import { useState } from "react";
+import { ArrowRight, Search } from "lucide-react";
+import type { TmdbMetadataRow } from "../../services/collection";
+import type { Entry } from "../../services/database";
+import { imageUrl } from "../../services/tmdb";
+import { selectDashboardBackdrop } from "./dashboard";
+import { PosterFrame } from "./PosterFrame";
+
+const collections = [
+  ["movie", "Movies"],
+  ["tv", "TV Shows"],
+  ["game", "Games"],
+] as const;
+
+function FeatureArtwork({ path }: { path: string | null | undefined }) {
+  const [failed, setFailed] = useState(false);
+  const url = failed ? null : imageUrl(path ?? null, "w780");
+  return (
+    <div className="feature-art" aria-hidden="true">
+      {url && (
+        <img
+          src={url}
+          alt=""
+          fetchPriority="high"
+          decoding="async"
+          onError={() => setFailed(true)}
+        />
+      )}
+    </div>
+  );
+}
+
+export function Dashboard({
+  entries,
+  metadata,
+  open,
+  openSearch,
+}: {
+  entries: Entry[];
+  metadata: TmdbMetadataRow[];
+  open: (entry: Entry) => void;
+  openSearch: () => void;
+}) {
+  const records = new Map(metadata.map((record) => [record.entry_id, record]));
+  const watching = entries.filter(
+    (entry) => entry.kind === "tv" && entry.status === "Watching",
+  );
+  const featured = watching[0];
+  const featuredRecord = featured && records.get(featured.id);
+  const artwork = featured
+    ? (featuredRecord?.backdrop_path ?? featuredRecord?.poster_path)
+    : selectDashboardBackdrop(entries, metadata)?.backdrop_path;
+  const queues = [
+    {
+      id: "recent",
+      title: "Recently added",
+      items: entries.slice(0, 6),
+      href: "#movie",
+    },
+    {
+      id: "watchlist",
+      title: "Watchlist",
+      items: entries.filter(
+        (entry) => entry.kind !== "game" && entry.status === "Watchlist",
+      ),
+      href: "#movie",
+    },
+    {
+      id: "playing",
+      title: "Currently playing",
+      items: entries.filter(
+        (entry) => entry.kind === "game" && entry.status === "Playing",
+      ),
+      href: "#game",
+    },
+    {
+      id: "backlog",
+      title: "Game backlog",
+      items: entries.filter(
+        (entry) => entry.kind === "game" && entry.status === "Backlog",
+      ),
+      href: "#game",
+    },
+  ];
+  function row(entry: Entry, showArtwork: boolean) {
+    const record = records.get(entry.id);
+    const year = record?.release_date?.slice(0, 4);
+    return (
+      <button
+        key={entry.id}
+        className="editorial-row"
+        onClick={() => open(entry)}
+      >
+        {showArtwork && entry.kind !== "game" && record && (
+          <span className="editorial-art">
+            <PosterFrame
+              key={record.poster_path}
+              path={record.poster_path}
+              title={entry.title}
+              kind={entry.kind}
+              size="w185"
+            />
+          </span>
+        )}
+        <span className="editorial-title">
+          {entry.title}
+          <span className="sr-only"> {entry.status}</span>
+          {year && <small className="editorial-year"> · {year}</small>}
+        </span>
+        <ArrowRight size={18} aria-hidden="true" />
+      </button>
+    );
+  }
+  return (
+    <div className="editorial-dashboard">
+      <div className="gateway-stage">
+        <h1 className="sr-only">Dashboard</h1>
+        <div className="gateway-slot" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </div>
+        <div className="gateway-wordmark" aria-hidden="true">
+          VAULT
+        </div>
+        <div className="metrics" aria-label="Collection statistics">
+          {collections.map(([kind, title]) => (
+            <a key={kind} href={"#" + kind}>
+              <b>{entries.filter((entry) => entry.kind === kind).length}</b>{" "}
+              {title}
+            </a>
+          ))}
+        </div>
+      </div>
+      <button className="dashboard-search" onClick={openSearch}>
+        <Search size={22} aria-hidden="true" /> Search collection
+      </button>
+      <div className="dashboard-program">
+        <section className="queue-watching">
+          <h2>
+            <a href="#tv">Currently watching</a>
+          </h2>
+          {featured ? (
+            <button className="feature-link" onClick={() => open(featured)}>
+              <FeatureArtwork key={artwork} path={artwork} />
+              <span className="feature-title">
+                {featured.title}
+                <span className="sr-only"> Watching</span>
+                <ArrowRight aria-hidden="true" />
+              </span>
+            </button>
+          ) : (
+            <>
+              <FeatureArtwork key={artwork} path={artwork} />
+              <p className="quiet">No titles in this queue.</p>
+            </>
+          )}
+          {watching.slice(1).map((entry) => row(entry, true))}
+        </section>
+        <div className="dashboard-index">
+          {queues.map(({ id, title, items, href }) => (
+            <section key={id} className={`queue-${id}`}>
+              <h2>{id === "recent" ? title : <a href={href}>{title}</a>}</h2>
+              <div>
+                {items.map((entry) => row(entry, id !== "backlog"))}
+                {!items.length && (
+                  <p className="quiet">
+                    {id === "recent"
+                      ? "Your archive is empty. Saved titles will appear here."
+                      : "No titles in this queue."}
+                  </p>
+                )}
+              </div>
+            </section>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

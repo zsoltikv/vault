@@ -79,6 +79,7 @@ export function SearchModal({
     const dialog = ref.current!;
     const trigger = document.activeElement;
     dialog.showModal();
+    dialog.querySelector<HTMLInputElement>("input[type=search]")?.focus();
     return () => {
       dialog.close();
       if (trigger instanceof HTMLElement && trigger.isConnected)

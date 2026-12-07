@@ -1,17 +1,14 @@
 import { followPointer, resetPointer } from "./motion";
-import { flushSync } from "react-dom";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  Aperture,
+  House,
   Film,
   TvMinimal,
   Gamepad2,
   Settings,
   Search,
   X,
-  ArrowUpRight,
   Layers3,
-  ChevronRight,
 } from "lucide-react";
 import type { Entry } from "../../services/database";
 import type {
@@ -19,13 +16,12 @@ import type {
   Season,
   TmdbMetadataRow,
 } from "../../services/collection";
-import { imageUrl } from "../../services/tmdb";
 import { MediaArchiveActions } from "./MediaArchiveActions";
 import { PosterFrame } from "./PosterFrame";
 import { SearchModal } from "./SearchModal";
 import { TmdbAttribution } from "./TmdbAttribution";
 import { TmdbDetailView } from "./TmdbDetailView";
-import { selectDashboardBackdrop } from "./dashboard";
+import { Dashboard } from "./Dashboard";
 import "../../styles/archive.css";
 const pages = {
   dashboard: "Dashboard",
@@ -36,7 +32,7 @@ const pages = {
 } as const;
 type Page = keyof typeof pages;
 const icons = {
-  dashboard: Aperture,
+  dashboard: House,
   movie: Film,
   tv: TvMinimal,
   game: Gamepad2,
@@ -47,7 +43,6 @@ const filters = {
   tv: ["Watchlist", "Watching", "Completed"],
   game: ["Wishlist", "Backlog", "Playing", "Completed"],
 };
-const kinds = ["movie", "tv", "game"] as const;
 function route(): Page {
   const hash = location.hash.slice(1);
   return Object.hasOwn(pages, hash) ? (hash as Page) : "dashboard";
@@ -161,64 +156,6 @@ function MediaGrid({
     </div>
   );
 }
-function DashboardHero({ backdropPath }: { backdropPath: string | null }) {
-  const [failed, setFailed] = useState(false);
-  const backdropUrl = failed ? null : imageUrl(backdropPath, "w780");
-
-  return (
-    <div className="panorama">
-      {backdropUrl && (
-        <img
-          className="panorama-artwork"
-          src={backdropUrl}
-          alt=""
-          aria-hidden="true"
-          loading="eager"
-          fetchPriority="high"
-          decoding="async"
-          onError={() => setFailed(true)}
-        />
-      )}
-      <div className="dust" />
-      <div className="panorama-content">
-        <p className="archive-label">Private collection</p>
-        <h1>
-          Your media.
-          <br />
-          <em>Your universe.</em>
-        </h1>
-        <a
-          href="#movie"
-          onPointerMove={followPointer}
-          onPointerLeave={resetPointer}
-        >
-          Browse movies <ArrowUpRight size={16} />
-        </a>
-      </div>
-    </div>
-  );
-}
-function Count({ value }: { value: number }) {
-  const [shown, setShown] = useState(value);
-  useEffect(() => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const start = performance.now();
-    let id = 0;
-    function frame(now: number) {
-      const t = Math.min(1, (now - start) / 450);
-      setShown(Math.round(value * t));
-      if (t < 1) id = requestAnimationFrame(frame);
-    }
-    id = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(id);
-  }, [value]);
-  return (
-    <>
-      <b aria-hidden="true">{shown}</b>
-      <span className="sr-only">{value}</span>
-    </>
-  );
-}
 type Props = {
   entries: Entry[];
   seasons: Season[];
@@ -246,7 +183,6 @@ export function Archive({
     ? (entries.find((e) => e.id === detail.id) ?? null)
     : null;
   const metadataByEntry = new Map(metadata.map((m) => [m.entry_id, m]));
-  const dashboardBackdrop = selectDashboardBackdrop(entries, metadata);
   const main = useRef<HTMLElement>(null);
   useEffect(() => {
     function navigate() {
@@ -257,16 +193,8 @@ export function Archive({
       main.current?.focus();
       window.scrollTo(0, 0);
     }
-    function change() {
-      if (
-        document.startViewTransition &&
-        matchMedia("(prefers-reduced-motion:no-preference)").matches
-      ) {
-        document.startViewTransition(() => flushSync(navigate));
-      } else navigate();
-    }
-    window.addEventListener("hashchange", change);
-    return () => window.removeEventListener("hashchange", change);
+    window.addEventListener("hashchange", navigate);
+    return () => window.removeEventListener("hashchange", navigate);
   }, []);
   const nav = (Object.keys(pages) as Page[]).map((key) => {
     const Icon = icons[key];
@@ -276,7 +204,7 @@ export function Archive({
         href={"#" + key}
         aria-current={page === key ? "page" : undefined}
       >
-        <Icon size={19} />
+        <Icon size={21} aria-hidden="true" />
         {pages[key]}
       </a>
     );
@@ -307,119 +235,29 @@ export function Archive({
       >
         Skip to content
       </a>
-      <aside>
-        <a className="wordmark" href="#dashboard">
-          <img alt="" src={import.meta.env.BASE_URL + "mark.svg"} />
-          VAULT
-        </a>
-        <nav aria-label="Archive">{nav}</nav>
-        <small>PERSONAL ARCHIVE</small>
-      </aside>
+      <header
+        className={
+          page === "dashboard"
+            ? "archive-header on-dashboard"
+            : "archive-header"
+        }
+      >
+        <nav className="archive-nav" aria-label="Archive">
+          {nav}
+        </nav>
+        <button className="global-search" onClick={() => setSearch(true)}>
+          <Search size={20} aria-hidden="true" /> Search collection
+        </button>
+      </header>
       <main id="content" ref={main} tabIndex={-1}>
-        <header className="toolbar">
-          <span>
-            VAULT <ChevronRight size={14} /> {pages[page]}
-          </span>
-          <div>
-            <button
-              title="Search collection"
-              onClick={() => {
-                setSearch(true);
-              }}
-            >
-              <Search size={17} /> Search
-            </button>
-            <a
-              title="Account settings"
-              aria-label="Account settings"
-              href="#settings"
-            >
-              <Settings size={19} />
-            </a>
-          </div>
-        </header>
         <article key={page}>
           {page === "dashboard" ? (
-            <>
-              <DashboardHero
-                key={dashboardBackdrop?.backdrop_path ?? "original-panorama"}
-                backdropPath={dashboardBackdrop?.backdrop_path ?? null}
-              />
-              <div className="metrics">
-                {kinds.map((k) => {
-                  const Icon = icons[k];
-                  return (
-                    <a href={"#" + k} key={k}>
-                      <Icon />
-                      <Count
-                        value={entries.filter((e) => e.kind === k).length}
-                      />
-                      <span>{pages[k]}</span>
-                    </a>
-                  );
-                })}
-              </div>
-              <section>
-                <h2>Recently added</h2>
-                {grid(
-                  entries.slice(0, 6),
-                  "Your archive is empty. Saved titles will appear here.",
-                )}
-              </section>
-              <div className="queues">
-                {[
-                  {
-                    id: "watching",
-                    title: "Currently watching",
-                    href: "#tv",
-                    items: entries.filter(
-                      (entry) =>
-                        entry.kind === "tv" && entry.status === "Watching",
-                    ),
-                  },
-                  {
-                    id: "playing",
-                    title: "Currently playing",
-                    href: "#game",
-                    items: entries.filter(
-                      (entry) =>
-                        entry.kind === "game" && entry.status === "Playing",
-                    ),
-                  },
-                  {
-                    id: "watchlist",
-                    title: "Watchlist",
-                    href: "#movie",
-                    items: entries.filter(
-                      (entry) =>
-                        entry.kind !== "game" && entry.status === "Watchlist",
-                    ),
-                  },
-                  {
-                    id: "backlog",
-                    title: "Game backlog",
-                    href: "#game",
-                    items: entries.filter(
-                      (entry) =>
-                        entry.kind === "game" && entry.status === "Backlog",
-                    ),
-                  },
-                ].map((queue) => (
-                  <section className={`queue-${queue.id}`} key={queue.id}>
-                    <h3>
-                      <a href={queue.href}>
-                        {queue.title} <ArrowUpRight size={14} />
-                      </a>
-                    </h3>
-                    {grid(
-                      queue.items,
-                      "No titles in this queue.",
-                      "queue-grid",
-                    )}
-                  </section>
-                ))}
-              </div>
-            </>
+            <Dashboard
+              entries={entries}
+              metadata={metadata}
+              open={open}
+              openSearch={() => setSearch(true)}
+            />
           ) : collections ? (
             <>
               <p className="archive-label">Personal collection</p>
@@ -472,7 +310,7 @@ export function Archive({
               </section>
             </>
           )}
-          {(page === "dashboard" || page === "game") && (
+          {page === "game" && (
             <section className="steam">
               <Layers3 />
               <div>

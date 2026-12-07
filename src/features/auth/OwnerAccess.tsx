@@ -118,14 +118,16 @@ export function OwnerAccess() {
             </>
           )}
           {view.state === "expired" && (
-            <p>Your session has expired. Sign in again.</p>
+            <p className="access-warning">
+              Your session has expired. Sign in again.
+            </p>
           )}
           {view.state === "denied" && (
             <p>This account does not have access to VAULT.</p>
           )}
           {view.state === "error" && (
             <>
-              <p>Your archive could not be loaded.</p>
+              <p role="alert">Your archive could not be loaded.</p>
               <button onClick={() => retry((n) => n + 1)}>Try again</button>
             </>
           )}

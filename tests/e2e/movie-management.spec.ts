@@ -123,7 +123,7 @@ async function setupMovieFixture(
     return route.fulfill({
       status: 200,
       contentType: "image/svg+xml",
-      body: `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"><rect width="200" height="300" fill="#161410"/><text x="20" y="150" fill="#D4AF37" font-size="18">POSTER</text></svg>`,
+      body: `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"><rect width="200" height="300" fill="#121214"/><text x="20" y="150" fill="#f5f5f5" font-size="18">POSTER</text></svg>`,
     });
   });
 
@@ -350,7 +350,9 @@ test("add identical-title movie with different TMDB ID, change status, remove wi
 
   await expect(page.locator(".metrics b")).toHaveText(["1", "0", "0"]);
 
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Search collection", exact: true })
+    .click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Movies", exact: true }).click();
   await dialog.getByRole("searchbox").fill("Solaris");
@@ -383,7 +385,7 @@ test("add identical-title movie with different TMDB ID, change status, remove wi
     fullPage: true,
   });
   await page.setViewportSize({ width: 1280, height: 720 });
-  await expect(page.locator(".panorama-artwork")).toHaveAttribute(
+  await expect(page.locator(".feature-art img")).toHaveAttribute(
     "src",
     /solaris2002-bg\.jpg/,
   );
@@ -464,30 +466,34 @@ test("dashboard uses saved watching-show art and opens its detail without a cata
   });
   await login(page);
 
-  await expect(page.locator(".panorama-artwork")).toHaveAttribute(
+  await expect(page.locator(".feature-art img")).toHaveAttribute(
     "src",
     /severance-bg\.jpg/,
   );
   const queue = page.locator(".queue-watching");
   await expect(
-    queue.getByRole("img", { name: "Severance poster" }),
+    page
+      .locator(".queue-recent")
+      .getByRole("img", { name: "Severance poster" }),
   ).toBeVisible();
   expect(catalogCalls()).toBe(0);
 
-  await page.screenshot({
-    path: info.outputPath("watching-dashboard-desktop.png"),
-    fullPage: true,
-  });
-  await page.setViewportSize({ width: 390, height: 844 });
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  ).toBe(true);
-  await page.screenshot({
-    path: info.outputPath("watching-dashboard-iphone.png"),
-    fullPage: true,
-  });
+  for (const [width, height] of [
+    [1440, 900],
+    [1280, 720],
+    [390, 844],
+    [375, 667],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await page.screenshot({
+      path: info.outputPath(`dashboard-${width}x${height}.png`),
+    });
+  }
   await queue.getByRole("button", { name: /Severance Watching/ }).click();
   const detail = page.getByRole("dialog");
   await expect(detail.getByText("In archive · Watching")).toBeVisible();
@@ -501,12 +507,12 @@ test("missing and unavailable dashboard artwork retain the original panorama", a
   await setupMovieFixture(context, { missingArtwork: true });
   await login(page);
 
-  await expect(page.locator(".panorama-artwork")).toHaveCount(0);
+  await expect(page.locator(".feature-art img")).toHaveCount(0);
   await expect(
-    page.locator(".media-tile-art .poster-fallback span"),
+    page.locator(".queue-recent .editorial-art .poster-fallback span"),
   ).toHaveText("Solaris");
   expect(
-    await page.locator(".panorama").evaluate((element) => {
+    await page.locator(".feature-art").evaluate((element) => {
       const image = getComputedStyle(element).backgroundImage;
       return image !== "none" && !image.includes("image.tmdb.org");
     }),
@@ -514,9 +520,9 @@ test("missing and unavailable dashboard artwork retain the original panorama", a
 
   await setupMovieFixture(context, { failBackdrop: true });
   await page.reload();
-  await expect(page.locator(".panorama-artwork")).toHaveCount(0);
+  await expect(page.locator(".feature-art img")).toHaveCount(0);
   expect(
-    await page.locator(".panorama").evaluate((element) => {
+    await page.locator(".feature-art").evaluate((element) => {
       const image = getComputedStyle(element).backgroundImage;
       return image !== "none" && !image.includes("image.tmdb.org");
     }),
@@ -530,13 +536,13 @@ test("empty dashboard keeps the original artwork and real zero counts", async ({
   await setupMovieFixture(context, { empty: true });
   await login(page);
 
-  await expect(page.locator(".panorama-artwork")).toHaveCount(0);
+  await expect(page.locator(".feature-art img")).toHaveCount(0);
   await expect(page.locator(".metrics b")).toHaveText(["0", "0", "0"]);
   await expect(
     page.getByText("Your archive is empty. Saved titles will appear here."),
   ).toBeVisible();
   await expect(
-    page.locator(".queues").getByText("No titles in this queue."),
+    page.locator(".dashboard-program").getByText("No titles in this queue."),
   ).toHaveCount(4);
 });
 

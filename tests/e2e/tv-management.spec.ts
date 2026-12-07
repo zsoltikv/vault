@@ -235,7 +235,9 @@ test("add TV show, track seasons and specials without auto-completing, refresh m
 
   await expect(page.locator(".metrics b")).toHaveText(["0", "0", "0"]);
 
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Search collection", exact: true })
+    .click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "TV Shows", exact: true }).click();
   await dialog.getByRole("searchbox").fill("Severance");
@@ -319,7 +321,9 @@ test("failed season progress mutation shows accessible error", async ({
   await setupTvFixture(context, { failSeason: true });
   await login(page);
 
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Search collection", exact: true })
+    .click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "TV Shows", exact: true }).click();
   await dialog.getByRole("searchbox").fill("Severance");

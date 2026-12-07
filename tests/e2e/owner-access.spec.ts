@@ -153,7 +153,9 @@ test("archive navigation, filters, keyboard detail and search", async ({
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(card).toBeFocused();
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Search collection", exact: true })
+    .click();
   await page.getByRole("searchbox").fill("missing");
   await expect(page.getByText("No matching titles.")).toBeVisible();
   await page.keyboard.press("Escape");
@@ -229,4 +231,46 @@ test("TV detail displays stored season-level progress", async ({
   await expect(page.getByRole("heading", { name: "TV Shows" })).toBeVisible();
   await page.getByRole("button", { name: "Test series Watching" }).click();
   await expect(page.getByText("Season 2 · Watched")).toBeVisible();
+});
+
+test("editorial navigation preserves focus, active route and browser history", async ({
+  page,
+  context,
+}) => {
+  await providerFixture(context, true);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await login(page);
+  const nav = page.getByRole("navigation", { name: "Archive" });
+  const links = nav.getByRole("link");
+  await expect(links).toHaveText([
+    "Dashboard",
+    "Movies",
+    "TV Shows",
+    "Games",
+    "Settings",
+  ]);
+  await expect(nav).toHaveCSS("position", "static");
+  const movies = nav.getByRole("link", { name: "Movies" });
+  await movies.focus();
+  await page.keyboard.press("Enter");
+  await expect(movies).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("main")).toBeFocused();
+  await page.setViewportSize({ width: 375, height: 667 });
+  await expect(nav).toHaveCSS("position", "fixed");
+  for (const link of await links.all()) {
+    expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  }
+  await nav.getByRole("link", { name: "Settings" }).click();
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await page.goBack();
+  await expect(movies).toHaveAttribute("aria-current", "page");
+  await page.goBack();
+  const search = page.getByRole("button", { name: "Search collection" });
+  await expect(search).toHaveCount(1);
+  await search.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("searchbox")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(search).toBeFocused();
 });

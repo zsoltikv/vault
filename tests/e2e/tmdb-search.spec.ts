@@ -227,7 +227,9 @@ test("global TMDB search, categories, pagination, duplicate detection, details, 
   await setupArchive(context);
   await login(page);
 
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Search collection", exact: true })
+    .click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   await expect(
@@ -380,7 +382,9 @@ test("aborts an obsolete TMDB search and keeps the newer results", async ({
   );
   await login(page);
 
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Search collection", exact: true })
+    .click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Movies", exact: true }).click();
   const search = dialog.getByRole("searchbox");
