@@ -28,11 +28,11 @@ Do not begin Phase 4C until this acceptance is deliberately authorized; its rede
 
 ## Phase 4C: Experimental Cinematic Visual Overhaul
 
-Planned only; this does not start 4B or 4C. Work one small slice at a time and reuse the visual decisions from the preceding slice.
+4C.1 is complete: the owner approved the [Image Gateway references](DESIGN_SYSTEM.md). Implementation begins only with separate authorization for 4C.2. Work one small slice at a time and reuse the visual decisions from the preceding slice.
 
 | Slice | Deliverable                                                  | How to verify it                                                                                                                                   |
 | ----- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 4C.1  | One archive scene concept, desktop and iPhone                | Identify the primary action in both stills; compare type, focal point and materials with the design direction.                                     |
+| 4C.1  | Approved Image Gateway concepts (complete)                   | Identify the primary action in both stills; compare type, focal point and materials with the design direction.                                     |
 | 4C.2  | Apply the composition to the workspace shell and navigation  | Compare browser screenshots with the concept; reach each destination by keyboard and touch.                                                        |
 | 4C.3  | One original procedural sculpture and its static counterpart | Disable WebGL and enable reduced motion separately; the composition and immediate access to the archive must survive both.                         |
 | 4C.4  | One collection-to-detail gallery transition                  | Open a title and return; verify artwork continuity, focus restoration and the missing-artwork state.                                               |

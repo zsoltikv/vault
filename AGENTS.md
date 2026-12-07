@@ -8,4 +8,4 @@ For every milestone inspect the diff for scope, credentials and personal data; s
 
 Steam playtime and achievements are permitted provider telemetry, not manual statuses. Never fabricate missing data or treat a failed refresh as a zero. Keep Steam credentials in Supabase server secrets and respect privacy and free-tier limits.
 
-For VAULT visual development, use [$vault-cinematic-design](.agents/skills/vault-cinematic-design/SKILL.md) for the project’s art direction. Pair it with `$frontend-app-builder` for major frontend work: design the concept first and compare the real desktop and iPhone renders before sign-off.
+For VAULT visual development, use [$vault-cinematic-design](.agents/skills/vault-cinematic-design/SKILL.md) for the project’s art direction. Pair it with `$frontend-app-builder` for major frontend work: use the approved references for their respective compositions and compare the real desktop and iPhone renders before sign-off.

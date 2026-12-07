@@ -17,6 +17,8 @@ Deliver an installable PWA; offline behavior is not required. Provide responsive
 
 Out of scope: ratings, favorites, personal reviews/notes, completion dates, episode tracking, public registration and multi-user operation. Phase 1 contains tooling, documentation, deployment configuration and a temporary launch screen only.
 
+Visual identity: follow the approved [Image Gateway design system](DESIGN_SYSTEM.md) and its independent desktop and iPhone references. This approval changes presentation targets, not collection behavior.
+
 ## Approved Steam scope (future games phase)
 
 Using official Steam Web API data where available, display profile/avatar, owned games and supported free-to-play games, Steam App IDs and artwork. Record total and last-two-week playtime, last played time, and available Windows, Linux, macOS and Steam Deck playtime without assuming metrics are additive. Include locked/unlocked achievements, names, descriptions, icons, unlock times, global rarity, per-game completion, perfect games and supported game-specific player statistics.
