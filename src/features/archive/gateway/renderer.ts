@@ -203,7 +203,7 @@ export function mountGateway(canvas: HTMLCanvasElement, stage: HTMLElement) {
   stage.addEventListener("pointerleave", leave);
   document.addEventListener("visibilitychange", visibility);
   resize.observe(canvas);
-  viewport.observe(stage);
+  viewport.observe(canvas);
   init();
   return () => {
     disposed = true;

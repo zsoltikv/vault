@@ -177,58 +177,6 @@
 }
 
 /* Phase 4B.1: Global TMDB Search & Media Details */
-.workspace dialog.search-dialog {
-  width: min(880px, 94vw);
-  max-height: 88svh;
-  background: var(--color-surface);
-  border: 1px solid var(--line);
-  padding: 28px;
-}
-.workspace dialog.search-dialog h2 {
-  font-family: Georgia, serif;
-  font-weight: 400;
-  font-size: clamp(22px, 3vw, 28px);
-  color: var(--color-crimson-light);
-  margin: 4px 0 0;
-}
-.search-controls {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 16px;
-}
-.workspace .search-controls input {
-  margin: 0;
-  background: var(--color-obsidian);
-  border: 1px solid #ffffff22;
-  color: var(--color-platinum);
-  font-size: 15px;
-}
-.workspace .search-controls input:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-.search-tabs {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.search-tabs button {
-  min-height: 36px;
-  padding: 6px 14px;
-  border: 1px solid #ffffff1c;
-  background: var(--color-surface);
-  color: var(--muted);
-  font-size: 12px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-.search-tabs button[aria-pressed="true"] {
-  border-color: var(--color-crimson-light);
-  color: var(--color-crimson-light);
-  background: var(--color-surface);
-}
 .search-section {
   margin-top: 24px;
   padding-top: 18px;
@@ -587,11 +535,6 @@
   }
 }
 @media (max-width: 640px) {
-  .workspace dialog.search-dialog {
-    width: 96vw;
-    max-height: 92svh;
-    padding: 18px;
-  }
   .tmdb-poster-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
@@ -1360,5 +1303,272 @@
   }
   .cinematic-detail:has(.detail-opening-art.poster) .tmdb-detail {
     display: flow-root;
+  }
+}
+
+/* Search is a top-layer scene: one scrollport beneath an always reachable exit. */
+.workspace dialog.search-dialog {
+  inset: var(--search-top, 0px) 0 auto;
+  width: 100%;
+  height: var(--search-height, 100dvh);
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--color-obsidian);
+  overflow: hidden;
+  --search-gutter: clamp(24px, 6vw, 110px);
+  opacity: 0;
+  pointer-events: none;
+}
+.workspace dialog.search-dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  opacity: 1;
+  pointer-events: auto;
+}
+.workspace:has(.search-dialog[open]) .image-gateway {
+  display: none;
+}
+.workspace .search-mast {
+  padding: max(24px, env(safe-area-inset-top))
+    max(var(--search-gutter), env(safe-area-inset-right)) 16px
+    max(var(--search-gutter), env(safe-area-inset-left));
+  gap: 20px;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+.search-mast h2 {
+  font: 400 clamp(22px, 3vw, 40px)/1.08 var(--display);
+  margin: 0;
+  min-width: 0;
+}
+.workspace .search-mast button {
+  flex: none;
+  width: 44px;
+  padding: 0;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--color-platinum);
+}
+.search-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 max(var(--search-gutter), env(safe-area-inset-right))
+    max(34px, env(safe-area-inset-bottom))
+    max(var(--search-gutter), env(safe-area-inset-left));
+}
+.search-body:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(170px, 1fr) minmax(0, 3.5fr);
+  column-gap: clamp(24px, 5vw, 80px);
+  align-items: start;
+}
+.search-controls {
+  grid-column: 1 / -1;
+  margin: clamp(28px, 6vh, 68px) 0 clamp(16px, 4vh, 42px);
+}
+.search-field {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 2vw, 30px);
+  border-bottom: 1px solid var(--color-crimson-light);
+}
+.search-field svg {
+  color: var(--color-crimson-light);
+  flex: none;
+  width: clamp(22px, 3vw, 40px);
+  height: auto;
+  stroke-width: 1.25;
+}
+.workspace .search-field input {
+  min-width: 0;
+  margin: 0;
+  padding: 8px 0;
+  min-height: 48px;
+  border: 0;
+  background: transparent;
+  font: 400 clamp(30px, 5.6vw, 82px)/1.14 var(--display);
+  letter-spacing: -0.035em;
+}
+.search-field input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.search-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(8px, 2vw, 24px);
+  padding-top: 10px;
+}
+.workspace .search-tabs button {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  padding: 8px 2px;
+  font:
+    500 14px/1.2 system-ui,
+    sans-serif;
+  color: var(--muted);
+}
+.workspace .search-tabs [aria-pressed="true"] {
+  border-color: var(--color-crimson);
+  color: var(--color-platinum);
+}
+.search-dialog .search-section {
+  min-width: 0;
+}
+.search-dialog .search-section-head h3 {
+  font: 400 clamp(20px, 2vw, 28px)/1.12 var(--display);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-platinum);
+}
+.search-dialog .quiet {
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+}
+.search-dialog .media-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+.workspace .search-dialog .media-tile {
+  min-height: 44px;
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+}
+.search-dialog .tmdb-poster-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 195px));
+  gap: 24px 18px;
+}
+.search-dialog .tmdb-card {
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+}
+.search-dialog .tmdb-card-info {
+  padding: 12px 0 8px;
+}
+.search-dialog .tmdb-card-info strong {
+  font: 400 clamp(17px, 2vw, 24px)/1.12 var(--display);
+}
+.workspace .search-dialog .tmdb-card-actions button {
+  min-height: 44px;
+}
+.search-detail {
+  max-width: 970px;
+  margin: 18px auto;
+}
+.search-detail .tmdb-back {
+  margin-bottom: 16px;
+}
+@media (max-width: 640px) {
+  .workspace dialog.search-dialog {
+    --search-gutter: 16px;
+  }
+  .workspace .search-mast {
+    padding-top: max(7px, env(safe-area-inset-top));
+    padding-bottom: 7px;
+  }
+  .search-body:not([hidden]) {
+    display: block;
+  }
+  .search-controls {
+    margin: 22px 0 8px;
+  }
+  .workspace .search-field input {
+    font-size: clamp(23px, 6.5vw, 34px);
+  }
+  .search-dialog .search-section {
+    margin-top: 15px;
+    padding-top: 12px;
+  }
+  .search-dialog .tmdb-poster-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .workspace dialog.search-dialog {
+    transition:
+      opacity 150ms ease,
+      display 150ms allow-discrete,
+      overlay 150ms allow-discrete;
+  }
+  @starting-style {
+    .workspace dialog.search-dialog[open] {
+      opacity: 0.6;
+    }
+  }
+  .search-dialog[open] .search-mast,
+  .search-dialog .tmdb-card {
+    animation: title-cut 180ms ease-out both;
+  }
+  .search-dialog .tmdb-card-poster img {
+    transition: transform 230ms cubic-bezier(0.22, 0.75, 0.22, 1);
+  }
+  .search-dialog .tmdb-card-trigger:focus-visible img {
+    transform: scale(1.035);
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .search-dialog .tmdb-card-trigger:hover img {
+    transform: scale(1.035);
+  }
+}
+.workspace .search-field input:focus-visible {
+  outline: none;
+}
+.search-field:has(input:focus-visible) {
+  border-color: var(--color-platinum);
+  box-shadow: 0 2px var(--color-crimson);
+}
+.workspace .search-dialog .media-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.workspace .search-archive-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+.search-archive-row strong {
+  font: 400 clamp(17px, 1.6vw, 23px)/1.15 var(--display);
+  overflow-wrap: anywhere;
+}
+.search-archive-row span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.workspace .search-dialog .tmdb-card-trigger {
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.workspace .search-dialog .tmdb-card-actions {
+  margin-top: 0;
+  padding-inline: 0;
+}
+@media (max-height: 740px) {
+  .search-controls {
+    margin-bottom: 12px;
+  }
+  .search-dialog .tmdb-card-poster {
+    aspect-ratio: 4 / 5;
   }
 }

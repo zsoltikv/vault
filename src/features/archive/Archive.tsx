@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import {
   captureArtwork,
   SharedArtwork,
@@ -181,11 +182,13 @@ export function Archive({
     [filter, setFilter] = useState("All"),
     [sort, setSort] = useState("Recent"),
     [search, setSearch] = useState(false),
+    [searchSession, setSearchSession] = useState(0),
     [detail, setDetail] = useState<{
       id: string;
       artwork: ArtworkOrigin | null;
     } | null>(null);
   const closing = useRef(false);
+  const searchTrigger = useRef<HTMLButtonElement | null>(null);
   const dialogReturn = useRef<{
     trigger: HTMLButtonElement;
     x: number;
@@ -200,7 +203,7 @@ export function Archive({
     function navigate() {
       setPage(route());
       setFilter("All");
-      setSearch(false);
+      setSearch(history.state?.vaultSearch === true);
       closing.current = false;
       dialogReturn.current = null;
       const id: unknown = history.state?.vaultArtworkDetail;
@@ -211,6 +214,7 @@ export function Archive({
     function restore(event: PopStateEvent) {
       closing.current = false;
       if (route() !== page) return;
+      setSearch(event.state?.vaultSearch === true);
       const id: unknown = event.state?.vaultArtworkDetail;
       setDetail(typeof id === "string" ? { id, artwork: null } : null);
     }
@@ -230,10 +234,28 @@ export function Archive({
     });
     window.scrollTo({ left: x, top: y, behavior: "instant" });
   }, [activeDetail]);
+  function openSearch(trigger: HTMLButtonElement) {
+    if (history.state?.vaultSearch) return;
+    history.pushState({ vaultSearch: true }, "");
+    searchTrigger.current = trigger;
+    // Keep showModal and input focus in the original tap on iOS.
+    flushSync(() => {
+      setSearchSession((session) => session + 1);
+      setSearch(true);
+    });
+  }
+  function closeSearch() {
+    if (closing.current) return;
+    if (history.state?.vaultSearch) {
+      closing.current = true;
+      history.go(history.state.vaultCatalogDetail ? -2 : -1);
+    } else setSearch(false);
+  }
+
   function open(entry: Entry, trigger?: HTMLButtonElement) {
-    if (trigger && entry.kind !== "game") {
+    if (trigger && (entry.kind !== "game" || search)) {
       // Keep the existing hash route and the gallery mounted behind the dialog.
-      const state = { vaultArtworkDetail: entry.id };
+      const state = { ...history.state, vaultArtworkDetail: entry.id };
       if (history.state?.vaultArtworkDetail) history.replaceState(state, "");
       else history.pushState(state, "");
       dialogReturn.current = { trigger, x: window.scrollX, y: window.scrollY };
@@ -301,7 +323,10 @@ export function Archive({
         <nav className="archive-nav" aria-label="Archive">
           {nav}
         </nav>
-        <button className="global-search" onClick={() => setSearch(true)}>
+        <button
+          className="global-search"
+          onClick={(event) => openSearch(event.currentTarget)}
+        >
           <Search size={20} aria-hidden="true" /> Search collection
         </button>
       </header>
@@ -312,7 +337,7 @@ export function Archive({
               entries={entries}
               metadata={metadata}
               open={open}
-              openSearch={() => setSearch(true)}
+              openSearch={openSearch}
             />
           ) : collections ? (
             <>
@@ -380,14 +405,17 @@ export function Archive({
           )}
         </article>
       </main>
-      {search && !activeDetail && (
+      {(search || searchSession > 0) && (
         <SearchModal
+          key={searchSession}
+          active={search}
+          trigger={searchTrigger.current}
           entries={entries}
           seasons={seasons}
           externalMappings={externalMappings}
           onRefreshArchive={refreshArchive}
-          onClose={() => setSearch(false)}
-          onOpenLocal={(entry) => open(entry)}
+          onClose={closeSearch}
+          onOpenLocal={open}
         />
       )}
       {activeDetail && (

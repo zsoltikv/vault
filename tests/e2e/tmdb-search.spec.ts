@@ -31,7 +31,7 @@ async function setupArchive(context: BrowserContext) {
     route.fulfill({
       status: 200,
       contentType: "image/svg+xml",
-      body: `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"><rect width="200" height="300" fill="#161410"/><text x="20" y="150" fill="#D4AF37" font-size="18">POSTER</text></svg>`,
+      body: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300"><rect width="200" height="300" fill="#17242a"/><circle cx="130" cy="106" r="52" fill="#b46a57"/><path d="M0 245l65-84 135 69v70H0Z" fill="#334b54"/><path d="M0 271l110-58 90 45v42H0Z" fill="#0c1419"/></svg>`,
     }),
   );
 
@@ -176,6 +176,30 @@ async function setupArchive(context: BrowserContext) {
                     },
                   ]
                 : [],
+          },
+        });
+      }
+
+      if (
+        op === "details" &&
+        kind === "movie" &&
+        url.searchParams.get("id") === "9999"
+      ) {
+        return route.fulfill({
+          json: {
+            kind: "movie",
+            id: 9999,
+            title: "Solaris Page Two",
+            originalTitle: null,
+            date: "2025-01-01",
+            year: 2025,
+            overview: "An archive test film.",
+            poster: null,
+            backdrop: null,
+            genreIds: [],
+            genres: [],
+            runtime: 90,
+            seasons: [],
           },
         });
       }
@@ -411,4 +435,105 @@ test("aborts an obsolete TMDB search and keeps the newer results", async ({
   await expect(
     dialog.getByRole("button", { name: /Obsolete Search Result/ }),
   ).toHaveCount(0);
+});
+
+test("fullscreen search keeps the scene through detail history and restores its trigger", async ({
+  page,
+  context,
+}, info) => {
+  await setupArchive(context);
+  const catalogQueries: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (
+      url.pathname.endsWith("/tmdb") &&
+      url.searchParams.get("op") === "search"
+    )
+      catalogQueries.push(url.search);
+  });
+  await login(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const trigger = page.getByRole("button", { name: "Search collection" });
+  const dialog = page.getByRole("dialog");
+  const input = page.getByRole("searchbox");
+  const dimensions = [
+    [1440, 900],
+    [1280, 720],
+    [390, 844],
+    [375, 667],
+  ] as const;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await trigger.click();
+  await expect(input).toBeFocused();
+  async function capture(state: string) {
+    for (const [width, height] of dimensions) {
+      await page.setViewportSize({ width, height });
+      await expect
+        .poll(async () => {
+          const bounds = await dialog.boundingBox();
+          return [
+            Math.round(bounds?.width ?? 0),
+            Math.round(bounds?.height ?? 0),
+          ];
+        })
+        .toEqual([width, height]);
+      expect(
+        await dialog
+          .locator(".search-scroll")
+          .evaluate((el) => el.scrollWidth <= el.clientWidth),
+      ).toBe(true);
+      await page.screenshot({
+        path: info.outputPath(`search-${state}-${width}x${height}.png`),
+      });
+    }
+  }
+  await capture("empty");
+  await input.fill("Solaris");
+  await expect(
+    dialog.getByRole("button", { name: /Solaris \(2002\)/ }),
+  ).toBeVisible();
+  await capture("results");
+  await dialog.getByRole("button", { name: "Movies", exact: true }).click();
+  await dialog.getByRole("button", { name: "Next", exact: true }).click();
+  const result = dialog.getByRole("button", { name: /Solaris Page Two/ });
+  await result.scrollIntoViewIfNeeded();
+  const scroller = dialog.locator(".search-scroll");
+  const scroll = await scroller.evaluate((el) => el.scrollTop);
+  expect(scroll).toBeGreaterThan(0);
+  const count = catalogQueries.length;
+  await result.click();
+  await expect(
+    dialog.getByRole("button", { name: "Back to results" }),
+  ).toBeFocused();
+  await page.goBack();
+  await expect(result).toBeFocused();
+  await expect(input).toHaveValue("Solaris");
+  await expect(
+    dialog.getByRole("button", { name: "Movies", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(scroll);
+  expect(catalogQueries).toHaveLength(count);
+  await page.goBack();
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+
+  await trigger.click();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("");
+  // Simulate the smaller visual viewport a software keyboard leaves behind.
+  await page.evaluate(() => {
+    const viewport = window.visualViewport!;
+    Object.defineProperty(viewport, "height", {
+      value: 350,
+      configurable: true,
+    });
+    viewport.dispatchEvent(new Event("resize"));
+  });
+  await expect(dialog).toHaveCSS("height", "350px");
+  await expect(
+    dialog.getByRole("button", { name: "Close dialog" }),
+  ).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
 });

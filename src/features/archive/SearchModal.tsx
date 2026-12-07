@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { Film, Gamepad2, TvMinimal, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Film, Gamepad2, TvMinimal, Search, X } from "lucide-react";
 import type {
   ExternalIdentifierRow,
   Season as ProgressSeason,
@@ -14,6 +14,11 @@ import {
   type Kind,
   type SearchPage,
 } from "../../services/tmdb";
+import {
+  captureArtwork,
+  SharedArtwork,
+  type ArtworkOrigin,
+} from "./SharedArtwork";
 import { PosterFrame } from "./PosterFrame";
 import { TmdbAttribution } from "./TmdbAttribution";
 import { TmdbDetailView } from "./TmdbDetailView";
@@ -39,6 +44,8 @@ const kindIcons = {
 
 export function SearchModal({
   entries,
+  active,
+  trigger,
   seasons,
   externalMappings,
   initialQuery = "",
@@ -47,14 +54,23 @@ export function SearchModal({
   onOpenLocal,
 }: {
   entries: Entry[];
+  active: boolean;
+  trigger: HTMLButtonElement | null;
   seasons: ProgressSeason[];
   externalMappings: ExternalIdentifierRow[];
   initialQuery?: string;
   onRefreshArchive: () => Promise<void>;
   onClose: () => void;
-  onOpenLocal: (entry: Entry) => void;
+  onOpenLocal: (entry: Entry, trigger: HTMLButtonElement) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const scrollport = useRef<HTMLDivElement>(null);
+  const backTarget = useRef<{
+    trigger: HTMLButtonElement;
+    scrollTop: number;
+  } | null>(null);
+  const backPending = useRef(false);
   const [query, setQuery] = useState(initialQuery);
   const [category, setCategory] = useState<SearchCategory>("all");
   const [page, setPage] = useState(1);
@@ -66,6 +82,7 @@ export function SearchModal({
     kind: Kind;
     id: number;
     title: string;
+    artwork: ArtworkOrigin | null;
   } | null>(null);
   const [pendingCardKey, setPendingCardKey] = useState<string | null>(null);
   const [cardFeedback, setCardFeedback] = useState<{
@@ -75,19 +92,85 @@ export function SearchModal({
 
   const pageBounds = useRef({ movie: 1, tv: 1 });
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (!active) return;
     const dialog = ref.current!;
-    const trigger = document.activeElement;
+    const viewport = window.visualViewport;
+    function fitViewport() {
+      if (!viewport) return;
+      if (viewport.scale !== 1) {
+        dialog.style.removeProperty("--search-height");
+        dialog.style.removeProperty("--search-top");
+        return;
+      }
+      dialog.style.setProperty("--search-height", `${viewport.height}px`);
+      dialog.style.setProperty("--search-top", `${viewport.offsetTop}px`);
+    }
+    fitViewport();
+    window.addEventListener("resize", fitViewport);
+    viewport?.addEventListener("resize", fitViewport);
+    viewport?.addEventListener("scroll", fitViewport);
     dialog.showModal();
-    dialog.querySelector<HTMLInputElement>("input[type=search]")?.focus();
+    input.current?.focus({ preventScroll: true });
     return () => {
+      window.removeEventListener("resize", fitViewport);
+      viewport?.removeEventListener("resize", fitViewport);
+      viewport?.removeEventListener("scroll", fitViewport);
       dialog.close();
-      if (trigger instanceof HTMLElement && trigger.isConnected)
-        trigger.focus();
+      // A breakpoint crossing can replace the visible dashboard search trigger.
+      const returnTo =
+        trigger?.isConnected && trigger.getClientRects().length
+          ? trigger
+          : Array.from(
+              dialog
+                .closest(".workspace")
+                ?.querySelectorAll<HTMLButtonElement>(
+                  ".global-search, .dashboard-search",
+                ) ?? [],
+            ).find((button) => button.getClientRects().length);
+      returnTo?.focus({ preventScroll: true });
     };
-  }, []);
+  }, [active, trigger]);
 
   useEffect(() => {
+    function restore(event: PopStateEvent) {
+      backPending.current = false;
+      const key: unknown = event.state?.vaultCatalogDetail;
+      const item = tmdbResults?.results.find(
+        (result) => `${result.kind}-${result.id}` === key,
+      );
+      setSelectedTmdb(item ? { ...item, artwork: null } : null);
+    }
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, [tmdbResults]);
+
+  useLayoutEffect(() => {
+    if (!active) return;
+    const target = backTarget.current;
+    if (selectedTmdb) {
+      scrollport.current?.scrollTo(0, 0);
+      ref.current
+        ?.querySelector<HTMLButtonElement>(".tmdb-back")
+        ?.focus({ preventScroll: true });
+    } else if (target) {
+      if (scrollport.current) scrollport.current.scrollTop = target.scrollTop;
+      (target.trigger.isConnected ? target.trigger : input.current)?.focus({
+        preventScroll: true,
+      });
+    }
+  }, [active, selectedTmdb]);
+
+  function backToResults() {
+    if (backPending.current) return;
+    if (history.state?.vaultCatalogDetail) {
+      backPending.current = true;
+      history.back();
+    } else setSelectedTmdb(null);
+  }
+
+  useEffect(() => {
+    if (!active) return;
     const trimmed = query.trim();
     if (!trimmed) {
       setTmdbResults(null);
@@ -142,7 +225,7 @@ export function SearchModal({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [query, category, page]);
+  }, [active, query, category, page]);
 
   const trimmed = query.trim();
   const localMatches = entries.filter((e) => {
@@ -204,59 +287,70 @@ export function SearchModal({
     <dialog
       ref={ref}
       className="search-dialog"
+      inert={!active}
+      aria-hidden={!active || undefined}
       aria-label={selectedTmdb ? selectedTmdb.title : "Search archive and TMDB"}
-      onCancel={onClose}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
       onKeyDownCapture={(event) => {
         if (event.key === "Escape") {
           event.preventDefault();
-          onClose();
+          if (selectedTmdb) backToResults();
+          else onClose();
         }
       }}
       onClick={(e) => {
         if (e.target === ref.current) onClose();
       }}
     >
-      <header>
-        <div>
-          <p className="archive-label">
-            {selectedTmdb ? "TMDB Catalog" : "Global Search"}
-          </p>
-          <h2>
-            {selectedTmdb
-              ? selectedTmdb.kind === "movie"
-                ? "Movie details"
-                : "TV Show details"
-              : "Search your universe"}
-          </h2>
-        </div>
+      <header className="search-mast">
+        <h2>{selectedTmdb ? selectedTmdb.title : "Search your universe"}</h2>
         <button aria-label="Close dialog" onClick={onClose}>
-          <X />
+          <X aria-hidden="true" />
         </button>
       </header>
-
-      {selectedTmdb ? (
-        <TmdbDetailView
-          kind={selectedTmdb.kind}
-          id={selectedTmdb.id}
-          initialTitle={selectedTmdb.title}
-          entries={entries}
-          seasons={seasons}
-          externalMappings={externalMappings}
-          onRefreshArchive={onRefreshArchive}
-          onRemoved={() => setSelectedTmdb(null)}
-          onBack={() => setSelectedTmdb(null)}
-        />
-      ) : (
-        <div className="search-body">
-          <div className="search-controls">
-            <input
-              autoFocus
-              type="search"
-              aria-label="Search titles"
-              placeholder="Movies, TV shows, games…"
-              value={query}
-              onChange={(e) => handleQueryChange(e.target.value)}
+      <div ref={scrollport} className="search-scroll">
+        {selectedTmdb && (
+          <div className="search-detail">
+            {selectedTmdb.artwork && (
+              <SharedArtwork origin={selectedTmdb.artwork} />
+            )}
+            <TmdbDetailView
+              kind={selectedTmdb.kind}
+              id={selectedTmdb.id}
+              initialTitle={selectedTmdb.title}
+              openingArtwork={selectedTmdb.artwork?.shape ?? null}
+              entries={entries}
+              seasons={seasons}
+              externalMappings={externalMappings}
+              onRefreshArchive={onRefreshArchive}
+              onRemoved={() => {
+                if (
+                  history.state?.vaultCatalogDetail ===
+                  `${selectedTmdb.kind}-${selectedTmdb.id}`
+                )
+                  backToResults();
+              }}
+              onBack={backToResults}
             />
+          </div>
+        )}
+        <div className="search-body" hidden={!!selectedTmdb}>
+          <div className="search-controls">
+            <div className="search-field">
+              <Search aria-hidden="true" />
+              <input
+                ref={input}
+                autoFocus
+                type="search"
+                aria-label="Search titles"
+                placeholder="Movies, TV shows, games…"
+                value={query}
+                onChange={(e) => handleQueryChange(e.target.value)}
+              />
+            </div>
             <div
               className="search-tabs"
               role="group"
@@ -288,10 +382,13 @@ export function SearchModal({
                     <button
                       key={e.id}
                       type="button"
-                      className={"media-tile " + e.kind}
-                      onClick={() => onOpenLocal(e)}
+                      className="search-archive-row"
+                      onClick={(event) => {
+                        event.currentTarget.focus({ preventScroll: true });
+                        onOpenLocal(e, event.currentTarget);
+                      }}
                     >
-                      <Icon />
+                      <Icon size={18} aria-hidden="true" />
                       <strong>{e.title}</strong>
                       <span>{e.status}</span>
                     </button>
@@ -384,13 +481,24 @@ export function SearchModal({
                           <button
                             type="button"
                             className="tmdb-card-trigger"
-                            onClick={() =>
+                            onClick={(event) => {
+                              const trigger = event.currentTarget;
+                              backTarget.current = {
+                                trigger,
+                                scrollTop: scrollport.current?.scrollTop ?? 0,
+                              };
+                              history.pushState(
+                                {
+                                  vaultSearch: true,
+                                  vaultCatalogDetail: `${item.kind}-${item.id}`,
+                                },
+                                "",
+                              );
                               setSelectedTmdb({
-                                kind: item.kind,
-                                id: item.id,
-                                title: item.title,
-                              })
-                            }
+                                ...item,
+                                artwork: captureArtwork(trigger, "poster"),
+                              });
+                            }}
                           >
                             <div className="tmdb-card-poster">
                               <PosterFrame
@@ -481,7 +589,7 @@ export function SearchModal({
             <TmdbAttribution />
           </section>
         </div>
-      )}
+      </div>
     </dialog>
   );
 }

@@ -39,7 +39,7 @@ export function Dashboard({
   entries: Entry[];
   metadata: TmdbMetadataRow[];
   open: (entry: Entry, trigger: HTMLButtonElement) => void;
-  openSearch: () => void;
+  openSearch: (trigger: HTMLButtonElement) => void;
 }) {
   const records = new Map(metadata.map((record) => [record.entry_id, record]));
   const watching = entries.filter(
@@ -126,7 +126,10 @@ export function Dashboard({
           ))}
         </div>
       </div>
-      <button className="dashboard-search" onClick={openSearch}>
+      <button
+        className="dashboard-search"
+        onClick={(event) => openSearch(event.currentTarget)}
+      >
         <Search size={22} aria-hidden="true" /> Search collection
       </button>
       <div className="dashboard-program">

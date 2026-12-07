@@ -6,7 +6,10 @@ export type ArtworkOrigin = {
   shape: "poster" | "wide";
 };
 
-export function captureArtwork(trigger: HTMLElement): ArtworkOrigin | null {
+export function captureArtwork(
+  trigger: HTMLElement,
+  shape?: ArtworkOrigin["shape"],
+): ArtworkOrigin | null {
   const image = trigger.querySelector("img");
   if (!image?.complete || !image.naturalWidth || !image.currentSrc) return null;
   const rect = (image.parentElement ?? image).getBoundingClientRect();
@@ -14,7 +17,8 @@ export function captureArtwork(trigger: HTMLElement): ArtworkOrigin | null {
   return {
     url: image.currentSrc,
     rect,
-    shape: trigger.classList.contains("media-tile") ? "poster" : "wide",
+    shape:
+      shape ?? (trigger.classList.contains("media-tile") ? "poster" : "wide"),
   };
 }
 
@@ -68,7 +72,7 @@ export function SharedArtwork({ origin }: { origin: ArtworkOrigin }) {
       animation?.cancel();
       reveal?.cancel();
     }
-    const dialog = image.closest("dialog");
+    const dialog = image.closest(".search-scroll, dialog");
     dialog?.addEventListener("scroll", cancel, { passive: true });
     window.addEventListener("resize", cancel);
     preference.addEventListener("change", cancel);
