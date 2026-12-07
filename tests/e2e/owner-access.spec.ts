@@ -165,6 +165,7 @@ test("archive navigation, filters, keyboard detail and search", async ({
     .getByRole("link", { name: "Games" })
     .click();
   await expect(page.getByText("No titles in this view.")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("games-tablet.png") });
   await page.reload();
   await expect(
     page.getByRole("heading", { name: "Games", exact: true }),
@@ -200,6 +201,11 @@ test("empty archive shows real zeros, not invented titles", async ({
     page.getByText("Your archive is empty. Saved titles will appear here."),
   ).toBeVisible();
   await expect(page.locator(".metrics b")).toHaveText(["0", "0", "0"]);
+  await expect(page.locator(".metrics a")).toHaveText([
+    "0 Movies",
+    "0 TV Shows",
+    "0 Games",
+  ]);
 });
 test("TV detail displays stored season-level progress", async ({
   page,
@@ -236,7 +242,7 @@ test("TV detail displays stored season-level progress", async ({
 test("editorial navigation preserves focus, active route and browser history", async ({
   page,
   context,
-}) => {
+}, info) => {
   await providerFixture(context, true);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -263,6 +269,13 @@ test("editorial navigation preserves focus, active route and browser history", a
   }
   await nav.getByRole("link", { name: "Settings" }).click();
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(
+    page.getByText("TMDB catalog search and details are connected."),
+  ).toBeVisible();
+  await page.screenshot({ path: info.outputPath("settings-375x667.png") });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: info.outputPath("settings-1440x900.png") });
+  await page.setViewportSize({ width: 375, height: 667 });
   await page.goBack();
   await expect(movies).toHaveAttribute("aria-current", "page");
   await page.goBack();

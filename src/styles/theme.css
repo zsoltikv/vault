@@ -9,23 +9,26 @@
   --color-platinum: #f5f5f5;
 }
 :root {
-  --line: #44444a;
-  --muted: #bbbabe;
+  --line: #36363b;
+  --muted: #b7b7bd;
   --focus: var(--color-platinum);
   --crimson-soft: #d9042940;
   --success: #9cdda9;
   --warning: #edcc8c;
   --error: #ffa5ad;
-  --display: "Bodoni 72", "Times New Roman", Georgia, serif;
+  --display:
+    "Bodoni 72", "Bodoni MT", Didot, "Iowan Old Style", Baskerville,
+    "Times New Roman", Georgia, serif;
+  --interface: Inter, "Helvetica Neue", Arial, sans-serif;
   color-scheme: dark;
   background: var(--color-obsidian);
   color: var(--color-platinum);
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: var(--interface);
 }
 body {
   margin: 0;
   min-height: 100vh;
-  background: radial-gradient(ellipse at 70% 20%, transparent, transparent 58%);
+  background: var(--color-obsidian);
 }
 .shell {
   width: min(1200px, 89%);

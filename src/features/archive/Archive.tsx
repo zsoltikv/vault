@@ -113,7 +113,7 @@ function MediaGrid({
   empty: string;
   className?: string;
 }) {
-  if (!items.length) return <p className="quiet">{empty}</p>;
+  if (!items.length) return <p className="quiet archive-empty">{empty}</p>;
   return (
     <div className={`media-grid ${className}`.trim()}>
       {items.map((e) => {
@@ -370,7 +370,7 @@ export function Archive({
             <>
               <p className="archive-label">Account</p>
               <h1>Settings</h1>
-              <section>
+              <section className="settings-section">
                 <h2>Private archive</h2>
                 <p>
                   Signed in with GitHub. Collection data is stored in Supabase.
@@ -378,14 +378,14 @@ export function Archive({
                 <button onClick={signOut}>Sign out</button>
                 {actionError && <p role="alert">Sign-out failed. Try again.</p>}
               </section>
-              <section>
+              <section className="settings-section">
                 <h2>Integrations</h2>
                 <p>
                   TMDB catalog search and details are connected. IGDB, Steam and
                   Xbox are not connected.
                 </p>
               </section>
-              <section>
+              <section className="settings-section">
                 <h2>About &amp; Credits</h2>
                 <TmdbAttribution />
               </section>

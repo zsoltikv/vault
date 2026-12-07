@@ -17,3 +17,11 @@ For the future procedural sculpture, sample a rectangular perimeter and repeat i
 Start with separate composed stills for desktop and iPhone. Use the still for reduced motion, unavailable WebGL or context loss. Search, navigation and details must work immediately by keyboard and touch, with visible focus, comfortable targets and readable contrast. Optional fine-pointer grazing light must not move hit targets. Optional transitions may carry the selected artwork into details or expand search; on dismissal restore focus to the invoking control.
 
 Lazy-load the renderer, cap pixel ratio and point count, draw on demand and suspend offscreen or in hidden tabs. Prefer the still on iPhone until physical Safari profiling supports enhancement. No continuous simulation or postprocessing is necessary. For each authorized implementation slice compare both browser compositions against the originals; emulation is not physical-device acceptance.
+
+## Phase 4C.6 finish
+
+The workspace uses the official Obsidian, Carbon, Deep Crimson, Signature Crimson and Platinum roles. Display typography prefers installed editorial serif faces (including Didot/Bodoni on supported systems) and falls back locally; it makes no external font request. Functional controls use a separate system sans-serif stack.
+
+The Image Gateway geometry remains deterministic and dependency-free. Its desktop contours have a softer left edge, stronger asymmetric perspective and dispersed silver grains; the portrait composition remains an independent static print. Regenerated prints stay within the established grain and vertex-buffer budgets. The neutral missing-artwork treatment uses monochrome aperture contours rather than a landscape. Keep the approved reference images unchanged.
+
+Collection controls remain unboxed editorial tabs, with a horizontally scrollable status row and adjacent sort control on narrow screens. The five labeled mobile destinations stay fixed above the safe area, while main content reserves space beneath them. Search and detail controls remain semantic HTML outside the decorative renderer.

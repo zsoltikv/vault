@@ -48,6 +48,7 @@ async function setupMovieFixture(
     missingArtwork?: boolean;
     failBackdrop?: boolean;
     watchingShow?: boolean;
+    longTitle?: boolean;
   } = {},
 ) {
   const claims = {
@@ -79,7 +80,9 @@ async function setupMovieFixture(
         {
           id: "entry-solaris-1972",
           kind: "movie",
-          title: "Solaris",
+          title: options.longTitle
+            ? "The Extraordinary Adventures of a Very Long Film Title"
+            : "Solaris",
           status: "Watched",
           added_at: "2026-01-01T00:00:00Z",
           primary_provider: "tmdb",
@@ -356,8 +359,12 @@ test("add identical-title movie with different TMDB ID, change status, remove wi
 }, info) => {
   await setupMovieFixture(context);
   await login(page);
-
   await expect(page.locator(".metrics b")).toHaveText(["1", "0", "0"]);
+  await expect(page.locator(".metrics a")).toHaveText([
+    "1 Movie",
+    "0 TV Shows",
+    "0 Games",
+  ]);
 
   await page
     .getByRole("button", { name: "Search collection", exact: true })
@@ -378,6 +385,11 @@ test("add identical-title movie with different TMDB ID, change status, remove wi
 
   // Dashboard metrics synchronized
   await expect(page.locator(".metrics b")).toHaveText(["2", "0", "0"]);
+  await expect(page.locator(".metrics a")).toHaveText([
+    "2 Movies",
+    "0 TV Shows",
+    "0 Games",
+  ]);
 
   await page.screenshot({
     path: info.outputPath("dashboard-desktop.png"),
@@ -414,6 +426,20 @@ test("add identical-title movie with different TMDB ID, change status, remove wi
     .click();
   await page.screenshot({ path: info.outputPath("movies-grid-desktop.png") });
   await page.setViewportSize({ width: 390, height: 844 });
+  const controls = await page.locator(".controls").evaluate((element) => {
+    const filters = element.children[0]!.getBoundingClientRect();
+    const sort = element.querySelector("select")!.getBoundingClientRect();
+    return {
+      filterTop: filters.top,
+      sortTop: sort.top,
+      columns: getComputedStyle(
+        element.parentElement!.querySelector(".media-grid")!,
+      ).gridTemplateColumns.split(" ").length,
+    };
+  });
+  expect(Math.abs(controls.filterTop - controls.sortTop)).toBeLessThan(8);
+  expect(controls.columns).toBe(2);
+  await expect(page.locator(".archive-nav")).toHaveCSS("position", "fixed");
   await page.screenshot({ path: info.outputPath("movies-grid-iphone.png") });
   await page.setViewportSize({ width: 1280, height: 720 });
 
@@ -475,6 +501,11 @@ test("dashboard uses saved watching-show art and opens its detail without a cata
   });
   await login(page);
 
+  await expect(page.locator(".metrics a")).toHaveText([
+    "1 Movie",
+    "1 TV Show",
+    "0 Games",
+  ]);
   await expect(page.locator(".feature-art img")).toHaveAttribute(
     "src",
     /severance-bg\.jpg/,
@@ -538,21 +569,70 @@ test("missing and unavailable dashboard artwork retain the original panorama", a
   ).toBe(true);
 });
 
-test("empty dashboard keeps the original artwork and real zero counts", async ({
+test("empty dashboard keeps the static gateway and plural zero counts", async ({
   page,
   context,
-}) => {
+}, info) => {
   await setupMovieFixture(context, { empty: true });
   await login(page);
 
   await expect(page.locator(".feature-art img")).toHaveCount(0);
   await expect(page.locator(".metrics b")).toHaveText(["0", "0", "0"]);
+  await expect(page.locator(".metrics a")).toHaveText([
+    "0 Movies",
+    "0 TV Shows",
+    "0 Games",
+  ]);
   await expect(
     page.getByText("Your archive is empty. Saved titles will appear here."),
   ).toBeVisible();
   await expect(
     page.locator(".dashboard-program").getByText("No titles in this queue."),
   ).toHaveCount(4);
+  await page.screenshot({
+    path: info.outputPath("dashboard-empty-1440x900.png"),
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({
+    path: info.outputPath("dashboard-empty-390x844.png"),
+  });
+});
+
+test("long gallery titles wrap without horizontal overflow on narrow phones", async ({
+  page,
+  context,
+}) => {
+  await setupMovieFixture(context, { longTitle: true });
+  await login(page);
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page
+    .getByRole("navigation", { name: "Archive" })
+    .getByRole("link", { name: "Movies" })
+    .click();
+  const title = page.getByRole("button", {
+    name: /The Extraordinary Adventures of a Very Long Film Title Watched/,
+  });
+  await expect(title).toBeVisible();
+  expect(
+    await title.evaluate(
+      (element) => element.scrollWidth <= element.clientWidth,
+    ),
+  ).toBe(true);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  await page
+    .getByRole("navigation", { name: "Archive" })
+    .getByRole("link", { name: "TV Shows" })
+    .click();
+  const tvControls = await page.locator(".controls").evaluate((element) => {
+    const filters = element.children[0]!.getBoundingClientRect();
+    const sort = element.querySelector("select")!.getBoundingClientRect();
+    return { filterTop: filters.top, sortTop: sort.top };
+  });
+  expect(Math.abs(tvControls.filterTop - tvControls.sortTop)).toBeLessThan(8);
 });
 
 test("failed movie status mutation shows accessible error without corrupting state", async ({
@@ -629,8 +709,10 @@ test("desktop gateway settles, restores its context and respects reduced motion"
   await page.addInitScript(() => {
     const draw = WebGLRenderingContext.prototype.drawArrays;
     const samples: number[] = [];
-    Object.assign(window, { gatewaySamples: samples });
+    const calls: number[] = [];
+    Object.assign(window, { gatewaySamples: samples, gatewayDrawCalls: calls });
     WebGLRenderingContext.prototype.drawArrays = function (mode, first, count) {
+      calls.push(mode);
       if (mode === this.POINTS) samples.push(performance.now());
       draw.call(this, mode, first, count);
     };
@@ -644,6 +726,11 @@ test("desktop gateway settles, restores its context and respects reduced motion"
       () => (window as unknown as { gatewaySamples: number[] }).gatewaySamples,
     );
   await page.waitForTimeout(900);
+  const drawCalls = await page.evaluate(
+    () =>
+      (window as unknown as { gatewayDrawCalls: number[] }).gatewayDrawCalls,
+  );
+  expect(drawCalls).toHaveLength((await samples()).length * 3);
   const idle = (await samples()).length;
   await page.waitForTimeout(240);
   expect((await samples()).length).toBe(idle);
@@ -726,10 +813,11 @@ test("desktop gateway settles, restores its context and respects reduced motion"
   await expect(canvas).toHaveCount(0);
 });
 
-async function expectLoadedArtwork(image: Locator, filename: string) {
-  // Intersect lazy posters before waiting for the browser to select a source.
+async function expectLoadedArtwork(tile: Locator, filename: string) {
+  // Scroll the stable card before waiting for its lazy poster to select a source.
   // WebKit can reject decode() while the initial image request is being set up.
-  await image.scrollIntoViewIfNeeded();
+  await tile.scrollIntoViewIfNeeded();
+  const image = tile.locator("img");
   await expect
     .poll(() =>
       image.evaluate((img: HTMLImageElement) =>
@@ -752,7 +840,7 @@ test("gallery keeps artwork identity, dialog history and focus", async ({
     .getByRole("link", { name: "Movies" })
     .click();
   const tile = page.getByRole("button", { name: /Solaris Watched/ });
-  await expectLoadedArtwork(tile.locator("img"), "solaris1972.jpg");
+  await expectLoadedArtwork(tile, "solaris1972.jpg");
   const dialog = page.getByRole("dialog", { name: "Solaris" });
   await page.evaluate(() => {
     const animate = Element.prototype.animate;
@@ -815,7 +903,7 @@ test("gallery keeps artwork identity, dialog history and focus", async ({
     .getByRole("link", { name: "TV Shows" })
     .click();
   const show = page.getByRole("button", { name: /Severance Watching/ });
-  await expectLoadedArtwork(show.locator("img"), "severance.jpg");
+  await expectLoadedArtwork(show, "severance.jpg");
   await show.click();
   const tv = page.getByRole("dialog", { name: "Severance" });
   await expect(tv.locator(".detail-opening-art")).toHaveAttribute(
@@ -834,7 +922,7 @@ test("gallery keeps artwork identity, dialog history and focus", async ({
     name: "Severance Watching",
     exact: true,
   });
-  await expectLoadedArtwork(featured.locator("img"), "severance-bg.jpg");
+  await expectLoadedArtwork(featured, "severance-bg.jpg");
   await page.evaluate(() => {
     Object.defineProperty(Element.prototype, "animate", {
       value: undefined,

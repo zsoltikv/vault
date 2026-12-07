@@ -48,6 +48,11 @@ export function Dashboard({
   const featured = watching[0];
   const featuredRecord = featured && records.get(featured.id);
   const artwork = featuredRecord?.backdrop_path ?? featuredRecord?.poster_path;
+  const counts = {
+    movie: entries.filter((entry) => entry.kind === "movie").length,
+    tv: entries.filter((entry) => entry.kind === "tv").length,
+    game: entries.filter((entry) => entry.kind === "game").length,
+  };
   const queues = [
     {
       id: "recent",
@@ -118,12 +123,26 @@ export function Dashboard({
           VAULT
         </div>
         <div className="metrics" aria-label="Collection statistics">
-          {collections.map(([kind, title]) => (
-            <a key={kind} href={"#" + kind}>
-              <b>{entries.filter((entry) => entry.kind === kind).length}</b>{" "}
-              {title}
-            </a>
-          ))}
+          {collections.map(([kind]) => {
+            const count = counts[kind];
+            const title =
+              kind === "movie"
+                ? count === 1
+                  ? "Movie"
+                  : "Movies"
+                : kind === "tv"
+                  ? count === 1
+                    ? "TV Show"
+                    : "TV Shows"
+                  : count === 1
+                    ? "Game"
+                    : "Games";
+            return (
+              <a key={kind} href={"#" + kind}>
+                <b>{count}</b> {title}
+              </a>
+            );
+          })}
         </div>
       </div>
       <button

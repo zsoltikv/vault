@@ -30,25 +30,50 @@ export function engrave(portrait: boolean, near: boolean, density = 1): Plate {
     const y = a[1] + (b[1] - a[1]) * along;
     const t = layer / layers;
     const phase = ((edge + along) * Math.PI) / 2;
+    const asymmetric =
+      Math.sin(t * 4.7 + edge * 1.31) * 0.065 +
+      Math.sin(t * 11.3 - phase * 1.8) * 0.022;
     const ridge =
-      Math.sin(phase * 7 + t * 8) + 0.52 * Math.sin(phase * 19 - t * 18);
-    const damage = Math.pow(0.5 + 0.5 * Math.cos(phase * 3 - 0.9 + t * 2), 3);
+      Math.sin(phase * 7 + t * 10) +
+      0.52 * Math.sin(phase * 19 - t * 21) +
+      0.18 * Math.sin(phase * 31 + t * 14);
+    const damage = Math.pow(
+      0.5 + 0.5 * Math.cos(phase * 3 - 0.9 + t * 2.7 + edge * 0.42),
+      3,
+    );
     const fold =
-      ridge * (0.012 + 0.07 * damage) * Math.cos(t * 7) +
-      0.022 * Math.sin(phase * 4 + t * 19);
+      ridge * (0.01 + 0.058 * damage) * Math.cos(t * 6.4) +
+      0.028 * Math.sin(phase * 4 + t * 23) +
+      asymmetric;
     const radius = 1 + fold;
-    const twist = (portrait ? -0.07 : 0.2) + 0.16 * Math.sin(t * 4);
-    const u = radius * (x * Math.cos(twist) - y * Math.sin(twist));
-    const v = radius * (x * Math.sin(twist) + y * Math.cos(twist));
-    const depth = 1 + t * (portrait ? 5.2 : 1.65) + x * 0.21 - y * 0.06;
+    const twist =
+      (portrait ? -0.13 : 0.11) +
+      0.23 * Math.sin(t * 4.4 + edge * 0.22) +
+      0.055 * t;
+    const u =
+      radius * (x * Math.cos(twist) - y * Math.sin(twist)) +
+      0.055 * Math.sin(t * 5.2 + edge * 1.4);
+    const v =
+      radius * (x * Math.sin(twist) + y * Math.cos(twist)) +
+      0.048 * Math.sin(t * 3.1 - edge * 1.1);
+    const depth =
+      1 +
+      t * (portrait ? 5.5 : 2.05) +
+      x * 0.2 -
+      y * 0.13 +
+      0.1 * Math.sin(t * 4.2 + edge);
     const px = portrait
-      ? 0.67 + (0.61 * u + 0.17 * v + 0.16 * t) / depth
-      : 0.34 + (0.34 * u - 0.044 * v + 0.052 * t) / depth;
+      ? 0.66 + (0.59 * u + 0.2 * v + 0.18 * t) / depth
+      : 0.38 +
+        (0.27 * u - 0.035 * v + 0.095 * t + 0.025 * Math.sin(phase * 2)) /
+          depth;
     const py = portrait
-      ? 0.59 + (0.88 * v - 0.33 * u + 0.35 * t) / depth
-      : 0.48 + (0.62 * v + 0.13 * u + 0.13 * t) / depth;
+      ? 0.59 + (0.85 * v - 0.31 * u + 0.39 * t) / depth
+      : 0.48 +
+        (0.62 * v + 0.1 * u + 0.14 * t + 0.028 * Math.sin(t * 5 + phase)) /
+          depth;
     const glint = 0.5 + 0.5 * Math.cos(phase * 5 + t * 11 + ridge * 0.6);
-    return [px, py, (0.19 + 0.57 * glint * glint) * (1 - 0.48 * t), damage];
+    return [px, py, (0.17 + 0.58 * glint * glint) * (1 - 0.48 * t), damage];
   }
 
   for (let layer = 0; layer < layers; layer++) {
@@ -71,18 +96,21 @@ export function engrave(portrait: boolean, near: boolean, density = 1): Plate {
           );
         }
         // A torn strand turns to silver dust rather than ending in a clean cut.
-        if (rand() > next[3] * 0.71) plate.threads.push(...prev, ...next);
+        if (rand() > next[3] * 0.76) plate.threads.push(...prev, ...next);
         if (step % (portrait ? 4 : 9) === 0)
           plate.threads.push(...next, ...inward);
-        const count = Math.floor(density * (1 + (portrait ? 3 : 8) * next[3]));
+        const count = Math.floor(
+          density * (1 + (portrait ? 2.4 : 6.4) * next[3]),
+        );
         for (let j = 0; j < count; j++) {
           const f = rand();
-          const drift =
-            (rand() - 0.5) * rand() ** 3 * next[3] * (1 - layer / layers);
+          const spread =
+            next[3] * rand() ** 2.1 * 0.065 * (1 - (layer / layers) * 0.4);
+          const angle = rand() * Math.PI * 2;
           plate.grains.push(
-            prev[0] + (next[0] - prev[0]) * f + drift * 0.14,
-            prev[1] + (next[1] - prev[1]) * f + drift * 0.33,
-            0.18 + 0.8 * rand(),
+            prev[0] + (next[0] - prev[0]) * f + Math.cos(angle) * spread,
+            prev[1] + (next[1] - prev[1]) * f + Math.sin(angle) * spread * 0.7,
+            (0.18 + 0.8 * rand()) * (1 - spread * 2),
             next[3],
           );
         }
