@@ -13,14 +13,17 @@ import {
   Settings,
   Search,
   X,
-  Layers3,
 } from "lucide-react";
 import type { Entry } from "../../services/database";
+import { gameCatalogId, parseGameId } from "../../services/collection";
 import type {
   ExternalIdentifierRow,
+  GameEntry,
   Season,
   TmdbMetadataRow,
 } from "../../services/collection";
+import type { GameDetails } from "../../services/igdb";
+import { SavedGameDetail } from "./IgdbDetailView";
 import { MediaArchiveActions } from "./MediaArchiveActions";
 import { PosterFrame } from "./PosterFrame";
 import { SearchModal } from "./SearchModal";
@@ -46,7 +49,6 @@ const icons = {
 const filters = {
   movie: ["Watchlist", "Watched"],
   tv: ["Watchlist", "Watching", "Completed"],
-  game: ["Wishlist", "Backlog", "Playing", "Completed"],
 };
 function route(): Page {
   const hash = location.hash.slice(1);
@@ -103,12 +105,14 @@ function Modal({
 function MediaGrid({
   items,
   metadataByEntry,
+  gamesByEntry,
   open,
   empty,
   className = "",
 }: {
   items: Entry[];
   metadataByEntry: Map<string, TmdbMetadataRow>;
+  gamesByEntry: Map<string, GameDetails | undefined>;
   open: (e: Entry, trigger: HTMLButtonElement) => void;
   empty: string;
   className?: string;
@@ -119,8 +123,9 @@ function MediaGrid({
       {items.map((e) => {
         const Icon = icons[e.kind];
         const meta = metadataByEntry.get(e.id);
-        const year = meta?.release_date?.slice(0, 4);
-        if (meta && e.kind !== "game") {
+        const game = gamesByEntry.get(e.id);
+        const year = (game?.releasedAt ?? meta?.release_date)?.slice(0, 4);
+        if (meta || e.kind === "game") {
           return (
             <button
               key={e.id}
@@ -130,7 +135,8 @@ function MediaGrid({
             >
               <div className="media-tile-art">
                 <PosterFrame
-                  path={meta.poster_path}
+                  key={game?.cover ?? meta?.poster_path ?? ""}
+                  path={game?.cover ?? meta?.poster_path ?? null}
                   title={e.title}
                   kind={e.kind}
                   size="w500"
@@ -165,8 +171,9 @@ type Props = {
   entries: Entry[];
   seasons: Season[];
   metadata: TmdbMetadataRow[];
+  gameMetadata: Map<number, GameDetails> | null;
   externalMappings: ExternalIdentifierRow[];
-  refreshArchive: () => Promise<void>;
+  refreshArchive: (requireOwner?: boolean) => Promise<void>;
   signOut: () => void;
   actionError: boolean;
 };
@@ -174,6 +181,7 @@ export function Archive({
   entries,
   seasons,
   metadata,
+  gameMetadata,
   externalMappings,
   refreshArchive,
   signOut,
@@ -192,6 +200,7 @@ export function Archive({
   const searchTrigger = useRef<HTMLButtonElement | null>(null);
   const dialogReturn = useRef<{
     trigger: HTMLButtonElement;
+    fallback: HTMLElement | null;
     x: number;
     y: number;
   } | null>(null);
@@ -204,6 +213,26 @@ export function Archive({
     activeDetail.primary_provider === "tmdb" &&
     /^\d+$/.test(activeDetail.primary_external_id);
   const metadataByEntry = new Map(metadata.map((m) => [m.entry_id, m]));
+  const gameAliases = new Map<string, number>();
+  const savedGames = new Map<
+    number,
+    { entry: GameEntry; details: GameDetails | undefined }
+  >();
+  const gamesByEntry = new Map<string, GameDetails | undefined>();
+  for (const alias of externalMappings) {
+    if (alias.kind !== "game" || alias.provider !== "igdb") continue;
+    const id = parseGameId(alias.external_id);
+    if (id !== null && !gameAliases.has(alias.entry_id))
+      gameAliases.set(alias.entry_id, id);
+  }
+  for (const entry of entries) {
+    if (entry.kind !== "game") continue;
+    const id = gameCatalogId(entry) ?? gameAliases.get(entry.id);
+    if (id === undefined) continue;
+    const details = gameMetadata?.get(id);
+    savedGames.set(id, { entry, details });
+    gamesByEntry.set(entry.id, details);
+  }
   const main = useRef<HTMLElement>(null);
   useEffect(() => {
     function navigate() {
@@ -233,9 +262,9 @@ export function Archive({
   }, [page]);
   useEffect(() => {
     if (activeDetail || !dialogReturn.current) return;
-    const { trigger, x, y } = dialogReturn.current;
+    const { trigger, fallback, x, y } = dialogReturn.current;
     dialogReturn.current = null;
-    (trigger.isConnected ? trigger : main.current)?.focus({
+    (trigger.isConnected ? trigger : (fallback ?? main.current))?.focus({
       preventScroll: true,
     });
     window.scrollTo({ left: x, top: y, behavior: "instant" });
@@ -259,17 +288,23 @@ export function Archive({
   }
 
   function open(entry: Entry, trigger?: HTMLButtonElement) {
-    if (trigger && (entry.kind !== "game" || search)) {
+    if (trigger) {
       // Keep the existing hash route and the gallery mounted behind the dialog.
       const state = { ...history.state, vaultArtworkDetail: entry.id };
       if (history.state?.vaultArtworkDetail) history.replaceState(state, "");
       else history.pushState(state, "");
-      dialogReturn.current = { trigger, x: window.scrollX, y: window.scrollY };
+      dialogReturn.current = {
+        trigger,
+        fallback:
+          trigger.closest("dialog")?.querySelector("input[type=search]") ??
+          null,
+        x: window.scrollX,
+        y: window.scrollY,
+      };
     }
     setDetail({
       id: entry.id,
-      artwork:
-        trigger && entry.kind !== "game" ? captureArtwork(trigger) : null,
+      artwork: trigger ? captureArtwork(trigger) : null,
     });
   }
   function closeDetail(id: string) {
@@ -293,7 +328,7 @@ export function Archive({
       </a>
     );
   });
-  const collections = page !== "dashboard" && page !== "settings" ? page : null;
+  const collections = page === "movie" || page === "tv" ? page : null;
   const matches = entries.filter(
     (e) => e.kind === collections && (filter === "All" || e.status === filter),
   );
@@ -302,6 +337,7 @@ export function Archive({
     <MediaGrid
       items={items}
       metadataByEntry={metadataByEntry}
+      gamesByEntry={gamesByEntry}
       open={open}
       empty={empty}
       className={className}
@@ -345,6 +381,20 @@ export function Archive({
               open={open}
               openSearch={openSearch}
             />
+          ) : page === "game" ? (
+            <>
+              <p className="archive-label">My Collection</p>
+              <h1>Games</h1>
+              {gameMetadata === null && (
+                <p className="tmdb-state error" role="alert">
+                  Saved game artwork and details could not be loaded.
+                </p>
+              )}
+              {grid(
+                entries.filter((entry) => entry.kind === "game"),
+                "No games in My Collection yet. Search IGDB to add a game.",
+              )}
+            </>
           ) : collections ? (
             <>
               <p className="archive-label">Personal collection</p>
@@ -391,8 +441,8 @@ export function Archive({
               <section className="settings-section">
                 <h2>Integrations</h2>
                 <p>
-                  TMDB catalog search and details are connected. IGDB, Steam and
-                  Xbox are not connected.
+                  TMDB and IGDB catalogs are connected. Steam and Xbox are not
+                  connected.
                 </p>
               </section>
               <section className="settings-section">
@@ -400,18 +450,6 @@ export function Archive({
                 <TmdbAttribution />
               </section>
             </>
-          )}
-          {page === "game" && (
-            <section className="steam">
-              <Layers3 />
-              <div>
-                <h3>Steam statistics</h3>
-                <p>
-                  Not connected · Playtime, achievements and rarity are
-                  unavailable.
-                </p>
-              </div>
-            </section>
           )}
         </article>
       </main>
@@ -421,6 +459,7 @@ export function Archive({
           active={search}
           trigger={searchTrigger.current}
           entries={entries}
+          savedGames={savedGames}
           seasons={seasons}
           externalMappings={externalMappings}
           onRefreshArchive={refreshArchive}
@@ -432,23 +471,27 @@ export function Archive({
         <Modal
           key={activeDetail.id}
           title={activeDetail.title}
-          cinematic={activeDetail.kind !== "game"}
+          cinematic
           close={() => closeDetail(activeDetail.id)}
         >
-          {detail?.artwork &&
+          {activeDetail.kind !== "game" &&
+            detail?.artwork &&
             detail.artwork.role !== "preview" &&
             !hasTmdbDetails && <SharedArtwork origin={detail.artwork} />}
-          {!hasTmdbDetails && (
+          {activeDetail.kind !== "game" && !hasTmdbDetails && (
             <>
               <p className="archive-label">{pages[activeDetail.kind]}</p>
               <p>{activeDetail.status}</p>
             </>
           )}
           {activeDetail.kind === "game" && (
-            <p>
-              Steam playtime, achievements, rarity and perfect-game data are
-              unavailable.
-            </p>
+            <SavedGameDetail
+              entry={activeDetail}
+              details={gamesByEntry.get(activeDetail.id)}
+              openingArtwork={detail?.artwork ?? null}
+              onRefreshArchive={refreshArchive}
+              onRemoved={() => closeDetail(activeDetail.id)}
+            />
           )}
           {activeDetail.kind !== "game" && hasTmdbDetails ? (
             <TmdbDetailView

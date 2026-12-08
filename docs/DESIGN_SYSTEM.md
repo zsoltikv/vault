@@ -2,7 +2,7 @@
 
 The owner approved Képkapu (Image Gateway) in Phase 4C.1. The [desktop](references/gateway-desktop.png) and [iPhone](references/gateway-iphone.png) concepts are the authoritative visual references, not screenshots of the shipped application. Their counts, titles and images illustrate layout; use real saved collection data and artwork in the product.
 
-This design system guides functional development until the separate [Phase 11 overhaul](ROADMAP.md). IGDB details extend the existing cinematic detail layout with canonical cover and background artwork, genre and platform labels, and no collection actions. Missing or failed backgrounds leave the cover-led layout; failed covers retain the existing artwork fallback.
+This design system guides functional development until the separate [Phase 11 overhaul](ROADMAP.md). IGDB details extend the existing cinematic detail layout with canonical cover and background artwork, genre and platform labels, and the same status/confirmation controls used elsewhere in the archive. The Games gallery reuses archive poster tiles. Missing or failed backgrounds leave the cover-led layout; failed covers retain the existing artwork fallback. The owner-reported crop for Clair Obscur: Expedition 33 is deferred to Phase 11; this phase does not change artwork selection or framing.
 
 ## Materials and hierarchy
 

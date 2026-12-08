@@ -39,20 +39,44 @@ export function gameSearchError(error: unknown): string {
   return "Game search is temporarily unavailable. Try again later.";
 }
 
+export function isDuplicateGame(error: unknown) {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "23505"
+  );
+}
+
+export function gameMutationError(error: unknown) {
+  if (isDuplicateGame(error)) return "This game is already in My Collection.";
+  if (typeof error === "object" && error !== null && "status" in error) {
+    if (error.status === 401)
+      return "Your session has expired. Sign in again to manage My Collection.";
+    if (error.status === 403)
+      return "Owner authorization is required to manage My Collection.";
+  }
+  if (error instanceof IgdbError)
+    return "Could not save IGDB metadata. No game was added. Try again.";
+  return "Could not confirm the change to My Collection. Try again.";
+}
+
 type DetailOutcome =
   | { kind: "ready"; details: GameDetails }
   | { kind: "unavailable" | "error"; message: string };
 
-export function useGameDetails(id: number) {
+export function useGameDetails(id: number | null) {
   const [result, setResult] = useState<{
     id: number;
     outcome: DetailOutcome;
   } | null>(null);
 
   useEffect(() => {
+    if (id === null) return;
+    const requestedId = id;
     const controller = new AbortController();
     function settle(outcome: DetailOutcome) {
-      if (!controller.signal.aborted) setResult({ id, outcome });
+      if (!controller.signal.aborted) setResult({ id: requestedId, outcome });
     }
 
     gameDetails(id, controller.signal).then(

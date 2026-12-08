@@ -1,6 +1,6 @@
 import { LaunchScreen } from "../launch/LaunchScreen";
 import { Archive } from "../archive/Archive";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LockKeyhole } from "lucide-react";
 import { client, beginSignIn, finishRedirect } from "../../services/client";
 import { loadArchive, type Access } from "../../services/collection";
@@ -10,9 +10,11 @@ export function OwnerAccess() {
   const [view, setView] = useState<View>({ state: "loading" });
   const [attempt, retry] = useState(0);
   const [actionError, setActionError] = useState(false);
+  const access = useRef({ generation: 0, issued: 0, applied: 0 });
   useEffect(() => {
     const db = client;
     if (!db) return;
+    const lifecycle = access.current;
     let active = true,
       generation = 0;
     let timer: ReturnType<typeof setTimeout>;
@@ -22,6 +24,7 @@ export function OwnerAccess() {
       setActionError(!ok);
       const { data } = db.auth.onAuthStateChange((_event, session) => {
         const current = ++generation;
+        lifecycle.generation++;
         clearTimeout(timer);
         if (!active) return;
         if (!session) {
@@ -35,6 +38,7 @@ export function OwnerAccess() {
         }
         timer = setTimeout(() => {
           generation++;
+          lifecycle.generation++;
           setView({ state: "expired" });
         }, remaining);
         setView({ state: "loading" });
@@ -51,6 +55,7 @@ export function OwnerAccess() {
     return () => {
       active = false;
       generation++;
+      lifecycle.generation++;
       clearTimeout(timer);
       unsubscribe?.();
     };
@@ -68,15 +73,24 @@ export function OwnerAccess() {
       const { error } = await client!.auth.signOut({ scope: "local" });
       if (error) throw error;
     });
-  const refreshArchive = async () => {
+  const refreshArchive = async (requireOwner = false) => {
     if (!client) return;
+    const lifecycle = access.current;
+    const generation = lifecycle.generation;
+    const request = ++lifecycle.issued;
     const result = await loadArchive(client);
+    if (generation !== lifecycle.generation || request < lifecycle.applied)
+      return;
     if (
       result.state === "owner" ||
       result.state === "expired" ||
       result.state === "denied"
     ) {
+      lifecycle.applied = request;
       setView(result);
+    }
+    if (requireOwner && result.state !== "owner") {
+      throw new Error("Could not reload My Collection");
     }
   };
   if (view.state === "owner")
@@ -85,6 +99,7 @@ export function OwnerAccess() {
         entries={view.entries}
         seasons={view.seasons}
         metadata={view.metadata}
+        gameMetadata={view.gameMetadata}
         externalMappings={view.externalMappings}
         refreshArchive={refreshArchive}
         signOut={signOut}

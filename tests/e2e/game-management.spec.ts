@@ -1,0 +1,427 @@
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import type { GameDetails } from "../../src/services/igdb";
+
+const base = "http://127.0.0.1:4174/vault/";
+const game: GameDetails = {
+  id: 713,
+  title: "Synthetic Observatory",
+  releasedAt: "2001-02-03",
+  cover: "fixture_cover",
+  artwork: "fixture_backdrop",
+  overview: "A synthetic archive fixture.",
+  genres: ["Adventure"],
+  platforms: ["PC"],
+  externalGames: [],
+};
+const user = {
+  id: "00000000-0000-4000-8000-000000000001",
+  aud: "authenticated",
+  role: "authenticated",
+  app_metadata: { provider: "github" },
+  user_metadata: {},
+  created_at: "2000-01-01T00:00:00Z",
+};
+
+function entry(context: "manual" | "steam" | "xbox", status: string) {
+  return {
+    id: context + "-fixture",
+    kind: "game",
+    title: game.title,
+    primary_provider: "igdb",
+    primary_external_id: String(game.id),
+    collection_context: context,
+    status,
+    added_at: "2026-01-01T00:00:00Z",
+  };
+}
+
+function fixture() {
+  const platformEntries = [
+    entry("steam", "Playing"),
+    entry("xbox", "Completed"),
+  ];
+  const state = {
+    manual: undefined as ReturnType<typeof entry> | undefined,
+    saved: false,
+    catalogOffline: false,
+    fail: "",
+    adds: 0,
+    updates: 0,
+    removes: 0,
+    catalogReads: 0,
+    refreshes: 0,
+    sessions: 0,
+    finishAdd: Promise.resolve(),
+  };
+  async function connect(context: BrowserContext) {
+    await context.route("https://images.igdb.com/**", (route) =>
+      route.fulfill({
+        contentType: "image/svg+xml",
+        body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 480"><rect width="720" height="480" fill="#222631"/><circle cx="430" cy="205" r="118" fill="#a07474"/><path d="M0 400L180 260l125 92 240-80 175 128v80H0Z" fill="#141720"/></svg>',
+      }),
+    );
+    await context.route("https://fixture.supabase.co/**", async (route) => {
+      const request = route.request();
+      const { pathname, searchParams: params } = new URL(request.url());
+      const method = request.method();
+      if (pathname.endsWith("/authorize"))
+        return route.fulfill({
+          contentType: "text/html",
+          body: "Synthetic sign-in",
+        });
+      if (pathname.endsWith("/token")) {
+        state.sessions++;
+        const token =
+          [
+            { alg: "HS256", typ: "JWT" },
+            {
+              sub: user.id,
+              role: user.role,
+              exp: Math.floor(Date.now() / 1000) + 3600,
+              jti: state.sessions,
+            },
+          ]
+            .map((part) =>
+              Buffer.from(JSON.stringify(part)).toString("base64url"),
+            )
+            .join(".") + ".ZmFrZQ";
+        return route.fulfill({
+          json: {
+            access_token: token,
+            refresh_token: "fixture-only",
+            expires_in: 3600,
+            token_type: "bearer",
+            user,
+          },
+        });
+      }
+      if (pathname.endsWith("/user")) return route.fulfill({ json: user });
+      if (pathname.endsWith("/is_vault_owner"))
+        return route.fulfill({ json: true });
+      if (pathname.endsWith("/external_identifiers")) {
+        expect(params.get("collection_context")).toBe("eq.manual");
+        return route.fulfill({ json: [] });
+      }
+      if (pathname.endsWith("/collection_entries")) {
+        expect(params.get("collection_context")).toBe("eq.manual");
+        if (method === "GET") {
+          if (state.fail === "reload")
+            return route.fulfill({
+              status: 500,
+              json: { code: "fixture_failure" },
+            });
+          return route.fulfill({
+            json: [...platformEntries, state.manual].filter(
+              (record) => record?.collection_context === "manual",
+            ),
+          });
+        }
+        expect(params.get("kind")).toBe("eq.game");
+        expect(params.get("id")).toBe("eq.manual-fixture");
+        const failed = method === "PATCH" ? "update" : "remove";
+        if (method === "PATCH") state.updates++;
+        else state.removes++;
+        if (state.fail === failed)
+          return route.fulfill({
+            status: 500,
+            json: { code: "fixture_failure" },
+          });
+        if (method === "PATCH")
+          state.manual = entry("manual", request.postDataJSON().status);
+        else state.manual = undefined;
+        return route.fulfill({ json: { id: "manual-fixture" } });
+      }
+      if (pathname.endsWith("/add_collection_entry")) {
+        state.adds++;
+        const { p_status: status, ...args } = request.postDataJSON();
+        expect(args).toEqual({
+          p_kind: "game",
+          p_provider: "igdb",
+          p_external_id: String(game.id),
+          p_title: game.title,
+        });
+        expect(state.saved).toBe(true);
+        await state.finishAdd;
+        if (state.manual)
+          return route.fulfill({ status: 409, json: { code: "23505" } });
+        if (state.fail === "add")
+          return route.fulfill({
+            status: 503,
+            json: { code: "fixture_failure" },
+          });
+        state.manual = entry("manual", status);
+        return route.fulfill({ json: state.manual.id });
+      }
+      if (pathname.endsWith("/igdb_metadata")) {
+        expect(method).toBe("GET");
+        return route.fulfill({
+          json: state.saved ? [{ igdb_id: game.id, metadata: game }] : [],
+        });
+      }
+      if (pathname.endsWith("/tmdb"))
+        return route.fulfill({ json: { page: 1, totalPages: 0, results: [] } });
+      if (pathname.endsWith("/igdb")) {
+        const op = params.get("op");
+        if (op === "refresh") {
+          expect(method).toBe("POST");
+          state.refreshes++;
+          if (state.fail === "metadata")
+            return route.fulfill({
+              status: 502,
+              json: { error: "Fixture metadata failure" },
+            });
+          state.saved = true;
+        } else state.catalogReads++;
+        if (state.catalogOffline)
+          return route.fulfill({
+            status: 503,
+            json: { error: "Fixture catalog offline" },
+          });
+        if (op === "search") {
+          const page = Number(params.get("page"));
+          return route.fulfill({
+            json: {
+              page,
+              hasMore: page === 1,
+              results:
+                page === 1
+                  ? [{ ...game, id: 712, title: "Other synthetic game" }]
+                  : [game],
+            },
+          });
+        }
+        return route.fulfill({ json: game });
+      }
+      throw new Error("Unexpected fixture request: " + pathname);
+    });
+  }
+  return { state, connect };
+}
+
+async function signIn(page: Page) {
+  await page.goto(base);
+  await page.getByRole("button", { name: "Continue with GitHub" }).click();
+  await page.waitForURL("https://fixture.supabase.co/auth/v1/authorize**");
+  await page.goto(base + "?code=fixture-code");
+}
+
+const gamesNav = (page: Page) =>
+  page.getByRole("link", { name: "Games", exact: true });
+const addButton = (page: Page) =>
+  page.getByRole("button", { name: "Add to My Collection" });
+const gameCard = (page: Page) =>
+  page.getByRole("main").getByRole("button", { name: new RegExp(game.title) });
+
+async function openCatalogGame(page: Page) {
+  await gamesNav(page).click();
+  await page.getByRole("button", { name: "Search collection" }).click();
+  const search = page.getByRole("dialog");
+  await search.getByRole("button", { name: "Games", exact: true }).click();
+  await search.getByRole("searchbox").fill("Observatory");
+  await search.getByRole("button", { name: "More games" }).click();
+  await search.getByRole("button", { name: new RegExp(game.title) }).click();
+}
+
+test("adds one manual copy, restores it after reload and fresh sign-in, and manages all statuses", async ({
+  page,
+  context,
+  browser,
+}, info) => {
+  const { state, connect } = fixture();
+  await connect(context);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await signIn(page);
+  await gamesNav(page).click();
+  await expect(
+    page.getByText("No games in My Collection yet.", { exact: false }),
+  ).toBeVisible();
+  await openCatalogGame(page);
+  await expect(addButton(page)).toBeDisabled();
+  await page.getByLabel("Initial status").selectOption("Backlog");
+  let finishAdd!: () => void;
+  state.finishAdd = new Promise((resolve) => {
+    finishAdd = resolve;
+  });
+  try {
+    await addButton(page).click();
+    await expect.poll(() => state.adds).toBe(1);
+    const saving = page.getByRole("button", { name: "Saving…" });
+    await expect(saving).toBeDisabled();
+    await saving.dispatchEvent("click");
+    expect(state.adds).toBe(1);
+    await expect(
+      page.getByText("In My Collection", { exact: true }),
+    ).toHaveCount(0);
+  } finally {
+    finishAdd();
+  }
+  await expect(
+    page.getByRole("button", { name: "Backlog", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Back to results" }).press("Enter");
+  await expect(page.getByRole("searchbox")).toHaveValue("Observatory");
+  const search = page.getByRole("dialog");
+  await expect(search.getByText("Page 2", { exact: true })).toBeVisible();
+  await expect(
+    search
+      .getByRole("region", { name: "IGDB Catalog" })
+      .getByRole("button", { name: new RegExp(game.title) }),
+  ).toBeFocused();
+  await search.getByRole("button", { name: "Close dialog" }).click();
+  await expect(gameCard(page)).toHaveCount(1);
+
+  state.catalogOffline = true;
+  const catalogReads = state.catalogReads;
+  await page.reload();
+  await gameCard(page).click();
+  await expect(page.getByText(game.overview!)).toBeVisible();
+  for (const status of ["Playing", "Completed", "Wishlist", "Backlog"]) {
+    const button = page.getByRole("button", { name: status, exact: true });
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+  }
+  expect(state.updates).toBe(4);
+  await page.keyboard.press("Escape");
+  await expect(gameCard(page)).toBeFocused();
+  await page.getByRole("link", { name: "Movies", exact: true }).click();
+  await gamesNav(page).click();
+  await expect(gameCard(page)).toContainText("Backlog");
+  if (info.project.name === "desktop") {
+    const viewport = page.viewportSize()!;
+    for (const [width, height] of [
+      [1440, 900],
+      [390, 844],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(gameCard(page)).toBeInViewport();
+      await page.screenshot({
+        path: info.outputPath(`manual-gallery-${width}.png`),
+      });
+    }
+    await page.setViewportSize(viewport);
+  }
+
+  const freshContext = await browser.newContext();
+  try {
+    await connect(freshContext);
+    const fresh = await freshContext.newPage();
+    await signIn(fresh);
+    await gamesNav(fresh).click();
+    await expect(gameCard(fresh)).toContainText("Backlog");
+    expect(state.sessions).toBe(2);
+  } finally {
+    await freshContext.close();
+  }
+  expect(state.catalogReads).toBe(catalogReads);
+
+  await gameCard(page).click();
+  if (info.project.name === "desktop") {
+    const viewport = page.viewportSize()!;
+    for (const [width, height] of [
+      [1440, 900],
+      [390, 844],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(
+        page.getByRole("button", { name: "Close dialog" }),
+      ).toBeInViewport();
+      await expect(
+        page.getByRole("group", { name: "Game status" }),
+      ).toBeInViewport();
+      expect(
+        await page
+          .getByRole("dialog")
+          .evaluate((dialog) => dialog.scrollWidth <= dialog.clientWidth),
+      ).toBe(true);
+      await page.screenshot({
+        path: info.outputPath(`manual-game-${width}.png`),
+      });
+    }
+    await page.setViewportSize(viewport);
+  }
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  const cancel = page.getByRole("button", { name: "Cancel", exact: true });
+  await expect(cancel).toBeFocused();
+  await cancel.click();
+  expect(state.removes).toBe(0);
+  const remove = page.getByRole("button", { name: "Remove", exact: true });
+  await expect(remove).toBeFocused();
+  await remove.click();
+  await page.getByRole("button", { name: "Confirm removal" }).click();
+  await expect(
+    page.getByText("No games in My Collection yet.", { exact: false }),
+  ).toBeVisible();
+  expect(state.removes).toBe(1);
+  expect(state.saved).toBe(true);
+});
+
+test("handles failed metadata, writes, and a duplicate from another client", async ({
+  page,
+  context,
+}) => {
+  const { state, connect } = fixture();
+  await connect(context);
+  await signIn(page);
+  await openCatalogGame(page);
+  await page.getByLabel("Initial status").selectOption("Wishlist");
+  state.fail = "metadata";
+  await addButton(page).click();
+  await expect(page.getByRole("alert")).toContainText("No game was added");
+  expect(state.adds).toBe(0);
+  state.fail = "add";
+  await addButton(page).click();
+  await expect(page.getByRole("alert")).toContainText("Could not confirm");
+  expect(state.manual).toBeUndefined();
+  // Another client saves the same canonical ID after this page loaded.
+  state.manual = entry("manual", "Backlog");
+  state.fail = "";
+  await addButton(page).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "already in My Collection",
+  );
+  const backlog = page.getByRole("button", { name: "Backlog", exact: true });
+  await expect(backlog).toHaveAttribute("aria-pressed", "true");
+  expect(state.refreshes).toBe(2);
+
+  state.fail = "update";
+  await page.getByRole("button", { name: "Playing", exact: true }).click();
+  await expect(
+    page.getByText("Could not confirm the change to My Collection. Try again."),
+  ).toBeVisible();
+  await expect(backlog).toHaveAttribute("aria-pressed", "true");
+  state.fail = "remove";
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await page.getByRole("button", { name: "Confirm removal" }).click();
+  await expect(
+    page.getByRole("button", { name: "Confirm removal" }),
+  ).toBeEnabled();
+  await expect(backlog).toHaveAttribute("aria-pressed", "true");
+  expect(state.manual?.status).toBe("Backlog");
+
+  await page.getByRole("button", { name: "Close dialog" }).click();
+  state.saved = false;
+  await page.reload();
+  await gameCard(page).click();
+  await expect(
+    page.getByText("Saved IGDB metadata is unavailable."),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Backlog", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByRole("dialog").locator(".poster-fallback"),
+  ).toBeVisible();
+
+  state.fail = "reload";
+  await page.getByRole("button", { name: "Playing", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "could not be reloaded after saving",
+  );
+  expect(state.manual?.status).toBe("Playing");
+  state.fail = "";
+  await page.getByRole("button", { name: "Reload My Collection" }).click();
+  await expect(
+    page.getByRole("button", { name: "Playing", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  expect(state.updates).toBe(2);
+});

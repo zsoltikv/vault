@@ -1,5 +1,11 @@
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import { client } from "./client";
+import {
+  addManualGame,
+  removeManualGame,
+  updateManualGame,
+  type GameEntry,
+} from "./collection";
 import type {
   GameDetails,
   GameSearchPage,
@@ -74,4 +80,25 @@ export async function savedGameMetadata(id: number, signal?: AbortSignal) {
   ).maybeSingle();
   if (error) throw new IgdbError(status || 502);
   return data;
+}
+
+export async function addGame(id: number, status: GameEntry["status"]) {
+  if (!client) throw new IgdbError(503);
+  // Only the owner-authorized Edge Function can create missing catalog data.
+  // Commit metadata first: a failed add can leave reusable metadata, never an
+  // incomplete collection entry.
+  const saved = await savedGameMetadata(id);
+  const game = saved?.metadata ?? (await refreshGameMetadata(id));
+  if (game.id !== id) throw new IgdbError(502);
+  return addManualGame(client, game, status);
+}
+
+export async function setGameStatus(id: string, status: GameEntry["status"]) {
+  if (!client) throw new IgdbError(503);
+  return updateManualGame(client, id, status);
+}
+
+export async function removeGame(id: string) {
+  if (!client) throw new IgdbError(503);
+  return removeManualGame(client, id);
 }

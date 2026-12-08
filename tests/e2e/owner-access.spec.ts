@@ -166,7 +166,7 @@ test("archive navigation, filters, keyboard detail and search", async ({
     .getByRole("navigation")
     .getByRole("link", { name: "Games" })
     .click();
-  await expect(page.getByText("No titles in this view.")).toBeVisible();
+  await expect(page.getByText("No games in My Collection yet.")).toBeVisible();
   await page.screenshot({ path: info.outputPath("games-tablet.png") });
   await page.reload();
   await expect(
@@ -386,7 +386,7 @@ test("editorial navigation preserves focus, active route and browser history", a
   await nav.getByRole("link", { name: "Settings" }).click();
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   await expect(
-    page.getByText("TMDB catalog search and details are connected."),
+    page.getByText("TMDB and IGDB catalogs are connected."),
   ).toBeVisible();
   await page.screenshot({ path: info.outputPath("settings-375x667.png") });
   await page.setViewportSize({ width: 1440, height: 900 });

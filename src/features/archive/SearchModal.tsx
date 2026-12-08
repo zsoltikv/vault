@@ -2,9 +2,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Film, Gamepad2, TvMinimal, Search, X } from "lucide-react";
 import type {
   ExternalIdentifierRow,
+  GameEntry,
   Season as ProgressSeason,
 } from "../../services/collection";
 import type { Entry } from "../../services/database";
+import type { GameDetails } from "../../services/igdb";
 import {
   addMedia,
   CatalogError,
@@ -60,6 +62,7 @@ const kindIcons = {
 
 export function SearchModal({
   entries,
+  savedGames,
   active,
   trigger,
   seasons,
@@ -70,12 +73,16 @@ export function SearchModal({
   onOpenLocal,
 }: {
   entries: Entry[];
+  savedGames: ReadonlyMap<
+    number,
+    { entry: GameEntry; details: GameDetails | undefined }
+  >;
   active: boolean;
   trigger: HTMLButtonElement | null;
   seasons: ProgressSeason[];
   externalMappings: ExternalIdentifierRow[];
   initialQuery?: string;
-  onRefreshArchive: () => Promise<void>;
+  onRefreshArchive: (requireOwner?: boolean) => Promise<void>;
   onClose: () => void;
   onOpenLocal: (entry: Entry, trigger: HTMLButtonElement) => void;
 }) {
@@ -345,6 +352,8 @@ export function SearchModal({
                 id={selection.id}
                 initialTitle={selection.title}
                 openingArtwork={selection.artwork}
+                saved={savedGames.get(selection.id)}
+                onRefreshArchive={onRefreshArchive}
                 onBack={backToResults}
               />
             ) : (

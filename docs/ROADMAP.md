@@ -61,9 +61,9 @@ The owner confirmed both migrations were applied and the IGDB Edge Function is a
 
 ### Phase 5B — Games frontend
 
-- **5B.1 — IGDB search (complete):** the fullscreen search shows IGDB in All and Games. The catalog is read-only, with independent pagination and exact-title ranking within the returned page only. The owner confirmed hosted desktop and physical iPhone search.
-- **5B.2 — Game details:** implemented as a read-only catalog view with canonical IGDB IDs. Hosted owner and physical iPhone detail acceptance remain pending.
-- **5B.3 — Game collection writes and statuses:** not started.
+- **5B.1 — IGDB search (complete):** the fullscreen search shows IGDB in All and Games, with independent pagination and exact-title ranking within the returned page only. The owner confirmed hosted desktop and physical iPhone search.
+- **5B.2 — Game details:** delivered canonical read-only IGDB details. The owner confirmed hosted desktop; physical iPhone acceptance and CI results are not recorded. The owner-reported Clair Obscur: Expedition 33 artwork crop is deferred to Phase 11.
+- **5B.3 — Game collection writes and statuses:** implemented manual-only add, status changes, confirmed removal, and a Games → My Collection gallery with persisted IGDB details. Hosted owner and physical iPhone acceptance remain separate; no dashboard expansion, migration or provider deployment.
 - **5B.4 — Dashboard integration:** not started.
 
 ### Phase 10 — Outstanding security acceptance

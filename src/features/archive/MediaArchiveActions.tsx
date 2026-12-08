@@ -1,15 +1,20 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { Trash2 } from "lucide-react";
 import type { Entry } from "../../services/database";
 import { removeMedia, updateStatus, type Kind } from "../../services/tmdb";
+import { removeGame, setGameStatus } from "../../services/igdb";
+import { gameStatuses } from "../../services/collection";
+import { gameMutationError } from "./igdbCatalog";
 import { mutationErrorMessage } from "./tmdbCatalog";
 
 const statusesByKind = {
   movie: ["Watchlist", "Watched"],
   tv: ["Watchlist", "Watching", "Completed"],
+  game: gameStatuses,
 } as const;
 
-type MediaEntry = Extract<Entry, { kind: Kind }>;
+type MediaEntry = Extract<Entry, { kind: Kind | "game" }>;
 
 export function MediaArchiveActions({
   entry,
@@ -18,71 +23,104 @@ export function MediaArchiveActions({
   secondaryAction,
 }: {
   entry: MediaEntry;
-  onRefreshArchive: () => Promise<void>;
+  onRefreshArchive: (requireOwner?: boolean) => Promise<void>;
   onRemoved?: (() => void) | undefined;
   secondaryAction?: ReactNode;
 }) {
   const [pending, setPending] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [reloadNeeded, setReloadNeeded] = useState<string | null>(null);
+  const busy = useRef(false);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const remove = useRef<HTMLButtonElement>(null);
   const [feedback, setFeedback] = useState<{
     kind: "status" | "error";
     text: string;
   } | null>(null);
 
   const statuses = statusesByKind[entry.kind];
-  const label = entry.kind === "movie" ? "Movie status" : "TV show status";
+  const game = entry.kind === "game";
+  const label = game
+    ? "Game status"
+    : entry.kind === "movie"
+      ? "Movie status"
+      : "TV show status";
 
-  async function handleStatus(status: MediaEntry["status"]) {
-    if (pending || entry.status === status) return;
-    setPending(status);
+  async function run(action: string, write: () => Promise<void>) {
+    if (busy.current) return;
+    busy.current = true;
+    setPending(action);
     setFeedback(null);
     try {
-      await updateStatus(
-        entry.id,
-        entry.kind === "movie"
-          ? {
-              kind: "movie",
-              status: status as "Watchlist" | "Watched",
-            }
-          : {
-              kind: "tv",
-              status: status as "Watchlist" | "Watching" | "Completed",
-            },
-      );
-      await onRefreshArchive();
-      setFeedback({ kind: "status", text: `Status updated to ${status}.` });
-    } catch (err: unknown) {
-      setFeedback({ kind: "error", text: mutationErrorMessage(err) });
+      await write();
+      try {
+        await onRefreshArchive(game);
+      } catch (error) {
+        if (!game) throw error;
+        setReloadNeeded(action);
+        setFeedback({
+          kind: "error",
+          text: "My Collection could not be reloaded after saving.",
+        });
+        return;
+      }
+      setReloadNeeded(null);
+      if (action === "remove") {
+        setConfirming(false);
+        onRemoved?.();
+      } else {
+        setFeedback({ kind: "status", text: `Status updated to ${action}.` });
+      }
+    } catch (error) {
+      setFeedback({
+        kind: "error",
+        text: game ? gameMutationError(error) : mutationErrorMessage(error),
+      });
     } finally {
+      busy.current = false;
       setPending(null);
     }
   }
 
-  async function handleRemove() {
-    if (pending) return;
-    setPending("remove");
-    setFeedback(null);
-    try {
-      await removeMedia(entry.id, entry.kind);
-      await onRefreshArchive();
-      setConfirming(false);
-      onRemoved?.();
-    } catch (err: unknown) {
-      setFeedback({ kind: "error", text: mutationErrorMessage(err) });
-      setPending(null);
-    }
+  function handleStatus(status: MediaEntry["status"]) {
+    if (entry.status === status || reloadNeeded !== null) return;
+    void run(status, () =>
+      game
+        ? setGameStatus(entry.id, status as (typeof gameStatuses)[number])
+        : updateStatus(
+            entry.id,
+            entry.kind === "movie"
+              ? {
+                  kind: "movie",
+                  status: status as "Watchlist" | "Watched",
+                }
+              : {
+                  kind: "tv",
+                  status: status as "Watchlist" | "Watching" | "Completed",
+                },
+          ),
+    );
   }
 
   return (
     <div className="movie-actions">
+      {game && (
+        <p className="game-membership" role="status">
+          In My Collection
+        </p>
+      )}
       <div className="movie-status-row" role="group" aria-label={label}>
         {statuses.map((status) => (
           <button
             key={status}
             type="button"
             aria-pressed={entry.status === status}
-            disabled={pending !== null || entry.status === status}
-            onClick={() => void handleStatus(status)}
+            disabled={
+              pending !== null ||
+              reloadNeeded !== null ||
+              entry.status === status
+            }
+            onClick={() => handleStatus(status)}
           >
             {pending === status ? "Saving…" : status}
           </button>
@@ -98,9 +136,11 @@ export function MediaArchiveActions({
           <button
             type="button"
             className="movie-remove-trigger"
-            disabled={pending !== null}
+            ref={remove}
+            disabled={pending !== null || reloadNeeded !== null}
             onClick={() => {
-              setConfirming(true);
+              flushSync(() => setConfirming(true));
+              cancel.current?.focus();
               setFeedback(null);
             }}
           >
@@ -115,20 +155,33 @@ export function MediaArchiveActions({
           role="region"
           aria-label="Confirm removal"
         >
-          <p>Remove &ldquo;{entry.title}&rdquo; from your archive?</p>
+          <p>
+            Remove &ldquo;{entry.title}&rdquo; from{" "}
+            {game ? "My Collection" : "your archive"}?
+          </p>
           <div className="movie-confirm-actions">
             <button
               type="button"
-              disabled={pending !== null}
-              onClick={() => setConfirming(false)}
+              ref={cancel}
+              disabled={pending !== null || reloadNeeded !== null}
+              onClick={() => {
+                flushSync(() => setConfirming(false));
+                remove.current?.focus();
+              }}
             >
               Cancel
             </button>
             <button
               type="button"
               className="movie-confirm-delete"
-              disabled={pending !== null}
-              onClick={() => void handleRemove()}
+              disabled={pending !== null || reloadNeeded !== null}
+              onClick={() =>
+                void run("remove", () =>
+                  game
+                    ? removeGame(entry.id)
+                    : removeMedia(entry.id, entry.kind),
+                )
+              }
             >
               {pending === "remove" ? "Removing…" : "Confirm removal"}
             </button>
@@ -147,6 +200,15 @@ export function MediaArchiveActions({
         >
           {feedback.text}
         </p>
+      )}
+      {reloadNeeded && (
+        <button
+          type="button"
+          disabled={pending !== null}
+          onClick={() => void run(reloadNeeded, async () => {})}
+        >
+          Reload My Collection
+        </button>
       )}
     </div>
   );

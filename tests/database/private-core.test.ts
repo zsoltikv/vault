@@ -370,3 +370,104 @@ it("protects shared IGDB metadata and leaves collection state untouched on refre
   expect(await asRole("authenticated", outsider, catalog)).toEqual([]);
   expect(await asRole("authenticated", owner, gameRows)).toEqual(before);
 });
+
+it("manages only the manual copy via the deployed game write paths", async () => {
+  const id = "8765";
+  for (const context of ["steam", "xbox"]) {
+    await asRole(
+      "authenticated",
+      owner,
+      `
+      with entry as (
+        insert into collection_entries (kind, title, status, primary_provider, primary_external_id, collection_context)
+        values ('game','Platform fixture','Playing','igdb','${id}','${context}') returning id,kind,collection_context
+      )
+      insert into external_identifiers (entry_id,kind,collection_context,provider,external_id)
+      select id,kind,collection_context,'igdb','${id}' from entry
+    `,
+    );
+  }
+  await asRole(
+    "service_role",
+    "",
+    `
+    select public.save_igdb_metadata(${id}, '{"id":${id},"title":"Shared fixture"}', now())
+  `,
+  );
+  const add = `select public.add_collection_entry('game','Shared fixture','Wishlist','igdb','${id}') as id`;
+  await expect(asRole("anon", "", add)).rejects.toThrow(/permission denied/);
+  await expect(asRole("authenticated", outsider, add)).rejects.toThrow(
+    /row-level security/,
+  );
+  const attempts = await Promise.allSettled([
+    asRole<{ id: string }>("authenticated", owner, add),
+    asRole<{ id: string }>("authenticated", owner, add),
+  ]);
+  const [created, duplicate] = attempts;
+  expect(created.status).toBe("fulfilled");
+  expect(duplicate.status === "rejected" && duplicate.reason.message).toMatch(
+    /duplicate key/,
+  );
+  if (created.status !== "fulfilled") throw created.reason;
+  const manual = created.value[0]!.id;
+  const scope = "kind='game' and collection_context='manual'";
+  const read = `select id,status,collection_context from collection_entries where primary_external_id='${id}' order by collection_context`;
+  const copies = await asRole<{
+    id: string;
+    status: string;
+    collection_context: string;
+  }>("authenticated", owner, read);
+  expect(
+    copies.map(({ collection_context, status }) => [
+      collection_context,
+      status,
+    ]),
+  ).toEqual([
+    ["manual", "Wishlist"],
+    ["steam", "Playing"],
+    ["xbox", "Playing"],
+  ]);
+  const change = (entryId: string, status: string) =>
+    `update collection_entries set status='${status}' where ${scope} and id='${entryId}' returning status`;
+  const remove = (entryId: string) =>
+    `delete from collection_entries where ${scope} and id='${entryId}' returning id`;
+  for (const copy of copies.slice(1)) {
+    expect(
+      await asRole("authenticated", owner, change(copy.id, "Completed")),
+    ).toEqual([]);
+    expect(await asRole("authenticated", owner, remove(copy.id))).toEqual([]);
+  }
+  expect(
+    await asRole("authenticated", outsider, change(manual, "Completed")),
+  ).toEqual([]);
+  expect(await asRole("authenticated", outsider, remove(manual))).toEqual([]);
+  await expect(
+    asRole("authenticated", owner, change(manual, "Watched")),
+  ).rejects.toThrow(/check constraint/);
+  for (const status of ["Backlog", "Playing", "Completed", "Wishlist"]) {
+    expect(
+      await asRole("authenticated", owner, change(manual, status)),
+    ).toEqual([{ status }]);
+  }
+  expect(await asRole("authenticated", owner, read)).toEqual(copies);
+  expect(await asRole("authenticated", owner, remove(manual))).toEqual([
+    { id: manual },
+  ]);
+  expect(await asRole("authenticated", owner, read)).toEqual(copies.slice(1));
+  expect(
+    await asRole(
+      "authenticated",
+      owner,
+      `
+    select collection_context from external_identifiers where external_id='${id}' order by collection_context
+  `,
+    ),
+  ).toEqual([{ collection_context: "steam" }, { collection_context: "xbox" }]);
+  expect(
+    await asRole(
+      "authenticated",
+      owner,
+      `select metadata from igdb_metadata where igdb_id=${id}`,
+    ),
+  ).toEqual([{ metadata: { id: Number(id), title: "Shared fixture" } }]);
+});
