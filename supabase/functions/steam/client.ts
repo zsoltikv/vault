@@ -1,11 +1,14 @@
 import { providerJson } from "../igdb/provider-json.ts";
 import {
   SteamAchievementsUnsupported,
+  exactDecimal,
   SteamDataUnavailable,
   steamReaders,
 } from "./normalize.ts";
 
 const endpoints = {
+  statValues: ["ISteamUserStats/GetUserStatsForGame/v2/", "steamid", 300],
+  statDefinitions: ["ISteamUserStats/GetSchemaForGame/v2/", null, 3600],
   profile: ["ISteamUser/GetPlayerSummaries/v2/", "steamids", 300],
   library: ["IPlayerService/GetOwnedGames/v1/", "steamid", 300],
   recent: ["IPlayerService/GetRecentlyPlayedGames/v1/", "steamid", 60],
@@ -23,7 +26,16 @@ type Operation = keyof typeof endpoints;
 type Data = ReturnType<(typeof steamReaders)[Operation]>;
 type Target =
   | { op: "profile" | "library" | "recent" }
-  | { op: "achievements" | "schema" | "rarity" | "stats"; appId: number };
+  | {
+      op:
+        | "achievements"
+        | "schema"
+        | "rarity"
+        | "stats"
+        | "statValues"
+        | "statDefinitions";
+      appId: number;
+    };
 
 export function steamTarget(params: URLSearchParams): Target | null {
   const op = params.get("op");
@@ -85,6 +97,18 @@ export function steamCredentials(credentials: Dependencies["credentials"]) {
   return { apiKey, steamId64 };
 }
 
+// Keep the original JSON numeric lexeme; converting through Number rounds it.
+function exactStatJson(json: string): unknown {
+  return JSON.parse(
+    json,
+    (key: string, value: unknown, context?: { source: string }) => {
+      if (key !== "value" || typeof value !== "number") return value;
+      if (!context?.source) throw new Error("Exact numbers unavailable");
+      return { [exactDecimal]: context.source };
+    },
+  ) as unknown;
+}
+
 const cacheBudget = 2 * 1024 * 1024; // JSON characters per warm worker.
 const maxResponseBytes = 4 * 1024 * 1024;
 
@@ -120,7 +144,8 @@ export function createSteamClient(dep: Dependencies) {
       url.searchParams.set("include_appinfo", "1");
       url.searchParams.set("include_played_free_games", "1");
     }
-    if (target.op === "schema") url.searchParams.set("l", "english");
+    if (target.op === "schema" || target.op === "statDefinitions")
+      url.searchParams.set("l", "english");
 
     const headers = new Headers({ Accept: "application/json" });
     if (target.op !== "rarity") headers.set("x-webapi-key", apiKey);
@@ -130,10 +155,13 @@ export function createSteamClient(dep: Dependencies) {
       signal: AbortSignal.timeout(6000),
     });
     if (!response.ok) {
-      if (target.op === "achievements" && response.status === 400) {
+      if (
+        (target.op === "achievements" || target.op === "statValues") &&
+        response.status === 400
+      ) {
         try {
           const body = await providerJson(response, maxResponseBytes);
-          steamReaders.achievements(body, steamId64, target.appId);
+          steamReaders[target.op](body, steamId64, target.appId);
         } catch (error) {
           if (
             error instanceof SteamAchievementsUnsupported ||
@@ -164,7 +192,11 @@ export function createSteamClient(dep: Dependencies) {
     }
 
     return steamReaders[target.op](
-      await providerJson(response, maxResponseBytes),
+      await providerJson(
+        response,
+        maxResponseBytes,
+        target.op === "statValues" ? exactStatJson : undefined,
+      ),
       steamId64,
       "appId" in target ? target.appId : undefined,
     );

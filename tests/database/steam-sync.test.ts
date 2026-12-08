@@ -67,6 +67,7 @@ beforeAll(async () => {
     "202612080004_steam_library_sync",
     "202612080005_steam_playtime_activity",
     "202612080006_steam_achievement_sync",
+    "202612080007_steam_stats_sync",
   ])
     await db.exec(
       await readFile(`supabase/migrations/${migration}.sql`, "utf8"),
@@ -1117,4 +1118,195 @@ it("keeps the previous complete metrics only while the accepted definition set m
   expect(await summaries()).toMatchObject([
     { achievement_total: 1, unlocked_count: 0, perfect_game: false },
   ]);
+});
+
+it("synchronizes exact decimal statistics and preserves omitted values across retries and failures", async () => {
+  await rpc(commit(await rpc(claim), [missing(1), missing(2)], 2));
+  await queryRole(
+    "authenticated",
+    "update steam_library set status='Playing' where app_id=1",
+  );
+  const collection = () =>
+    queryRole("authenticated", "select * from collection_entries order by id");
+  const before = await collection();
+  type Args = Parameters<
+    import("../../supabase/functions/steam/stats-sync").StatsRpc
+  >[0];
+  const write = async (args: Args, role = "service_role") => {
+    const [row] = await queryRole<{ result: AchievementResult }>(
+      role,
+      "select steam_stats_sync($1,$2,$3,$4,$5,$6) as result",
+      [
+        args.p_action,
+        args.p_steam_id,
+        args.p_run ?? null,
+        args.p_lease ?? null,
+        args.p_app_id ?? null,
+        args.p_batch ? JSON.stringify(args.p_batch) : null,
+      ],
+    );
+    return row!.result;
+  };
+  await expect(write(claim, "authenticated")).rejects.toThrow(
+    /permission denied/,
+  );
+  await expect(write(claim, "anon")).rejects.toThrow(/permission denied/);
+  const first = await write(claim);
+  expect(await write(claim)).toEqual({ state: "busy" });
+  const held = {
+    p_steam_id: steamId,
+    p_run: first.runId,
+    p_lease: first.lease,
+    p_app_id: 1,
+  };
+  await expect(
+    write({
+      ...held,
+      p_action: "commit",
+      p_batch: {
+        definitions: [{ key: "rolled-back" }],
+        values: [{ key: "rolled-back", value: "invalid" }],
+      },
+    }),
+  ).rejects.toThrow(/Invalid statistic value/);
+  expect(await db.query("select * from steam_stat_definitions")).toMatchObject({
+    rows: [],
+  });
+  await write({ ...held, p_action: "release" });
+  expect(
+    await write({
+      ...held,
+      p_action: "commit",
+      p_batch: { definitions: [], values: [] },
+    }),
+  ).toEqual({ state: "stale" });
+
+  let phase = "complete";
+  let now = Date.now();
+  const upstream = vi.fn<typeof fetch>(async (input) => {
+    const url = new URL(String(input));
+    const appid = Number(url.searchParams.get("appid"));
+    if (url.pathname.includes("GetSchemaForGame"))
+      return Response.json({
+        game: {
+          appid,
+          availableGameStats: {
+            stats: [
+              {
+                name: "Score",
+                displayName: "Score",
+                description: "Synthetic total",
+              },
+              { name: " score " },
+            ],
+          },
+        },
+      });
+    if (phase === "limited")
+      return new Response(null, {
+        status: 429,
+        headers: { "Retry-After": "1" },
+      });
+    if (phase === "unsupported")
+      return Response.json(
+        {
+          playerstats: {
+            appid,
+            success: false,
+            error: "Requested app has no stats",
+          },
+        },
+        { status: 400 },
+      );
+    if (phase === "unavailable") return new Response(null, { status: 403 });
+    const stats =
+      phase === "partial"
+        ? '{"name":"Score"},{"name":" score ","value":0},{"name":"score","value":999}'
+        : '{"name":"Score","value":9007199254740993.1234567890123456789},{"name":" score ","value":-1.25e-3}';
+    return new Response(
+      `{"playerstats":{"appid":${appid},"success":true,"stats":[${stats}]}}`,
+    );
+  });
+  const handler = createHandler({
+    authorize: async (jwt) => (jwt === "owner" ? 200 : 403),
+    credentials: () => ({ apiKey: "c".repeat(32), steamId64: steamId }),
+    statsRpc: write,
+    now: () => now,
+    fetch: upstream,
+  });
+  const sync = (token = "owner") =>
+    handler(
+      new Request("https://edge.invalid/steam?op=sync-stats", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token },
+      }),
+    );
+  expect((await sync("outsider")).status).toBe(403);
+  expect(upstream).not.toHaveBeenCalled();
+  phase = "limited";
+  expect((await sync()).status).toBe(429);
+  now += 1000;
+  phase = "complete";
+  expect(await (await sync()).json()).toMatchObject({
+    runId: first.runId,
+    appId: 1,
+    processed: 1,
+    availability: { definitions: "successful", values: "successful" },
+  });
+  phase = "unsupported";
+  expect(await (await sync()).json()).toMatchObject({
+    appId: 2,
+    state: "succeeded",
+    availability: { values: "unsupported" },
+  });
+  phase = "partial";
+  expect(await (await sync()).json()).toMatchObject({
+    appId: 1,
+    availability: { values: "incomplete" },
+  });
+  phase = "unavailable";
+  expect(await (await sync()).json()).toMatchObject({
+    appId: 2,
+    availability: { values: "unknown" },
+  });
+  const stats = () =>
+    queryRole(
+      "authenticated",
+      "select app_id, stat_key, value::text from steam_player_stats order by app_id, stat_key",
+    );
+  const expected = [
+    { app_id: 1, stat_key: " score ", value: "0" },
+    {
+      app_id: 1,
+      stat_key: "Score",
+      value: "9007199254740993.1234567890123456789",
+    },
+  ];
+  expect(await stats()).toEqual(expected);
+  expect(await (await sync()).json()).toMatchObject({
+    appId: 1,
+    availability: { values: "unknown" },
+  });
+  expect(await stats()).toEqual(expected);
+  expect(
+    await queryRole(
+      "authenticated",
+      "select name, description from steam_stat_definitions where app_id=1 and stat_key='Score'",
+    ),
+  ).toEqual([{ name: "Score", description: "Synthetic total" }]);
+  expect(
+    await queryRole(
+      "authenticated",
+      "select * from steam_stat_observations",
+      [],
+      "00000000-0000-4000-8000-000000000002",
+    ),
+  ).toEqual([]);
+  expect(
+    await queryRole(
+      "authenticated",
+      "select status from steam_library order by app_id",
+    ),
+  ).toEqual([{ status: "Playing" }, { status: "Unassigned" }]);
+  expect(await collection()).toEqual(before);
 });

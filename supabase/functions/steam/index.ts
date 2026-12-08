@@ -41,6 +41,7 @@ Deno.serve(
       ),
       rpc: persistence("steam_library_sync"),
     },
+    statsRpc: persistence("steam_stats_sync"),
     achievementRpc: persistence("steam_achievement_sync"),
     fetch,
   }),

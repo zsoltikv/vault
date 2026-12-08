@@ -76,7 +76,7 @@ The owner confirmed both migrations were applied and the IGDB Edge Function is a
 - **6.4 — Library synchronization and IGDB mapping:** owner-authorized manual batches, resumable checkpoints, exact AppID matching and Steam artwork fallback. Verified locally with synthetic providers; not deployed. Scheduling and presentation follow separately.
 - **6.5 — Playtime and activity:** bounded library batches persist observed minutes and last-played timestamps; the final batch replaces the recent-activity snapshot only after an authoritative response. No scheduling or frontend changes.
 - **6.6A — Achievement synchronization:** owner-gated sweeps persist Steam definitions, personal unlocks and global rarity for saved AppIDs. Per-source availability is separate from last-known totals, and Perfect Game never sets a status.
-- **6.6B — Personal game statistics:** not started.
+- **6.6B — Personal game statistics:** owner-gated sweeps persist exact numeric observations and matching definitions without changing collection statuses.
 
 ### Phase 10 — Outstanding security acceptance
 

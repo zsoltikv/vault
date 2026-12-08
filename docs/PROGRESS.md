@@ -213,3 +213,13 @@ Added a separate owner-authorized achievement sweep for saved Steam AppIDs. One 
 Local synthetic coverage exercises complete, partial, unsupported, unknown, failed and confirmed-empty results; exact identifiers and AppID isolation; unavailable unlock times and rarity; Perfect Game eligibility; authorization; and rate-limit resume, lease fencing and transaction rollback.
 
 Verification passed: 19 targeted tests and 76 full Vitest tests, formatting, ESLint, strict TypeScript/build, and the separate Steam Edge entry-point TypeScript check. Network-disabled Playwright passed in the local container: desktop Chromium 33/33; iPhone-profile WebKit 31 passed with two desktop-only skips. The host WebKit attempt could not launch due to missing libraries. No physical iPhone, CI, hosted or live-provider verification; the existing Vite chunk-size warning remains.
+
+### Phase 6.6B — Personal Steam game statistics
+
+Added an owner-gated sweep with an independent checkpoint. Exact AppID and statistic identifiers match definitions to numeric observations, including precise decimals and zero. Partial responses only update explicit matched values; missing and failed responses preserve previous observations. No frontend, scheduling, production access, or deployment.
+
+Verification passed: formatting, ESLint, strict TypeScript, production build, and all 77 Vitest tests. Isolated network-disabled Playwright: desktop Chromium 33/33; iPhone-profile WebKit 31 passed with two desktop-only skips.
+
+The Steam Edge entry-point TypeScript check passed using local declarations. Exact decimal parsing was verified in Supabase Edge Runtime v1.77.8. The implementation patch was manually reviewed.
+
+Phase 6.6B local implementation is complete. Final verification was completed manually after the Codex quota was exhausted. CI, hosted deployment, full Edge Runtime integration, live Steam verification and physical iPhone acceptance remain outstanding. The existing Vite chunk-size warning remains deferred.

@@ -12,29 +12,27 @@ import {
 type Client = ReturnType<typeof createSteamClient>;
 type Outcome = "unknown" | "unsupported" | "failed" | unknown[];
 type Batch = Record<"schema" | "progress" | "rarity", Outcome>;
-type RpcArgs = {
+type RpcArgs<B> = {
   p_action: "claim" | "release" | "commit";
   p_steam_id: string;
   p_run?: string;
   p_lease?: string;
   p_app_id?: number;
-  p_batch?: Batch;
+  p_batch?: B;
 };
-export type AchievementRpc = (args: RpcArgs) => Promise<unknown>;
+export type AppRpc<B> = (args: RpcArgs<B>) => Promise<unknown>;
+export type AchievementRpc = AppRpc<Batch>;
 
-async function observe(
-  request: Promise<{ achievements: unknown[] | null }>,
+export async function observe(
+  request: Promise<unknown[] | null>,
 ): Promise<Outcome> {
   try {
-    const { achievements } = await request;
-    if (achievements === null) return "unknown";
+    const rows = await request;
+    if (rows === null) return "unknown";
     // Keep database requests bounded independently of the upstream body limit.
-    if (
-      new TextEncoder().encode(JSON.stringify(achievements)).length >
-      512 * 1024
-    )
+    if (new TextEncoder().encode(JSON.stringify(rows)).length > 512 * 1024)
       return "failed";
-    return achievements;
+    return rows;
   } catch (error) {
     if (error instanceof SteamRateLimit) throw error;
     if (error instanceof SteamAchievementsUnsupported) return "unsupported";
@@ -43,10 +41,10 @@ async function observe(
   }
 }
 
-export async function syncSteamAchievements(
-  steam: Client,
+export async function syncSavedApp<B>(
   credentials: Parameters<typeof steamCredentials>[0],
-  rpc: AchievementRpc,
+  rpc: AppRpc<B>,
+  load: (appId: number, fresh: { lease: string }) => Promise<B>,
 ) {
   const { steamId64: account } = steamCredentials(credentials);
   const claim = record(await rpc({ p_action: "claim", p_steam_id: account }));
@@ -64,7 +62,7 @@ export async function syncSteamAchievements(
     !Number.isSafeInteger(processed) ||
     processed < 0
   )
-    throw new Error("Invalid achievement sync claim");
+    throw new Error("Invalid Steam app sync claim");
 
   const run = {
     p_steam_id: account,
@@ -73,26 +71,12 @@ export async function syncSteamAchievements(
     p_app_id: appId,
   };
   try {
-    const fresh = { lease };
-    // Wait for all reads before releasing a rate-limited lease.
-    const [schema, progress, rarity] = await Promise.allSettled([
-      observe(steam.read({ op: "schema", appId }, fresh)),
-      observe(steam.read({ op: "achievements", appId }, fresh)),
-      observe(steam.read({ op: "rarity", appId }, fresh)),
-    ]);
-    const value = (result: PromiseSettledResult<Outcome>) => {
-      if (result.status === "rejected") throw result.reason;
-      return result.value;
-    };
+    const p_batch = await load(appId, { lease });
     const result = record(
       await rpc({
         ...run,
         p_action: "commit",
-        p_batch: {
-          schema: value(schema),
-          progress: value(progress),
-          rarity: value(rarity),
-        },
+        p_batch,
       }),
     );
     if (result.state === "stale") return { state: "stale" } as const;
@@ -100,7 +84,7 @@ export async function syncSteamAchievements(
       (result.state !== "running" && result.state !== "succeeded") ||
       result.processed !== processed + 1
     )
-      throw new Error("Invalid achievement sync result");
+      throw new Error("Invalid Steam app sync result");
     return {
       state: result.state,
       runId,
@@ -112,4 +96,40 @@ export async function syncSteamAchievements(
     await rpc({ ...run, p_action: "release" }).catch(() => undefined);
     throw error;
   }
+}
+
+export const syncSteamAchievements = (
+  steam: Client,
+  credentials: Parameters<typeof steamCredentials>[0],
+  rpc: AchievementRpc,
+) =>
+  syncSavedApp(credentials, rpc, async (appId, fresh) => {
+    const values = await settleObservations([
+      observe(
+        steam
+          .read({ op: "schema", appId }, fresh)
+          .then((data) => data.achievements),
+      ),
+      observe(
+        steam
+          .read({ op: "achievements", appId }, fresh)
+          .then((data) => data.achievements),
+      ),
+      observe(
+        steam
+          .read({ op: "rarity", appId }, fresh)
+          .then((data) => data.achievements),
+      ),
+    ]);
+    return { schema: values[0]!, progress: values[1]!, rarity: values[2]! };
+  });
+
+export async function settleObservations(
+  requests: readonly Promise<Outcome>[],
+) {
+  // Finish all reads before releasing a rate-limited lease.
+  return (await Promise.allSettled(requests)).map((result) => {
+    if (result.status === "rejected") throw result.reason;
+    return result.value;
+  });
 }
