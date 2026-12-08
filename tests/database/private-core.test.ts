@@ -183,6 +183,22 @@ it("upgrades the existing archive; metadata refresh leaves status and season pro
     owner,
     `insert into season_progress(entry_id,season_number,watched) values ('${id}',1,true)`,
   );
+  await db.exec(
+    await readFile(
+      "supabase/migrations/202612080001_collection_contexts.sql",
+      "utf8",
+    ),
+  );
+  expect(
+    await asRole(
+      "authenticated",
+      owner,
+      "select collection_context, status from collection_entries where primary_provider='steam'",
+    ),
+  ).toEqual([{ collection_context: "steam", status: "Playing" }]);
+  await expect(asRole("authenticated", owner, save)).rejects.toThrow(
+    /duplicate key/,
+  );
   await asRole(
     "authenticated",
     owner,
@@ -210,5 +226,99 @@ it("upgrades the existing archive; metadata refresh leaves status and season pro
   );
   expect(
     await asRole("authenticated", owner, "select * from tmdb_seasons"),
+  ).toEqual([]);
+});
+
+it("scopes canonical game identities and ownership to independent contexts", async () => {
+  const insert = (context: string) => `
+    with entry as (
+      insert into collection_entries(kind,title,status,primary_provider,primary_external_id,collection_context)
+      values ('game','Shared fixture','Backlog','igdb','123','${context}') returning id,kind,collection_context
+    )
+    insert into external_identifiers(entry_id,kind,collection_context,provider,external_id)
+    select id,kind,collection_context,'igdb','123' from entry returning entry_id
+  `;
+  const [manualEntry] = await asRole<{ entry_id: string }>(
+    "authenticated",
+    owner,
+    insert("manual"),
+  );
+  const [steamEntry] = await asRole<{ entry_id: string }>(
+    "authenticated",
+    owner,
+    insert("steam"),
+  );
+  const [xboxEntry] = await asRole<{ entry_id: string }>(
+    "authenticated",
+    owner,
+    insert("xbox"),
+  );
+  const manual = manualEntry!.entry_id;
+  const steam = steamEntry!.entry_id;
+  const xbox = xboxEntry!.entry_id;
+  expect(new Set([manual, steam, xbox]).size).toBe(3);
+  for (const context of ["manual", "steam", "xbox"]) {
+    await expect(
+      asRole("authenticated", owner, insert(context)),
+    ).rejects.toThrow(/duplicate key/);
+  }
+  await expect(
+    asRole(
+      "authenticated",
+      owner,
+      `insert into external_identifiers(entry_id,kind,collection_context,provider,external_id)
+    values ('${xbox}','game','xbox','steam','95')`,
+    ),
+  ).rejects.toThrow(/check constraint/);
+  await asRole(
+    "authenticated",
+    owner,
+    `insert into external_identifiers(entry_id,kind,collection_context,provider,external_id)
+    values ('${steam}','game','steam','steam','95')`,
+  );
+  await expect(
+    asRole(
+      "authenticated",
+      owner,
+      `insert into platform_ownership(entry_id,platform,platform_game_id)
+    values ('${xbox}','steam','95')`,
+    ),
+  ).rejects.toThrow(/foreign key/);
+  await asRole(
+    "authenticated",
+    owner,
+    `insert into platform_ownership(entry_id,platform,platform_game_id)
+    values ('${steam}','steam','95')`,
+  );
+  await asRole(
+    "authenticated",
+    owner,
+    `update collection_entries set status='Playing' where id='${steam}'`,
+  );
+  expect(
+    await asRole(
+      "authenticated",
+      owner,
+      "select collection_context,status from collection_entries where primary_external_id='123' order by collection_context",
+    ),
+  ).toEqual([
+    { collection_context: "manual", status: "Backlog" },
+    { collection_context: "steam", status: "Playing" },
+    { collection_context: "xbox", status: "Backlog" },
+  ]);
+  await asRole(
+    "authenticated",
+    owner,
+    `delete from collection_entries where id='${steam}'`,
+  );
+  expect(
+    await asRole(
+      "authenticated",
+      owner,
+      "select collection_context from external_identifiers where external_id='123' order by collection_context",
+    ),
+  ).toEqual([{ collection_context: "manual" }, { collection_context: "xbox" }]);
+  expect(
+    await asRole("authenticated", outsider, "select * from collection_entries"),
   ).toEqual([]);
 });

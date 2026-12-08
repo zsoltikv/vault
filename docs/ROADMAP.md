@@ -10,7 +10,7 @@
 
 At each phase, verify the production path, record limitations, update progress, commit and push. No new accounts, real secrets or backend deployment in Phase 1.
 
-Games phase sequence: validate official Steam API visibility/terms and free-tier budget → migrate telemetry tables → initial/manual idempotent imports → incremental daily sync → game detail and gaming dashboard. Preserve statuses and partial-data semantics at each step. Phase 2 provides only provider identifiers and ownership/import timestamps.
+Later Steam phase sequence: validate official Steam API visibility/terms and free-tier budget → migrate telemetry tables → initial/manual idempotent imports → incremental daily sync → game detail and gaming dashboard. Preserve statuses and partial-data semantics at each step. Phase 2 provides only provider identifiers and ownership/import timestamps.
 
 Film/TV split: 4A delivers backend proxy, metadata migration and typed services only. 4B will connect search, details, artwork, credits and collection edits to the UI after separate authorization and hosted acceptance.
 
@@ -39,3 +39,9 @@ Phases 4C.1–4C.7 are complete: the owner approved the [Image Gateway reference
 | 4C.5  | Full-screen archive search                                       | Find a title, handle no results and dismiss back to the invoking control, including with the iPhone keyboard visible.                                                                        |
 | 4C.6  | Performance and fidelity pass on the delivered scenes (complete) | Compare final desktop and iPhone renders; profile rendering on scroll and tab hide, and distinguish physical Safari results from WebKit emulation.                                           |
 | 4C.7  | Canonical detail artwork, living Gateway and editorial polish    | Verify entry-point parity, interaction and suspension, compact controls and accessible details in Chromium and iPhone-profile WebKit. Physical Safari and hosted acceptance remain separate. |
+
+## Phase 5A: Collection architecture
+
+Prepare the owner-only database for independent My Collection, Steam and Xbox game entries, deduplicated within each context. Shared IGDB catalog metadata may be added without merging records, statuses, ownership, playtime, achievements, activity or statistics. Keep provider authentication, synchronization, caching, errors and refresh independent. Preserve the existing film and TV paths. Phase 5A does not implement Steam or Xbox; do not apply the production migration without owner approval.
+
+Later slices: add the IGDB catalog and manual Games flows, implement Steam separately, and investigate Xbox API feasibility before committing to Xbox import.

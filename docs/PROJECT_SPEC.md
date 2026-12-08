@@ -2,14 +2,14 @@
 
 VAULT — Your media. Your universe. One explicitly authorized owner tracks movies, television series and video games. English UI, Hungarian owner communication. Prioritize iPhone without compromising desktop, laptop or tablet. Host the public shell on GitHub Pages at /vault/; target zero recurring cost. Do not introduce paid services without permission.
 
-| Area          | Required behavior                                                                                                                                                                                                                     |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dashboard     | Collection overview, statistics, recently added titles, currently watching and playing.                                                                                                                                               |
-| Movies        | TMDB search/add, posters and backdrops, genres, description, release date and runtime. Watchlist or Watched.                                                                                                                          |
-| TV Shows      | TMDB search/add with artwork and metadata. Watchlist, Watching or Completed. Track individual seasons, never episodes.                                                                                                                |
-| Games         | IGDB search/add. Wishlist, Backlog, Playing or Completed. Import Steam library and investigate Xbox previously played history. Deduplicate; preserve manual status. Ownership, playtime or achievements alone never means completion. |
-| Global search | Find all three media types, show artwork and relevant metadata, add with a chosen status.                                                                                                                                             |
-| Settings      | GitHub sign-in, synchronization/account state, Steam and feasible Xbox integration, versioned JSON backup export/import and required API attribution.                                                                                 |
+| Area          | Required behavior                                                                                                                                                                                |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Dashboard     | Collection overview, statistics, recently added titles, currently watching and playing.                                                                                                          |
+| Movies        | TMDB search/add, posters and backdrops, genres, description, release date and runtime. Watchlist or Watched.                                                                                     |
+| TV Shows      | TMDB search/add with artwork and metadata. Watchlist, Watching or Completed. Track individual seasons, never episodes.                                                                           |
+| Games         | Three independent contexts: My Collection, Steam and Xbox (subject to feasibility). Track Wishlist, Backlog, Playing or Completed independently. Never infer completion from provider telemetry. |
+| Global search | Find all three media types, show artwork and relevant metadata, add with a chosen status.                                                                                                        |
+| Settings      | GitHub sign-in, synchronization/account state, Steam and feasible Xbox integration, versioned JSON backup export/import and required API attribution.                                            |
 
 Supabase Auth (GitHub OAuth), backend owner authorization, PostgreSQL and RLS guard every personal collection. Restore synced records after Safari website-data deletion and reauthentication. Browser storage must not be authoritative. Privileged API credentials stay server-side only. Private collection data must never enter the public repository.
 
@@ -18,6 +18,10 @@ Deliver an installable PWA; offline behavior is not required. Provide responsive
 Out of scope: ratings, favorites, personal reviews/notes, completion dates, episode tracking, public registration and multi-user operation. Phase 1 contains tooling, documentation, deployment configuration and a temporary launch screen only.
 
 Visual identity: follow the approved [Image Gateway design system](DESIGN_SYSTEM.md) and its independent desktop and iPhone references. This approval changes presentation targets, not collection behavior.
+
+## Game collection contexts
+
+My Collection is manually managed and IGDB-backed. Steam owns its imported library and Xbox owns its played-game history if a viable API is available. The same IGDB title may have a separate record and status in each context. Deduplicate within each context only; never automatically merge across contexts. Shared IGDB catalog metadata is encouraged, but ownership, playtime, achievements, activity and statistics remain separate. Provider authentication, synchronization, caching, errors and refreshes are independent; one provider failing or disconnecting must not affect another context. Movie and TV behavior is unchanged.
 
 ## Approved Steam scope (future games phase)
 

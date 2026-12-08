@@ -4,6 +4,8 @@ export type MediaState =
   | { kind: "tv"; status: "Watchlist" | "Watching" | "Completed" }
   | { kind: "game"; status: "Wishlist" | "Backlog" | "Playing" | "Completed" };
 
+export type CollectionContext = "manual" | "steam" | "xbox";
+
 export type Entry = MediaState & {
   id: string;
   title: string;
@@ -20,7 +22,9 @@ type Table<Row> = {
 export type Database = {
   public: {
     Tables: {
-      collection_entries: Table<Entry>;
+      collection_entries: Table<
+        Entry & { collection_context: CollectionContext }
+      >;
       tmdb_metadata: Table<{
         entry_id: string;
         kind: "movie" | "tv";
@@ -43,6 +47,7 @@ export type Database = {
         episode_count: number | null;
       }>;
       external_identifiers: Table<{
+        collection_context: CollectionContext;
         entry_id: string;
         kind: MediaState["kind"];
         provider: string;
@@ -57,7 +62,7 @@ export type Database = {
       platform_ownership: Table<{
         entry_id: string;
         kind: "game";
-        platform: string;
+        platform: Exclude<CollectionContext, "manual">;
         platform_game_id: string;
         first_imported_at: string;
         last_synced_at: string;

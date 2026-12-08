@@ -109,3 +109,7 @@ Local verification: format, lint, strict typecheck/build, Vitest (34/34) and ful
 Delivery: implementation commit `82d3dcf` was pushed to `main`. GitHub Actions run [47956119298](https://github.com/zsoltikv/vault/actions/runs/47956119298) passed the desktop Chromium and iPhone-profile WebKit suites (48 passed, two intentional desktop-WebGL-only skips on iPhone) and deployed to GitHub Pages. The public shell returned HTTP 200 and served the new stylesheet; this check did not sign in or touch collection records.
 
 Outstanding manual acceptance is unchanged: authorized owner flows against hosted services, invalid/expired bearer denial (401), authenticated outsider denial (403), and behavioral/performance acceptance in native Safari on a physical iPhone. No migration, hosted setting, provider credential or production record was changed.
+
+### Phase 5A — Independent game collection identities
+
+Added a context-scoped identity migration and database type changes. Existing movie/TV writes retain their namespace; game records can reference the same IGDB ID without sharing status or ownership. The migration preserves legacy single-platform records and rejects ambiguous mixed-platform entries before any data is changed. Local embedded PostgreSQL regressions cover upgrade, TMDB refresh and duplicate prevention, platform isolation and owner access. No provider integration, UI changes or production migration. Future work: IGDB catalog/manual Games flows, independent Steam integration and Xbox feasibility.

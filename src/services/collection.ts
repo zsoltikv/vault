@@ -7,8 +7,10 @@ export type Season = Pick<
 >;
 export type TmdbMetadataRow =
   Database["public"]["Tables"]["tmdb_metadata"]["Row"];
-export type ExternalIdentifierRow =
-  Database["public"]["Tables"]["external_identifiers"]["Row"];
+export type ExternalIdentifierRow = Pick<
+  Database["public"]["Tables"]["external_identifiers"]["Row"],
+  "entry_id" | "kind" | "provider" | "external_id"
+>;
 export type Access =
   | {
       state: "owner";
