@@ -2,6 +2,8 @@
 
 The owner approved Képkapu (Image Gateway) in Phase 4C.1. The [desktop](references/gateway-desktop.png) and [iPhone](references/gateway-iphone.png) concepts are the authoritative visual references, not screenshots of the shipped application. Their counts, titles and images illustrate layout; use real saved collection data and artwork in the product.
 
+This design system guides functional development until the separate [Phase 11 overhaul](ROADMAP.md). IGDB details extend the existing cinematic detail layout with canonical cover and background artwork, genre and platform labels, and no collection actions. Missing or failed backgrounds leave the cover-led layout; failed covers retain the existing artwork fallback.
+
 ## Materials and hierarchy
 
 Use Obsidian Black (#080809) for negative space and Carbon Black (#121214) for reading surfaces. Deep Crimson (#8B0000) belongs to oversized editorial serif branding; Signature Crimson (#D90429) marks selected navigation with an underline. Use Crimson Light (#FF334F) or Platinum White (#F5F5F5) for readable labels. Silver is a material formed by monochromatic point density and grazing light, not another brand accent. No neon glow, gaming chrome or conventional SaaS card grids.

@@ -131,3 +131,15 @@ Both migrations were applied to production and the IGDB Edge Function is active.
 Fullscreen search adds Games and includes an independent IGDB catalog in All. It uses the authenticated IGDB service with the existing debounce interval, aborts stale requests, and uses the provider's page and continuation flag. Exact-title matches move to the front of the current returned page with stable provider order inside each group; no global relevance claim or cross-page reorder is made. Cards reuse the existing poster layout, with year/artwork fallbacks and no collection actions. Game details, collection mutations, dashboard integration and Steam/Xbox integration are not part of this phase. No production data, migrations, secrets or Edge deployment were changed.
 
 Local verification used synthetic fixtures only: Prettier, ESLint, strict typecheck/production build, Vitest (51/51), and desktop Chromium Playwright (27/27) passed. The Games search layout was visually inspected at 1280 × 720 and 390 × 844 in Chromium. The focused iPhone WebKit run could not launch locally because `libicudata.so.74` is missing; no iPhone WebKit, physical Safari, or hosted UI result is claimed for this commit.
+
+Hosted follow-up: commit `3550717` passed GitHub Actions workflow #26, including deployment. The owner confirmed hosted game search on desktop and a physical iPhone.
+
+### Phase 5B.2 — Read-only IGDB game details
+
+IGDB search results open authenticated canonical details in the existing fullscreen dialog: cover, background, release date, genres, platforms and overview when available. External IDs remain in the normalized response. Back restores the query, category, results page, scroll and originating focus; obsolete detail reads are canceled. No collection writes, metadata refresh or persistence, migration, Edge Function change, or Steam/Xbox integration.
+
+Local verification: format, lint, strict typecheck, Vitest (51/51), production build and desktop Chromium Playwright (29/29) passed. Two new fixture tests cover canonical detail identity, missing and failed artwork, late responses, errors, history/focus and absence of writes. Existing movie and TV regression scenarios passed. Vite emitted a non-fatal main-chunk size warning (500 kB threshold).
+
+Inspected the Chromium fixture renders at 1440 × 900 and 390 × 844 plus the missing-data fallback. The fullscreen view retains the Obsidian/Crimson/Platinum palette, serif title, visible focus, separate landscape and portrait artwork and full-width mobile overview. Removed the redundant title from the body when the catalog title matches. The approved Gateway references describe the dashboard, not a separate detail concept. Local WebKit remains unavailable because `libicudata.so.74` is missing and was not rerun.
+
+The [roadmap](ROADMAP.md) records the owner's functionality-first decision and the deferred Phase 11 visual overhaul. Pending acceptance: hosted owner detail navigation and artwork, physical iPhone Safari and GitHub CI's iPhone-profile WebKit. Hosted expired-token (401) and valid authenticated non-owner (403) checks remain Phase 10 items.

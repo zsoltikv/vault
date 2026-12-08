@@ -2001,3 +2001,18 @@
   opacity: 0.5;
   cursor: default;
 }
+
+.igdb-detail {
+  overflow-wrap: anywhere;
+}
+.igdb-detail .tmdb-back {
+  min-height: 44px;
+}
+.igdb-detail .tmdb-detail-meta {
+  min-width: 0;
+}
+.igdb-platforms h4 {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 13px;
+}

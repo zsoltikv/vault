@@ -15,6 +15,7 @@ import {
   type SearchPage,
 } from "../../services/tmdb";
 import { captureArtwork, type ArtworkOrigin } from "./SharedArtwork";
+import { IgdbDetailView } from "./IgdbDetailView";
 import { IgdbSearchResults } from "./IgdbSearchResults";
 import { PosterFrame } from "./PosterFrame";
 import { TmdbAttribution } from "./TmdbAttribution";
@@ -28,6 +29,21 @@ import {
 } from "./tmdbCatalog";
 
 const searchDelay = 350;
+
+type CatalogItem = { kind: Kind | "game"; id: number; title: string };
+type CatalogSelection = CatalogItem & { artwork: ArtworkOrigin | null };
+
+function catalogItemFromHistory(state: History["state"]): CatalogItem | null {
+  const item: CatalogItem | undefined = state?.vaultCatalogDetail;
+  return state?.vaultSearch &&
+    item &&
+    (item.kind === "game" || item.kind === "movie" || item.kind === "tv") &&
+    Number.isSafeInteger(item.id) &&
+    item.id > 0 &&
+    typeof item.title === "string"
+    ? item
+    : null;
+}
 
 const categories: { id: SearchCategory; label: string }[] = [
   { id: "all", label: "All" },
@@ -78,12 +94,10 @@ export function SearchModal({
   const [tmdbResults, setTmdbResults] = useState<SearchPage | null>(null);
   const [tmdbLoading, setTmdbLoading] = useState(false);
   const [tmdbError, setTmdbError] = useState<string | null>(null);
-  const [selectedTmdb, setSelectedTmdb] = useState<{
-    kind: Kind;
-    id: number;
-    title: string;
-    artwork: ArtworkOrigin | null;
-  } | null>(null);
+  const [selection, setSelection] = useState<CatalogSelection | null>(() => {
+    const item = catalogItemFromHistory(history.state);
+    return item ? { ...item, artwork: null } : null;
+  });
   const [pendingCardKey, setPendingCardKey] = useState<string | null>(null);
   const [cardFeedback, setCardFeedback] = useState<{
     kind: "status" | "error";
@@ -135,20 +149,17 @@ export function SearchModal({
   useEffect(() => {
     function restore(event: PopStateEvent) {
       backPending.current = false;
-      const key: unknown = event.state?.vaultCatalogDetail;
-      const item = tmdbResults?.results.find(
-        (result) => `${result.kind}-${result.id}` === key,
-      );
-      setSelectedTmdb(item ? { ...item, artwork: null } : null);
+      const item = catalogItemFromHistory(event.state);
+      setSelection(item ? { ...item, artwork: null } : null);
     }
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
-  }, [tmdbResults]);
+  }, []);
 
   useLayoutEffect(() => {
     if (!active) return;
     const target = backTarget.current;
-    if (selectedTmdb) {
+    if (selection) {
       scrollport.current?.scrollTo(0, 0);
       ref.current
         ?.querySelector<HTMLButtonElement>(".tmdb-back")
@@ -159,14 +170,27 @@ export function SearchModal({
         preventScroll: true,
       });
     }
-  }, [active, selectedTmdb]);
+  }, [active, selection]);
+
+  function openCatalogItem(
+    { kind, id, title }: CatalogItem,
+    trigger: HTMLButtonElement,
+  ) {
+    const item = { kind, id, title };
+    backTarget.current = {
+      trigger,
+      scrollTop: scrollport.current?.scrollTop ?? 0,
+    };
+    history.pushState({ vaultSearch: true, vaultCatalogDetail: item }, "");
+    setSelection({ ...item, artwork: captureArtwork(trigger, "poster") });
+  }
 
   function backToResults() {
     if (backPending.current) return;
     if (history.state?.vaultCatalogDetail) {
       backPending.current = true;
       history.back();
-    } else setSelectedTmdb(null);
+    } else setSelection(null);
   }
 
   useEffect(() => {
@@ -237,13 +261,11 @@ export function SearchModal({
   function handleQueryChange(value: string) {
     setQuery(value);
     setPage(1);
-    setSelectedTmdb(null);
   }
 
   function handleCategoryChange(next: SearchCategory) {
     setCategory(next);
     setPage(1);
-    setSelectedTmdb(null);
   }
 
   async function handleQuickAdd(
@@ -290,9 +312,7 @@ export function SearchModal({
       className="search-dialog"
       inert={!active}
       aria-hidden={!active || undefined}
-      aria-label={
-        selectedTmdb ? selectedTmdb.title : "Search archive and catalogs"
-      }
+      aria-label={selection ? selection.title : "Search archive and catalogs"}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -300,7 +320,7 @@ export function SearchModal({
       onKeyDownCapture={(event) => {
         if (event.key === "Escape") {
           event.preventDefault();
-          if (selectedTmdb) backToResults();
+          if (selection) backToResults();
           else onClose();
         }
       }}
@@ -309,35 +329,45 @@ export function SearchModal({
       }}
     >
       <header className="search-mast">
-        <h2>{selectedTmdb ? selectedTmdb.title : "Search your universe"}</h2>
+        <h2>{selection ? selection.title : "Search your universe"}</h2>
         <button aria-label="Close dialog" onClick={onClose}>
           <X aria-hidden="true" />
         </button>
       </header>
       <div ref={scrollport} className="search-scroll">
-        {selectedTmdb && (
-          <div className="search-detail">
-            <TmdbDetailView
-              kind={selectedTmdb.kind}
-              id={selectedTmdb.id}
-              initialTitle={selectedTmdb.title}
-              openingArtwork={selectedTmdb.artwork}
-              entries={entries}
-              seasons={seasons}
-              externalMappings={externalMappings}
-              onRefreshArchive={onRefreshArchive}
-              onRemoved={() => {
-                if (
-                  history.state?.vaultCatalogDetail ===
-                  `${selectedTmdb.kind}-${selectedTmdb.id}`
-                )
-                  backToResults();
-              }}
-              onBack={backToResults}
-            />
+        {active && selection && (
+          <div
+            className="search-detail"
+            key={`${selection.kind}-${selection.id}`}
+          >
+            {selection.kind === "game" ? (
+              <IgdbDetailView
+                id={selection.id}
+                initialTitle={selection.title}
+                openingArtwork={selection.artwork}
+                onBack={backToResults}
+              />
+            ) : (
+              <TmdbDetailView
+                kind={selection.kind}
+                id={selection.id}
+                initialTitle={selection.title}
+                openingArtwork={selection.artwork}
+                entries={entries}
+                seasons={seasons}
+                externalMappings={externalMappings}
+                onRefreshArchive={onRefreshArchive}
+                onRemoved={() => {
+                  const item = catalogItemFromHistory(history.state);
+                  if (item?.kind === selection.kind && item.id === selection.id)
+                    backToResults();
+                }}
+                onBack={backToResults}
+              />
+            )}
           </div>
         )}
-        <div className="search-body" hidden={!!selectedTmdb}>
+        <div className="search-body" hidden={!!selection}>
           <div className="search-controls">
             <div className="search-field">
               <Search aria-hidden="true" />
@@ -489,25 +519,9 @@ export function SearchModal({
                               <button
                                 type="button"
                                 className="tmdb-card-trigger"
-                                onClick={(event) => {
-                                  const trigger = event.currentTarget;
-                                  backTarget.current = {
-                                    trigger,
-                                    scrollTop:
-                                      scrollport.current?.scrollTop ?? 0,
-                                  };
-                                  history.pushState(
-                                    {
-                                      vaultSearch: true,
-                                      vaultCatalogDetail: `${item.kind}-${item.id}`,
-                                    },
-                                    "",
-                                  );
-                                  setSelectedTmdb({
-                                    ...item,
-                                    artwork: captureArtwork(trigger, "poster"),
-                                  });
-                                }}
+                                onClick={(event) =>
+                                  openCatalogItem(item, event.currentTarget)
+                                }
                               >
                                 <div className="tmdb-card-poster">
                                   <PosterFrame
@@ -604,6 +618,9 @@ export function SearchModal({
                 active={active}
                 query={trimmed}
                 delay={searchDelay}
+                onOpen={({ id, title }, trigger) =>
+                  openCatalogItem({ kind: "game", id, title }, trigger)
+                }
               />
             )}
           </div>

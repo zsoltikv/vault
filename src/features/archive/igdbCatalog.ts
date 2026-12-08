@@ -1,4 +1,10 @@
-import { IgdbError, type GameSummary } from "../../services/igdb";
+import { useEffect, useState } from "react";
+import {
+  gameDetails,
+  IgdbError,
+  type GameDetails,
+  type GameSummary,
+} from "../../services/igdb";
 
 export function rankGamePage(
   games: readonly GameSummary[],
@@ -31,4 +37,61 @@ export function gameSearchError(error: unknown): string {
     }
   }
   return "Game search is temporarily unavailable. Try again later.";
+}
+
+type DetailOutcome =
+  | { kind: "ready"; details: GameDetails }
+  | { kind: "unavailable" | "error"; message: string };
+
+export function useGameDetails(id: number) {
+  const [result, setResult] = useState<{
+    id: number;
+    outcome: DetailOutcome;
+  } | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    function settle(outcome: DetailOutcome) {
+      if (!controller.signal.aborted) setResult({ id, outcome });
+    }
+
+    gameDetails(id, controller.signal).then(
+      (details) => {
+        if (details.id === id) settle({ kind: "ready", details });
+        else
+          settle({
+            kind: "error",
+            message:
+              "IGDB returned a different game. Return to results and try again.",
+          });
+      },
+      (error: unknown) => {
+        if (error instanceof IgdbError && error.status === 404) {
+          settle({
+            kind: "unavailable",
+            message: "This game is no longer available in the IGDB catalog.",
+          });
+        } else {
+          settle({ kind: "error", message: gameDetailError(error) });
+        }
+      },
+    );
+    return () => controller.abort();
+  }, [id]);
+
+  return result?.id === id ? result.outcome : null;
+}
+
+function gameDetailError(error: unknown): string {
+  if (error instanceof IgdbError) {
+    switch (error.status) {
+      case 401:
+        return "Your session has expired. Sign in again to view game details.";
+      case 403:
+        return "Owner authorization is required to view game details.";
+      case 429:
+        return gameSearchError(error);
+    }
+  }
+  return "Game details are temporarily unavailable. Try again later.";
 }

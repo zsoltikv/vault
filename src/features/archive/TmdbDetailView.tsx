@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, Check, Plus, RefreshCw } from "lucide-react";
 import type {
   ExternalIdentifierRow,
@@ -8,7 +8,6 @@ import type { Entry } from "../../services/database";
 import {
   addMedia,
   CatalogError,
-  imageUrl,
   mediaDetails,
   refreshMedia,
   setSeasonWatched,
@@ -18,7 +17,8 @@ import {
 } from "../../services/tmdb";
 import { MediaArchiveActions } from "./MediaArchiveActions";
 import { PosterFrame } from "./PosterFrame";
-import { SharedArtwork, type ArtworkOrigin } from "./SharedArtwork";
+import { DetailArtwork } from "./DetailArtwork";
+import type { ArtworkOrigin } from "./SharedArtwork";
 import { TmdbAttribution } from "./TmdbAttribution";
 import {
   catalogErrorMessage,
@@ -55,7 +55,6 @@ export function TmdbDetailView({
   const [details, setDetails] = useState<Details | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [backdropFailed, setBackdropFailed] = useState(false);
 
   const [adding, setAdding] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -64,15 +63,12 @@ export function TmdbDetailView({
     kind: "status" | "error";
     text: string;
   } | null>(null);
-  const backdropRef = useRef<HTMLDivElement>(null);
-  const posterRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setError(null);
     setDetails(null);
-    setBackdropFailed(false);
     setActionFeedback(null);
 
     mediaDetails(kind, id, controller.signal)
@@ -93,8 +89,6 @@ export function TmdbDetailView({
   }, [kind, id]);
 
   const archiveMatch = findArchiveMatch(entries, externalMappings, kind, id);
-  const backdropUrl =
-    details && !backdropFailed ? imageUrl(details.backdrop, "w780") : null;
 
   async function handleAdd(
     status: "Watchlist" | "Watched" | "Watching" | "Completed",
@@ -234,156 +228,124 @@ export function TmdbDetailView({
 
       {!loading && !error && details && (
         <>
-          {backdropUrl && (
-            <div ref={backdropRef} className="tmdb-backdrop" aria-hidden="true">
-              <img
-                src={backdropUrl}
-                alt=""
-                onError={() => setBackdropFailed(true)}
-              />
-            </div>
-          )}
-
-          <div className="tmdb-detail-layout">
-            <div ref={posterRef} className="tmdb-detail-poster">
-              <PosterFrame
-                key={details.poster ?? ""}
-                path={details.poster}
-                title={details.title}
-                kind={details.kind}
-                size="w500"
-              />
-            </div>
-
-            <div className="tmdb-detail-meta">
-              <div className="tmdb-detail-badges">
-                <span className="archive-label">
-                  {details.kind === "movie" ? "Movie" : "TV Show"}
+          <DetailArtwork
+            kind={details.kind}
+            title={details.title}
+            poster={details.poster}
+            backdrop={details.backdrop}
+            openingArtwork={openingArtwork}
+          >
+            <div className="tmdb-detail-badges">
+              <span className="archive-label">
+                {details.kind === "movie" ? "Movie" : "TV Show"}
+              </span>
+              {archiveMatch && (
+                <span className="archive-badge">
+                  In archive · {archiveMatch.status}
                 </span>
-                {archiveMatch && (
-                  <span className="archive-badge">
-                    In archive · {archiveMatch.status}
-                  </span>
-                )}
-              </div>
-
-              {(onBack || details.title !== initialTitle) && (
-                <h3 className="tmdb-detail-title">{details.title}</h3>
               )}
-              {details.originalTitle &&
-                details.originalTitle !== details.title && (
-                  <p className="tmdb-original-title">{details.originalTitle}</p>
-                )}
+            </div>
 
-              <div className="tmdb-facts">
-                {details.date ? (
-                  <span>{details.date}</span>
-                ) : details.year ? (
-                  <span>{details.year}</span>
-                ) : null}
-                {details.runtime !== null && <span>{details.runtime} min</span>}
-              </div>
-
-              {details.genres.length > 0 && (
-                <ul className="tmdb-genres" aria-label="Genres">
-                  {details.genres.map((g) => (
-                    <li key={g.id}>{g.name}</li>
-                  ))}
-                </ul>
+            {(onBack || details.title !== initialTitle) && (
+              <h3 className="tmdb-detail-title">{details.title}</h3>
+            )}
+            {details.originalTitle &&
+              details.originalTitle !== details.title && (
+                <p className="tmdb-original-title">{details.originalTitle}</p>
               )}
 
-              <p className="tmdb-overview">
-                {details.overview || "No overview available."}
-              </p>
+            <div className="tmdb-facts">
+              {details.date ? (
+                <span>{details.date}</span>
+              ) : details.year ? (
+                <span>{details.year}</span>
+              ) : null}
+              {details.runtime !== null && <span>{details.runtime} min</span>}
+            </div>
 
-              <div className="tmdb-movie-controls">
-                {!archiveMatch ? (
-                  <div className="movie-add-row">
-                    {details.kind === "movie" ? (
-                      <>
-                        <button
-                          type="button"
-                          disabled={adding !== null}
-                          onClick={() => void handleAdd("Watchlist")}
-                        >
-                          <Plus size={14} />{" "}
-                          {adding === "Watchlist"
-                            ? "Adding…"
-                            : "Add to Watchlist"}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={adding !== null}
-                          onClick={() => void handleAdd("Watched")}
-                        >
-                          <Check size={14} />{" "}
-                          {adding === "Watched" ? "Saving…" : "Mark as Watched"}
-                        </button>
-                      </>
-                    ) : (
-                      tvStatuses.map((status) => (
-                        <button
-                          key={status}
-                          type="button"
-                          disabled={adding !== null}
-                          onClick={() => void handleAdd(status)}
-                        >
-                          <Plus size={14} />{" "}
-                          {adding === status ? "Saving…" : `Add to ${status}`}
-                        </button>
-                      ))
-                    )}
-                  </div>
-                ) : archiveMatch.kind !== "game" ? (
-                  <MediaArchiveActions
-                    entry={archiveMatch}
-                    onRefreshArchive={onRefreshArchive}
-                    onRemoved={onRemoved}
-                    secondaryAction={
+            {details.genres.length > 0 && (
+              <ul className="tmdb-genres" aria-label="Genres">
+                {details.genres.map((g) => (
+                  <li key={g.id}>{g.name}</li>
+                ))}
+              </ul>
+            )}
+
+            <p className="tmdb-overview">
+              {details.overview || "No overview available."}
+            </p>
+
+            <div className="tmdb-movie-controls">
+              {!archiveMatch ? (
+                <div className="movie-add-row">
+                  {details.kind === "movie" ? (
+                    <>
                       <button
                         type="button"
-                        className="tmdb-refresh-btn"
-                        disabled={refreshing}
-                        onClick={() => void handleRefreshMetadata()}
+                        disabled={adding !== null}
+                        onClick={() => void handleAdd("Watchlist")}
                       >
-                        <RefreshCw size={13} />{" "}
-                        {refreshing ? "Refreshing…" : "Refresh metadata"}
+                        <Plus size={14} />{" "}
+                        {adding === "Watchlist"
+                          ? "Adding…"
+                          : "Add to Watchlist"}
                       </button>
-                    }
-                  />
-                ) : null}
+                      <button
+                        type="button"
+                        disabled={adding !== null}
+                        onClick={() => void handleAdd("Watched")}
+                      >
+                        <Check size={14} />{" "}
+                        {adding === "Watched" ? "Saving…" : "Mark as Watched"}
+                      </button>
+                    </>
+                  ) : (
+                    tvStatuses.map((status) => (
+                      <button
+                        key={status}
+                        type="button"
+                        disabled={adding !== null}
+                        onClick={() => void handleAdd(status)}
+                      >
+                        <Plus size={14} />{" "}
+                        {adding === status ? "Saving…" : `Add to ${status}`}
+                      </button>
+                    ))
+                  )}
+                </div>
+              ) : archiveMatch.kind !== "game" ? (
+                <MediaArchiveActions
+                  entry={archiveMatch}
+                  onRefreshArchive={onRefreshArchive}
+                  onRemoved={onRemoved}
+                  secondaryAction={
+                    <button
+                      type="button"
+                      className="tmdb-refresh-btn"
+                      disabled={refreshing}
+                      onClick={() => void handleRefreshMetadata()}
+                    >
+                      <RefreshCw size={13} />{" "}
+                      {refreshing ? "Refreshing…" : "Refresh metadata"}
+                    </button>
+                  }
+                />
+              ) : null}
 
-                {actionFeedback && (
-                  <p
-                    className={
-                      actionFeedback.kind === "error"
-                        ? "tmdb-state error"
-                        : "tmdb-state success"
-                    }
-                    role={actionFeedback.kind === "error" ? "alert" : "status"}
-                  >
-                    {actionFeedback.text}
-                  </p>
-                )}
-              </div>
+              {actionFeedback && (
+                <p
+                  className={
+                    actionFeedback.kind === "error"
+                      ? "tmdb-state error"
+                      : "tmdb-state success"
+                  }
+                  role={actionFeedback.kind === "error" ? "alert" : "status"}
+                >
+                  {actionFeedback.text}
+                </p>
+              )}
             </div>
-          </div>
-
-          {openingArtwork && (
-            <SharedArtwork
-              origin={openingArtwork}
-              targetRef={
-                openingArtwork.role === "poster" || !backdropUrl
-                  ? posterRef
-                  : backdropRef
-              }
-              targetUrl={
-                openingArtwork.role === "poster"
-                  ? imageUrl(details.poster, "w500")
-                  : backdropUrl
-              }
-            />
-          )}
+          </DetailArtwork>
 
           {details.kind === "tv" && seasonSummary && (
             <section className="tmdb-seasons">

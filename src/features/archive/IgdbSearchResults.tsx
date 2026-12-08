@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
-import { searchGames, type GameSearchPage } from "../../services/igdb";
+import {
+  searchGames,
+  type GameSearchPage,
+  type GameSummary,
+} from "../../services/igdb";
 import { gameSearchError, rankGamePage } from "./igdbCatalog";
 import { PosterFrame } from "./PosterFrame";
 
@@ -10,10 +14,12 @@ export function IgdbSearchResults({
   active,
   query,
   delay,
+  onOpen,
 }: {
   active: boolean;
   query: string;
   delay: number;
+  onOpen: (game: GameSummary, trigger: HTMLButtonElement) => void;
 }) {
   const [page, setPage] = useState(1);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -22,7 +28,7 @@ export function IgdbSearchResults({
   const loading = !!query && !settled;
 
   useEffect(() => {
-    if (!active || !query) return;
+    if (!active || !query || settled) return;
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
@@ -41,7 +47,7 @@ export function IgdbSearchResults({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [active, delay, query, page]);
+  }, [active, delay, query, page, settled]);
 
   return (
     <section className="search-section" aria-label="IGDB Catalog">
@@ -81,15 +87,26 @@ export function IgdbSearchResults({
         >
           {rankGamePage(data.results, query).map((game) => (
             <div key={game.id} className="tmdb-card" role="listitem">
-              <div className="tmdb-card-poster">
-                <PosterFrame kind="game" path={game.cover} title={game.title} />
-              </div>
-              <div className="tmdb-card-info">
-                <span className="tmdb-card-kind">
-                  {game.releasedAt?.slice(0, 4) ?? "Year unknown"}
-                </span>
-                <strong>{game.title}</strong>
-              </div>
+              <button
+                type="button"
+                className="tmdb-card-trigger"
+                aria-label={`${game.title} · ${game.releasedAt?.slice(0, 4) ?? "Year unknown"}`}
+                onClick={(event) => onOpen(game, event.currentTarget)}
+              >
+                <div className="tmdb-card-poster">
+                  <PosterFrame
+                    kind="game"
+                    path={game.cover}
+                    title={game.title}
+                  />
+                </div>
+                <div className="tmdb-card-info">
+                  <span className="tmdb-card-kind">
+                    {game.releasedAt?.slice(0, 4) ?? "Year unknown"}
+                  </span>
+                  <strong>{game.title}</strong>
+                </div>
+              </button>
             </div>
           ))}
         </div>

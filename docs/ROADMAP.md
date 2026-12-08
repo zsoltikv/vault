@@ -4,9 +4,16 @@
 2. **Private core:** owner-approved Supabase/GitHub configuration, database migrations, RLS denial tests, session recovery and account states. Confirm restored data after clearing Safari storage.
 3. **Cinematic workspace:** responsive dashboard, local archive search, filtered collections, read-only media and season details, and reduced-motion design system.
 4. **Film and TV:** TMDB adapter, attribution, global search foundation, movie statuses and season-level TV progress.
-5. **Games:** IGDB adapter, catalogs and status tracking, safe repeatable Steam imports. Evaluate Xbox separately; no speculative integration.
-6. **Personal workspace:** dashboard, global search across types, sync settings and validated backup round trips.
-7. **Finishing:** PWA installation, immersive motion, responsive navigation, accessibility/performance checks and real iPhone validation.
+5. **Games:** 5A establishes independent collection identities and the IGDB backend. 5B completes the IGDB frontend and manual game collection management.
+6. **Steam:** Independent integration and synchronization.
+7. **Xbox:** Independent integration, subject to technical feasibility.
+8. **PWA and iPhone:** Installation and native Safari experience.
+9. **Backup and restore:** Validated archive round trips.
+10. **Audit:** Security and functional acceptance, plus pre-overhaul codebase cleanup.
+11. **Creative Rebirth:** Explore distinct concepts and working interactive prototypes from the owner's seven saved references before choosing the final visual identity and frontend overhaul.
+12. **Final acceptance:** Final cleanup, performance optimization and regression testing.
+
+Finish functional development first. The current appearance is provisional: use the existing design system and prioritize usability, accessibility and stability. Phase 11 is not bound to the current identity, palette, layout or Image Gateway; it must preserve functionality, data, security and iPhone usability.
 
 At each phase, verify the production path, record limitations, update progress, commit and push. No new accounts, real secrets or backend deployment in Phase 1.
 
@@ -54,8 +61,8 @@ The owner confirmed both migrations were applied and the IGDB Edge Function is a
 
 ### Phase 5B — Games frontend
 
-- **5B.1 — IGDB search (complete):** the fullscreen search shows IGDB in All and Games. The catalog is read-only, with independent pagination and exact-title ranking within the returned page only. Movie and TV flows are unchanged.
-- **5B.2 — Game details:** not started.
+- **5B.1 — IGDB search (complete):** the fullscreen search shows IGDB in All and Games. The catalog is read-only, with independent pagination and exact-title ranking within the returned page only. The owner confirmed hosted desktop and physical iPhone search.
+- **5B.2 — Game details:** implemented as a read-only catalog view with canonical IGDB IDs. Hosted owner and physical iPhone detail acceptance remain pending.
 - **5B.3 — Game collection writes and statuses:** not started.
 - **5B.4 — Dashboard integration:** not started.
 

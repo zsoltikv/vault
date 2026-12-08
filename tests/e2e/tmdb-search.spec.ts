@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import type { GameSummary } from "../../src/services/igdb";
 
 const base = "http://127.0.0.1:4174/vault/";
 
@@ -749,4 +750,289 @@ test("IGDB search shows loading and isolated errors, and ignores obsolete lookup
   await expect(games.getByRole("alert")).toContainText(
     "Game search is temporarily unavailable",
   );
+});
+
+test("IGDB details use canonical artwork and restore the paged search without writing", async ({
+  page,
+  context,
+}, info) => {
+  await setupArchive(context);
+  const title = "Aster Vale";
+  const detail = {
+    id: 713,
+    title,
+    releasedAt: "2001-02-03",
+    cover: "co_canonical",
+    artwork: "ar_canonical",
+    overview:
+      "Chart a route through the abandoned observatories of Aster Vale.",
+    genres: ["Adventure", "Puzzle"],
+    platforms: ["PC", "Nintendo Switch"],
+    externalGames: [{ sourceId: 1, uid: "fixture-store-id" }],
+  };
+  const searches: string[] = [];
+  const details: string[] = [];
+  const writes: string[] = [];
+  page.on("request", (request) => {
+    const { hostname, pathname, searchParams } = new URL(request.url());
+    if (hostname !== "fixture.supabase.co") return;
+    if (
+      ["POST", "PUT", "PATCH", "DELETE"].includes(request.method()) &&
+      ((pathname.startsWith("/rest/v1/") &&
+        !pathname.endsWith("/is_vault_owner")) ||
+        pathname.startsWith("/functions/v1/"))
+    )
+      writes.push(pathname);
+    if (!pathname.endsWith("/igdb")) return;
+    if (searchParams.get("op") === "details")
+      details.push(searchParams.get("id")!);
+    if (searchParams.get("op") === "search")
+      searches.push(searchParams.get("page")!);
+  });
+  await context.route("https://images.igdb.com/**", (route) =>
+    route.fulfill({
+      contentType: "image/svg+xml",
+      body: route.request().url().includes("/t_720p/")
+        ? '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300"><rect width="720" height="300" fill="#242b37"/><circle cx="480" cy="122" r="95" fill="#ad886d"/><path d="M0 248l138-95 122 39 150 56 160-100 150 97v55H0Z" fill="#111922"/></svg>'
+        : '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300"><rect width="200" height="300" fill="#28343d"/><circle cx="115" cy="125" r="64" fill="#a9867f"/><path d="M0 247l75-54 125 47v60H0Z" fill="#101821"/></svg>',
+    }),
+  );
+  await context.route("**/functions/v1/igdb?**", (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get("op") === "details")
+      return route.fulfill({
+        status: params.get("id") === "713" ? 200 : 404,
+        json: detail,
+      });
+    const number = Number(params.get("page"));
+    const results: GameSummary[] = Array.from({ length: 10 }, (_, index) => ({
+      id: number * 100 + index,
+      title: `Fixture game ${index + 1}`,
+      releasedAt: null,
+      cover: null,
+    }));
+    if (number === 2) results.push({ ...detail, cover: "co_search" });
+    return route.fulfill({
+      json: { page: number, hasMore: number === 1, results },
+    });
+  });
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await login(page);
+  const trigger = page.getByRole("button", {
+    name: "Search collection",
+    exact: true,
+  });
+  await trigger.click();
+  const dialog = page.getByRole("dialog");
+  const input = dialog.getByRole("searchbox");
+  const category = dialog.getByRole("button", { name: "Games", exact: true });
+  await category.click();
+  await input.fill("Observatory");
+  await dialog.getByRole("button", { name: "More games" }).click();
+  const card = dialog.getByRole("button", { name: "Aster Vale · 2001" });
+  await card.scrollIntoViewIfNeeded();
+  await card.focus();
+  const scroller = dialog.locator(".search-scroll");
+  const scroll = await scroller.evaluate((el) => el.scrollTop);
+  expect(scroll).toBeGreaterThan(0);
+  await page.keyboard.press("Enter");
+  const back = dialog.getByRole("button", { name: "Back to results" });
+  await expect(back).toBeFocused();
+  await expect(dialog.getByRole("heading", { name: title })).toHaveCount(1);
+  await expect(dialog.locator("time")).toHaveAttribute(
+    "datetime",
+    detail.releasedAt,
+  );
+  await expect(dialog.getByText(detail.overview)).toBeVisible();
+  await expect(
+    dialog.getByRole("list", { name: "Genres" }).getByRole("listitem"),
+  ).toHaveText(detail.genres);
+  await expect(
+    dialog.getByRole("list", { name: "Platforms" }).getByRole("listitem"),
+  ).toHaveText(detail.platforms);
+  await expect(dialog.getByText("fixture-store-id")).toHaveCount(0);
+  await expect(dialog.getByRole("button")).toHaveCount(2);
+  const cover = dialog.getByRole("img", { name: "Aster Vale poster" });
+  await expect(cover).toHaveAttribute("src", /t_cover_big\/co_canonical\.jpg$/);
+  const backdrop = dialog.locator(".tmdb-backdrop img");
+  await expect(backdrop).toHaveAttribute("src", /t_720p\/ar_canonical\.jpg$/);
+  for (const artwork of [cover, backdrop]) {
+    await expect
+      .poll(() => artwork.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
+  }
+  await expect(dialog.locator(".artwork-flight")).toHaveCount(0);
+  expect(details).toEqual(["713"]);
+
+  await page.goBack();
+  await expect(card).toBeFocused();
+  await expect(input).toHaveValue("Observatory");
+  await expect(category).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByText("Page 2", { exact: true })).toBeVisible();
+  await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(scroll);
+  await page.goForward();
+  await expect(back).toBeFocused();
+  await expect(cover).toBeVisible();
+  const originalViewport = page.viewportSize()!;
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(
+      dialog.getByRole("button", { name: "Close dialog" }),
+    ).toBeInViewport();
+    expect(
+      await scroller.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+    await page.screenshot({
+      path: info.outputPath(`igdb-details-${width}x${height}.png`),
+    });
+  }
+  await page.setViewportSize(originalViewport);
+  await page.keyboard.press("Escape");
+  await expect(card).toBeFocused();
+  await card.press("Space");
+  await expect(back).toBeFocused();
+  await back.click();
+  await expect(card).toBeFocused();
+  await card.press("Enter");
+  await dialog.getByRole("button", { name: "Close dialog" }).click();
+  await expect(trigger).toBeFocused();
+  expect(searches).toEqual(["1", "2"]);
+  expect(writes).toEqual([]);
+});
+
+test("IGDB details ignore obsolete requests and distinguish missing metadata and failures", async ({
+  context,
+  page,
+}, info) => {
+  await setupArchive(context);
+  const cases = [
+    { id: 1, title: "Slow game" },
+    { id: 2, title: "Sparse game" },
+    { id: 3, title: "Broken artwork" },
+    { id: 4, title: "Unavailable game" },
+    { id: 5, title: "Expired session" },
+    { id: 6, title: "Access denied" },
+    { id: 7, title: "Rate limited" },
+    { id: 8, title: "Network failure" },
+    { id: 9, title: "Wrong ID" },
+  ];
+  let unblock!: () => void;
+  let completed!: () => void;
+  const slow = new Promise<void>((resolve) => {
+    unblock = resolve;
+  });
+  const slowCompleted = new Promise<void>((resolve) => {
+    completed = resolve;
+  });
+  await context.route("https://images.igdb.com/**", (route) => route.abort());
+  await context.route("**/functions/v1/igdb?**", async (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const empty = { releasedAt: null, cover: null };
+    if (params.get("op") === "search")
+      return route.fulfill({
+        json: {
+          page: 1,
+          hasMore: false,
+          results: cases.map((game) => ({ ...game, ...empty })),
+        },
+      });
+    const id = Number(params.get("id"));
+    const data = {
+      ...cases[id - 1],
+      ...empty,
+      overview: null,
+      artwork: null,
+      genres: [],
+      platforms: [],
+      externalGames: [],
+    };
+    if (id === 1) {
+      await slow;
+      await route
+        .fulfill({ json: { ...data, title: "Obsolete detail" } })
+        .catch(() => undefined);
+      completed();
+      return;
+    }
+    const status = (
+      { 4: 404, 5: 401, 6: 403, 7: 429 } as Record<number, number>
+    )[id];
+    if (status)
+      return route.fulfill({
+        status,
+        headers: {
+          "retry-after": "9",
+          "access-control-expose-headers": "retry-after",
+        },
+        json: { error: "fixture" },
+      });
+    if (id === 8) return route.abort("failed");
+    return route.fulfill({
+      json:
+        id === 3
+          ? { ...data, cover: "co_broken", artwork: "ar_broken" }
+          : id === 9
+            ? { ...data, id: 99 }
+            : data,
+    });
+  });
+  await login(page);
+  await page
+    .getByRole("button", { name: "Search collection", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("searchbox").fill("fixture");
+  const select = (name: string) =>
+    dialog.getByRole("button", { name: name + " · Year unknown" });
+  const requested = page.waitForRequest((req) =>
+    req.url().includes("igdb?op=details&id=1"),
+  );
+  await select("Slow game").click();
+  await requested;
+  await expect(dialog.getByRole("status")).toContainText(
+    "Loading IGDB details for Slow game",
+  );
+  const aborted = page.waitForEvent("requestfailed", (req) =>
+    req.url().includes("igdb?op=details&id=1"),
+  );
+  const back = dialog.getByRole("button", { name: "Back to results" });
+  await back.click();
+  await select("Sparse game").click();
+  await expect(dialog.getByText("No overview available.")).toBeVisible();
+  await aborted;
+  unblock();
+  await slowCompleted;
+  await expect(dialog.getByText("Obsolete detail")).toHaveCount(0);
+  await expect(dialog.locator(".search-detail .poster-fallback")).toBeVisible();
+  await expect(dialog.locator("time, .tmdb-backdrop")).toHaveCount(0);
+  await expect(
+    dialog.getByRole("list", { name: /genres|platforms/i }),
+  ).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("igdb-details-sparse.png") });
+  await back.click();
+  await select("Broken artwork").click();
+  await expect(dialog.locator(".search-detail .poster-fallback")).toBeVisible();
+  await expect(dialog.locator(".tmdb-backdrop")).toHaveCount(0);
+  await back.click();
+  await select("Unavailable game").click();
+  await expect(dialog.getByRole("status")).toHaveText(
+    "This game is no longer available in the IGDB catalog.",
+  );
+  await back.click();
+  for (const [name, message] of [
+    ["Expired session", "Sign in again"],
+    ["Access denied", "Owner authorization is required"],
+    ["Rate limited", "Try again in 9s."],
+    ["Network failure", "Game details are temporarily unavailable"],
+    ["Wrong ID", "IGDB returned a different game"],
+  ] as const) {
+    await select(name).click();
+    await expect(dialog.getByRole("alert")).toContainText(message);
+    await back.click();
+    await expect(select(name)).toBeFocused();
+  }
 });
