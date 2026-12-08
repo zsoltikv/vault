@@ -43,6 +43,7 @@ function fixture() {
   const state = {
     manual: undefined as ReturnType<typeof entry> | undefined,
     saved: false,
+    includePlatformRows: false,
     catalogOffline: false,
     fail: "",
     adds: 0,
@@ -112,7 +113,10 @@ function fixture() {
             });
           return route.fulfill({
             json: [...platformEntries, state.manual].filter(
-              (record) => record?.collection_context === "manual",
+              (record) =>
+                record &&
+                (state.includePlatformRows ||
+                  record.collection_context === "manual"),
             ),
           });
         }
@@ -212,6 +216,11 @@ const addButton = (page: Page) =>
 const gameCard = (page: Page) =>
   page.getByRole("main").getByRole("button", { name: new RegExp(game.title) });
 
+const gameStatus = (page: Page, name: string) =>
+  page
+    .getByRole("group", { name: "Game status" })
+    .getByRole("button", { name, exact: true });
+
 async function openCatalogGame(page: Page) {
   await gamesNav(page).click();
   await page.getByRole("button", { name: "Search collection" }).click();
@@ -255,9 +264,10 @@ test("adds one manual copy, restores it after reload and fresh sign-in, and mana
   } finally {
     finishAdd();
   }
-  await expect(
-    page.getByRole("button", { name: "Backlog", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
+  await expect(gameStatus(page, "Backlog")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await page.getByRole("button", { name: "Back to results" }).press("Enter");
   await expect(page.getByRole("searchbox")).toHaveValue("Observatory");
   const search = page.getByRole("dialog");
@@ -276,7 +286,7 @@ test("adds one manual copy, restores it after reload and fresh sign-in, and mana
   await gameCard(page).click();
   await expect(page.getByText(game.overview!)).toBeVisible();
   for (const status of ["Playing", "Completed", "Wishlist", "Backlog"]) {
-    const button = page.getByRole("button", { name: status, exact: true });
+    const button = gameStatus(page, status);
     await button.click();
     await expect(button).toHaveAttribute("aria-pressed", "true");
   }
@@ -379,12 +389,12 @@ test("handles failed metadata, writes, and a duplicate from another client", asy
   await expect(page.getByRole("alert")).toContainText(
     "already in My Collection",
   );
-  const backlog = page.getByRole("button", { name: "Backlog", exact: true });
+  const backlog = gameStatus(page, "Backlog");
   await expect(backlog).toHaveAttribute("aria-pressed", "true");
   expect(state.refreshes).toBe(2);
 
   state.fail = "update";
-  await page.getByRole("button", { name: "Playing", exact: true }).click();
+  await gameStatus(page, "Playing").click();
   await expect(
     page.getByText("Could not confirm the change to My Collection. Try again."),
   ).toBeVisible();
@@ -405,23 +415,130 @@ test("handles failed metadata, writes, and a duplicate from another client", asy
   await expect(
     page.getByText("Saved IGDB metadata is unavailable."),
   ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Backlog", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
+  await expect(gameStatus(page, "Backlog")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await expect(
     page.getByRole("dialog").locator(".poster-fallback"),
   ).toBeVisible();
 
   state.fail = "reload";
-  await page.getByRole("button", { name: "Playing", exact: true }).click();
+  await gameStatus(page, "Playing").click();
   await expect(page.getByRole("alert")).toContainText(
     "could not be reloaded after saving",
   );
   expect(state.manual?.status).toBe("Playing");
   state.fail = "";
   await page.getByRole("button", { name: "Reload My Collection" }).click();
-  await expect(
-    page.getByRole("button", { name: "Playing", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
+  await expect(gameStatus(page, "Playing")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   expect(state.updates).toBe(2);
+});
+
+test("projects only manual games into dashboard queues and preserves keyboard detail navigation", async ({
+  page,
+  context,
+}, info) => {
+  const { state, connect } = fixture();
+  state.includePlatformRows = true;
+  await connect(context);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await signIn(page);
+  const recent = page.locator(".queue-recent");
+  const playing = page.locator(".queue-playing");
+  const wishlist = page.locator(".queue-wishlist");
+  const summary = page.getByRole("region", {
+    name: "Game statuses",
+  });
+  await expect(page.getByRole("link", { name: "0 Games" })).toBeVisible();
+  await expect(recent).toContainText("Your archive is empty");
+  await expect(summary).toContainText(
+    "Wishlist: 0 · Backlog: 0 · Playing: 0 · Completed: 0",
+  );
+
+  await openCatalogGame(page);
+  await page.getByLabel("Initial status").selectOption("Wishlist");
+  await addButton(page).click();
+  await expect(
+    page.getByText("In My Collection", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Close dialog" }).click();
+  await page.getByRole("link", { name: "Dashboard" }).click();
+  await expect(
+    page.getByRole("link", { name: "1 Game", exact: true }),
+  ).toBeVisible();
+  await expect(summary).toContainText(
+    "Wishlist: 1 · Backlog: 0 · Playing: 0 · Completed: 0",
+  );
+  const saved = recent.getByRole("button", { name: /Synthetic Observatory/ });
+  await expect(saved).toHaveCount(1);
+  await expect(wishlist).toContainText(game.title);
+  await expect(playing).toContainText("No titles in this queue.");
+  const catalogReads = state.catalogReads;
+  await saved.press("Enter");
+  await expect(page.getByText(game.overview!)).toBeVisible();
+  await expect(
+    page.getByRole("dialog").locator('img[src*="fixture_cover"]'),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Playing", exact: true }).click();
+  await expect(
+    page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Playing", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.goBack();
+  await expect(saved).toBeFocused();
+  await expect(summary).toContainText(
+    "Wishlist: 0 · Backlog: 0 · Playing: 1 · Completed: 0",
+  );
+  await expect(playing).toContainText(game.title);
+  await expect(wishlist).toContainText("No titles in this queue.");
+
+  if (info.project.name === "desktop") {
+    for (const [width, height] of [
+      [1440, 900],
+      [390, 844],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+        .toBe(width);
+      await page.screenshot({
+        path: info.outputPath(`manual-dashboard-${width}.png`),
+        fullPage: true,
+      });
+    }
+  }
+
+  await gamesNav(page).click();
+  const filters = page.getByRole("group", { name: "Filter titles" });
+  for (const status of ["Wishlist", "Backlog", "Completed", "Playing", "All"]) {
+    await filters
+      .getByRole("button", { name: status, exact: true })
+      .press("Enter");
+    await expect(gameCard(page)).toHaveCount(
+      status === "Playing" || status === "All" ? 1 : 0,
+    );
+  }
+  await filters
+    .getByRole("button", { name: "Playing", exact: true })
+    .press("Enter");
+  await gameCard(page).press("Enter");
+  await expect(page.getByText(game.overview!)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(gameCard(page)).toBeFocused();
+  await expect(
+    filters.getByRole("button", { name: "Playing" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await gameCard(page).press("Enter");
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await page.getByRole("button", { name: "Confirm removal" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("link", { name: "Dashboard" }).click();
+  await expect(page.getByRole("link", { name: "0 Games" })).toBeVisible();
+  await expect(recent).toContainText("Your archive is empty");
+  expect(state.catalogReads).toBe(catalogReads);
 });

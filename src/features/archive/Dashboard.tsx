@@ -1,7 +1,8 @@
 import { ImageGateway } from "./gateway/ImageGateway";
 import { useState } from "react";
 import { ArrowRight, Search } from "lucide-react";
-import type { TmdbMetadataRow } from "../../services/collection";
+import type { GameDetails } from "../../services/igdb";
+import { gameStatuses, type TmdbMetadataRow } from "../../services/collection";
 import type { Entry } from "../../services/database";
 import { imageUrl } from "../../services/tmdb";
 import { PosterFrame } from "./PosterFrame";
@@ -33,11 +34,13 @@ function FeatureArtwork({ path }: { path: string | null | undefined }) {
 export function Dashboard({
   entries,
   metadata,
+  gamesByEntry,
   open,
   openSearch,
 }: {
   entries: Entry[];
   metadata: TmdbMetadataRow[];
+  gamesByEntry: Map<string, GameDetails | undefined>;
   open: (entry: Entry, trigger: HTMLButtonElement) => void;
   openSearch: (trigger: HTMLButtonElement) => void;
 }) {
@@ -48,10 +51,13 @@ export function Dashboard({
   const featured = watching[0];
   const featuredRecord = featured && records.get(featured.id);
   const artwork = featuredRecord?.backdrop_path ?? featuredRecord?.poster_path;
+  const games = entries.filter((entry) => entry.kind === "game");
+  const gamesByStatus = (status: string) =>
+    games.filter((entry) => entry.status === status);
   const counts = {
     movie: entries.filter((entry) => entry.kind === "movie").length,
     tv: entries.filter((entry) => entry.kind === "tv").length,
-    game: entries.filter((entry) => entry.kind === "game").length,
+    game: games.length,
   };
   const queues = [
     {
@@ -71,23 +77,27 @@ export function Dashboard({
     {
       id: "playing",
       title: "Currently playing",
-      items: entries.filter(
-        (entry) => entry.kind === "game" && entry.status === "Playing",
-      ),
+      items: gamesByStatus("Playing"),
+      href: "#game",
+    },
+    {
+      id: "wishlist",
+      title: "Game wishlist",
+      items: gamesByStatus("Wishlist"),
       href: "#game",
     },
     {
       id: "backlog",
       title: "Game backlog",
-      items: entries.filter(
-        (entry) => entry.kind === "game" && entry.status === "Backlog",
-      ),
+      items: gamesByStatus("Backlog"),
       href: "#game",
     },
   ];
   function row(entry: Entry, showArtwork: boolean) {
     const record = records.get(entry.id);
-    const year = record?.release_date?.slice(0, 4);
+    const game = gamesByEntry.get(entry.id);
+    const path = game?.cover ?? record?.poster_path ?? null;
+    const year = (game?.releasedAt ?? record?.release_date)?.slice(0, 4);
     return (
       <button
         key={entry.id}
@@ -95,11 +105,11 @@ export function Dashboard({
         data-artwork-role="preview"
         onClick={(event) => open(entry, event.currentTarget)}
       >
-        {showArtwork && entry.kind !== "game" && record && (
+        {showArtwork && (entry.kind === "game" || record) && (
           <span className="editorial-art">
             <PosterFrame
-              key={record.poster_path}
-              path={record.poster_path}
+              key={path}
+              path={path}
               title={entry.title}
               kind={entry.kind}
               size="w185"
@@ -194,6 +204,16 @@ export function Dashboard({
               </div>
             </section>
           ))}
+          <section aria-labelledby="game-status-summary">
+            <h2 id="game-status-summary">
+              <a href="#game">Game statuses</a>
+            </h2>
+            <p className="quiet">
+              {gameStatuses
+                .map((status) => `${status}: ${gamesByStatus(status).length}`)
+                .join(" · ")}
+            </p>
+          </section>
         </div>
       </div>
     </div>

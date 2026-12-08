@@ -818,7 +818,7 @@ test("empty dashboard keeps the static gateway and plural zero counts", async ({
   ).toBeVisible();
   await expect(
     page.locator(".dashboard-program").getByText("No titles in this queue."),
-  ).toHaveCount(4);
+  ).toHaveCount(5);
   await page.screenshot({
     path: info.outputPath("dashboard-empty-1440x900.png"),
   });

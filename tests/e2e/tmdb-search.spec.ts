@@ -71,6 +71,7 @@ async function setupArchive(context: BrowserContext) {
           },
           {
             id: "entry-game-1",
+            collection_context: "manual",
             kind: "game",
             title: "Solaris Odyssey",
             status: "Backlog",

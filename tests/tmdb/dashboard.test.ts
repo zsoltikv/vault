@@ -1,7 +1,10 @@
 import { expect, it } from "vitest";
 import type { TmdbMetadataRow } from "../../src/services/collection";
 import type { Entry } from "../../src/services/database";
-import { selectDashboardBackdrop } from "../../src/features/archive/dashboard";
+import {
+  selectDashboardBackdrop,
+  sortManualGames,
+} from "../../src/features/archive/dashboard";
 
 function movie(id: string, addedAt: string): Entry {
   return {
@@ -93,4 +96,42 @@ it("falls through missing artwork to the most recent saved media backdrop", () =
 
 it("returns no dynamic backdrop for an empty collection", () => {
   expect(selectDashboardBackdrop([], [])).toBeNull();
+});
+
+it("sorts saved games by title or newest known release without disturbing ties", () => {
+  const entries = ["missing-z", "new-z", "old", "new-a", "missing-a"].map(
+    (id): Entry => ({
+      ...movie(id, ""),
+      kind: "game",
+      status: "Playing",
+      primary_provider: "igdb",
+      primary_external_id: String(id.length),
+    }),
+  );
+  const details = (id: number, releasedAt: string) => ({
+    id,
+    releasedAt,
+    title: "",
+    cover: null,
+    artwork: null,
+    overview: null,
+    genres: [],
+    platforms: [],
+    externalGames: [],
+  });
+  const metadata = new Map([
+    ["old", details(1, "2000-01-01")],
+    ["new-z", details(2, "2010-01-01")],
+    ["new-a", details(3, "2010-01-01")],
+  ]);
+  const sorted = [...entries];
+  const ids = () => sorted.map(({ id }) => id);
+  sortManualGames(sorted, "Recent", metadata);
+  expect(sorted).toEqual(entries);
+  sortManualGames(sorted, "Release date", metadata);
+  expect(ids()).toEqual(["new-z", "new-a", "old", "missing-z", "missing-a"]);
+  sortManualGames(sorted, "Title", metadata);
+  expect(ids()).toEqual(["missing-a", "missing-z", "new-a", "new-z", "old"]);
+  for (const entry of sorted)
+    expect(entry).toBe(entries.find(({ id }) => id === entry.id));
 });

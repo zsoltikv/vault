@@ -4,7 +4,7 @@ import {
   SharedArtwork,
   type ArtworkOrigin,
 } from "./SharedArtwork";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   House,
   Film,
@@ -15,8 +15,14 @@ import {
   X,
 } from "lucide-react";
 import type { Entry } from "../../services/database";
-import { gameCatalogId, parseGameId } from "../../services/collection";
+import {
+  gameCatalogId,
+  gameStatuses,
+  manualContext,
+  parseGameId,
+} from "../../services/collection";
 import type {
+  CollectionEntry,
   ExternalIdentifierRow,
   GameEntry,
   Season,
@@ -29,6 +35,7 @@ import { PosterFrame } from "./PosterFrame";
 import { SearchModal } from "./SearchModal";
 import { TmdbAttribution } from "./TmdbAttribution";
 import { TmdbDetailView } from "./TmdbDetailView";
+import { sortManualGames } from "./dashboard";
 import { Dashboard } from "./Dashboard";
 import "../../styles/archive.css";
 const pages = {
@@ -47,6 +54,7 @@ const icons = {
   settings: Settings,
 };
 const filters = {
+  game: gameStatuses,
   movie: ["Watchlist", "Watched"],
   tv: ["Watchlist", "Watching", "Completed"],
 };
@@ -168,7 +176,7 @@ function MediaGrid({
   );
 }
 type Props = {
-  entries: Entry[];
+  entries: CollectionEntry[];
   seasons: Season[];
   metadata: TmdbMetadataRow[];
   gameMetadata: Map<number, GameDetails> | null;
@@ -178,7 +186,7 @@ type Props = {
   actionError: boolean;
 };
 export function Archive({
-  entries,
+  entries: collectionEntries,
   seasons,
   metadata,
   gameMetadata,
@@ -187,6 +195,14 @@ export function Archive({
   signOut,
   actionError,
 }: Props) {
+  const entries = useMemo(
+    () =>
+      collectionEntries.filter(
+        (entry) =>
+          entry.kind !== "game" || entry.collection_context === manualContext,
+      ),
+    [collectionEntries],
+  );
   const [page, setPage] = useState<Page>(route),
     [filter, setFilter] = useState("All"),
     [sort, setSort] = useState("Recent"),
@@ -328,11 +344,13 @@ export function Archive({
       </a>
     );
   });
-  const collections = page === "movie" || page === "tv" ? page : null;
+  const collections = page in filters ? (page as keyof typeof filters) : null;
   const matches = entries.filter(
     (e) => e.kind === collections && (filter === "All" || e.status === filter),
   );
-  if (sort === "Title") matches.sort((a, b) => a.title.localeCompare(b.title));
+  if (collections === "game") sortManualGames(matches, sort, gamesByEntry);
+  else if (sort === "Title")
+    matches.sort((a, b) => a.title.localeCompare(b.title));
   const grid = (items: Entry[], empty: string, className = "") => (
     <MediaGrid
       items={items}
@@ -378,29 +396,20 @@ export function Archive({
             <Dashboard
               entries={entries}
               metadata={metadata}
+              gamesByEntry={gamesByEntry}
               open={open}
               openSearch={openSearch}
             />
-          ) : page === "game" ? (
-            <>
-              <p className="archive-label">My Collection</p>
-              <h1>Games</h1>
-              {gameMetadata === null && (
-                <p className="tmdb-state error" role="alert">
-                  Saved game artwork and details could not be loaded.
-                </p>
-              )}
-              {grid(
-                entries.filter((entry) => entry.kind === "game"),
-                "No games in My Collection yet. Search IGDB to add a game.",
-              )}
-            </>
           ) : collections ? (
             <>
-              <p className="archive-label">Personal collection</p>
+              <p className="archive-label">
+                {page === "game" ? "My Collection" : "Personal collection"}
+              </p>
               <h1>{pages[page]}</h1>
               <div
-                className="controls"
+                className={
+                  page === "game" ? "controls game-controls" : "controls"
+                }
                 role="group"
                 aria-label="Filter and sort titles"
               >
@@ -417,14 +426,27 @@ export function Archive({
                 </div>
                 <select
                   aria-label="Sort titles"
-                  value={sort}
+                  value={
+                    page !== "game" && sort === "Release date" ? "Recent" : sort
+                  }
                   onChange={(e) => setSort(e.target.value)}
                 >
                   <option>Recent</option>
                   <option>Title</option>
+                  {page === "game" && <option>Release date</option>}
                 </select>
               </div>
-              {grid(matches, "No titles in this view.")}
+              {page === "game" && gameMetadata === null && (
+                <p className="tmdb-state error" role="alert">
+                  Saved game artwork and details could not be loaded.
+                </p>
+              )}
+              {grid(
+                matches,
+                page === "game" && filter === "All"
+                  ? "No games in My Collection yet. Search IGDB to add a game."
+                  : "No titles in this view.",
+              )}
             </>
           ) : (
             <>

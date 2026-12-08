@@ -1938,6 +1938,20 @@
     min-height: 44px;
     text-align: right;
   }
+  .workspace .game-controls {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0;
+  }
+  .workspace .game-controls > div {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  .workspace .game-controls select {
+    border-inline-start: 0;
+    padding-inline-start: 0;
+    text-align: start;
+  }
   .workspace .settings-section {
     grid-template-columns: minmax(0, 1fr);
     row-gap: 10px;

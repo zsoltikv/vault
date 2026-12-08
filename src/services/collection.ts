@@ -4,6 +4,8 @@ import type { GameDetails } from "./igdb";
 
 type Client = SupabaseClient<Database>;
 export const manualContext = "manual" as const;
+export type CollectionEntry =
+  Database["public"]["Tables"]["collection_entries"]["Row"];
 export type GameEntry = Extract<Entry, { kind: "game" }>;
 export const gameStatuses = [
   "Wishlist",
@@ -24,7 +26,7 @@ export type ExternalIdentifierRow = Pick<
 export type Access =
   | {
       state: "owner";
-      entries: Entry[];
+      entries: CollectionEntry[];
       seasons: Season[];
       metadata: TmdbMetadataRow[];
       externalMappings: ExternalIdentifierRow[];
@@ -35,7 +37,7 @@ export async function loadArchive(db: Client): Promise<Access> {
   const owner = await db.rpc("is_vault_owner");
   if (owner.error) return { state: owner.status === 401 ? "expired" : "error" };
   if (owner.data !== true) return { state: "denied" };
-  const entries: Entry[] = [];
+  const entries: CollectionEntry[] = [];
   const seasons: Season[] = [];
   const metadata: TmdbMetadataRow[] = [];
   const externalMappings: ExternalIdentifierRow[] = [];
