@@ -175,3 +175,15 @@ The browser fixtures exclude Steam/Xbox entries with identical IGDB IDs from man
 Local verification passed on synthetic fixtures: format check, ESLint, strict TypeScript, Vitest (53/53, including embedded PostgreSQL), the production build with fixture configuration, and desktop Chromium Playwright (33/33, including mobile-sized Chromium checks). No local WebKit run, new CI result, or deployment for 5B.5. Hosted and physical-iPhone functional acceptance was reported by the owner for the deployed 5B.4 baseline.
 
 Phase 5B implementation is complete and ready for the separately authorized Phase 6. Hosted expired-token HTTP 401 and valid authenticated non-owner HTTP 403 acceptance remain open in Phase 10; do not open production registration. The Clair Obscur: Expedition 33 crop and full design overhaul remain deferred to Phase 11. The non-fatal Vite chunk-size warning remains a Phase 10/12 optimization item.
+
+### Phase 6.1 — Steam API research
+
+Verified research baseline: all 88 library entries exposed total playtime, Windows/Linux/macOS/Deck playtime and a last-played field. Recent activity was zero and two-week playtime fields were absent; absent fields are not stored as zero. Three sampled games returned achievement definitions, personal progress, unlock timestamps and global rarity. Personal game statistics availability varied by game. IGDB's Steam source ID was verified as `1`; exact AppID matching found 80 unique matches, 8 missing and 0 ambiguous. No personal statistic values, provider payloads or credentials are recorded here.
+
+### Phase 6.2 — Steam database architecture
+
+Added isolated Steam profile, AppID library, achievement definitions and progress, optional numeric stats, and checkpointed sync-run storage. The library stores nullable provider observations and an independent user status, with optional canonical IGDB metadata. Existing archive and registration protections are unchanged. No production access or migration, provider calls, frontend changes, or Phase 6.3 work.
+
+Local verification on synthetic fixtures: format check, ESLint, strict TypeScript/build, and Vitest (57/57, including 11 isolated PostgreSQL tests) passed. The database checks cover upgrade preservation, registration, RLS/grants, AppID and mapping constraints, collection isolation, unknown versus zero, and transactional rollback of an invalid sync batch. The pre-existing Vite chunk-size warning remains deferred. No hosted or CI verification was performed.
+
+Playwright passed in desktop Chromium (33/33) and iPhone-profile WebKit (31 passed, 2 desktop-only skips). WebKit ran in an isolated Playwright container because the host lacked compatible libraries. This was emulation, not physical iPhone acceptance.

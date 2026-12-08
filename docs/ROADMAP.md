@@ -17,7 +17,7 @@ Finish functional development first. The current appearance is provisional: use 
 
 At each phase, verify the production path, record limitations, update progress, commit and push. No new accounts, real secrets or backend deployment in Phase 1.
 
-Later Steam phase sequence: validate official Steam API visibility/terms and free-tier budget → migrate telemetry tables → initial/manual idempotent imports → incremental daily sync → game detail and gaming dashboard. Preserve statuses and partial-data semantics at each step. Phase 2 provides only provider identifiers and ownership/import timestamps.
+Steam phase sequence: verify available fields and exact IGDB matches → add isolated Steam storage → initial/manual idempotent imports → incremental daily sync → game detail and gaming dashboard. Preserve statuses and partial-data semantics at each step. Validate terms and free-tier budget before enabling synchronization.
 
 Film/TV split: 4A delivers backend proxy, metadata migration and typed services only. 4B will connect search, details, artwork, credits and collection edits to the UI after separate authorization and hosted acceptance.
 
@@ -67,6 +67,12 @@ The owner confirmed both migrations were applied and the IGDB Edge Function is a
 - **5B.4 — Dashboard integration:** manual-only game counts, status summary, queues and Recently Added; status filters and sorting in My Collection; saved details from both views. All 12 hosted owner checks passed, including desktop and physical iPhone. [CI and Pages deployment](https://github.com/zsoltikv/vault/actions/runs/48096358747) passed, including desktop Chromium and iPhone-profile WebKit.
 
 - **5B.5 — Functional verification and closure (complete):** the full local fixture suite passed; see the [verification record](PROGRESS.md#phase-5b5--igdb-functional-verification-and-closure). Phase 5B implementation is complete; hosted security acceptance remains separate. The existing Vite chunk-size warning is deferred to Phase 10/12.
+
+### Phase 6 — Steam
+
+- **6.1 — API research (complete):** verified library fields, sampled achievement and statistics coverage, and exact Steam AppID mapping through IGDB; see the [research record](PROGRESS.md#phase-61--steam-api-research).
+- **6.2 — Database architecture:** additive, owner-only Steam storage, verified locally without production access. No provider or UI implementation.
+- **6.3 — Import and synchronization (not started):** initial and manual refresh using the Steam schema; scheduling and presentation follow separately.
 
 ### Phase 10 — Outstanding security acceptance
 

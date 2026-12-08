@@ -1,6 +1,6 @@
 import { PGlite } from "@electric-sql/pglite";
 import { readFile } from "node:fs/promises";
-import { beforeAll, afterAll, expect, it } from "vitest";
+import { beforeAll, afterAll, describe, expect, it } from "vitest";
 
 // Actual PostgreSQL engine/policies; only the Supabase-managed Auth schema and JWT subject are fixtures.
 const db = new PGlite();
@@ -470,4 +470,300 @@ it("manages only the manual copy via the deployed game write paths", async () =>
       `select metadata from igdb_metadata where igdb_id=${id}`,
     ),
   ).toEqual([{ metadata: { id: Number(id), title: "Shared fixture" } }]);
+});
+
+describe("Phase 6.2 Steam architecture", () => {
+  const steamId = "10000000000000001";
+  const steamTables = [
+    "steam_profile",
+    "steam_library",
+    "steam_achievement_definitions",
+    "steam_achievement_progress",
+    "steam_player_stats",
+    "steam_sync_runs",
+  ];
+  const asOwner = (sql: string) => asRole("authenticated", owner, sql);
+  const asSync = (sql: string) => asRole("service_role", "", sql);
+  const insertApp = `insert into steam_library (app_id, steam_id) values (101,'${steamId}')`;
+
+  it("applies additively to the seeded archive and keeps registration closed", async () => {
+    await asOwner(`insert into season_progress (entry_id, season_number, watched)
+      select public.save_tmdb_details(
+        '{"kind":"tv","id":8,"title":"Upgrade fixture","seasons":[{"number":1}]}',
+        'Watching'
+      ), 1, true`);
+    const snapshot = () =>
+      Promise.all(
+        [
+          ...tables,
+          "igdb_metadata",
+          "tmdb_metadata",
+          "tmdb_seasons",
+          "auth.users",
+          "auth.identities",
+          "vault_private.owner_identity",
+        ].map((table) =>
+          db.query(`select to_jsonb(t) as data from ${table} t order by data`),
+        ),
+      );
+    const before = await snapshot();
+    expect(before.every(({ rows }) => rows.length > 0)).toBe(true);
+    await db.exec(
+      await readFile(
+        "supabase/migrations/202612080003_steam_architecture.sql",
+        "utf8",
+      ),
+    );
+    expect(await snapshot()).toEqual(before);
+    await expect(
+      db.exec(
+        "insert into auth.users values ('00000000-0000-4000-8000-000000000004')",
+      ),
+    ).rejects.toThrow("Registration is closed");
+    await asSync(
+      `insert into steam_profile (steam_id, observed_at) values ('${steamId}', now())`,
+    );
+    await asSync(insertApp);
+    await asSync(
+      "update steam_library set igdb_id=8765, igdb_mapping='matched' where app_id=101",
+    );
+    for (const [appId, mapping, igdbId] of [
+      [102, "matched", 8765],
+      [103, "missing", null],
+      [104, "ambiguous", null],
+    ]) {
+      await asSync(`insert into steam_library (app_id, steam_id, igdb_mapping, igdb_id)
+        values (${appId},'${steamId}','${mapping}',${igdbId})`);
+    }
+    await asSync(
+      "insert into steam_achievement_definitions (app_id, achievement_key, global_percent) values (101,'fixture_unlock',0),(101,'fixture_locked',null),(101,'fixture_unknown',null)",
+    );
+    await asSync(
+      "insert into steam_achievement_progress values (101,'fixture_unlock',true,now(),now()),(101,'fixture_locked',false,null,now())",
+    );
+    await asSync(
+      "insert into steam_player_stats values (101,'fixture_score',0,now())",
+    );
+    await asSync(
+      `insert into steam_sync_runs (steam_id) values ('${steamId}')`,
+    );
+  });
+
+  it("enforces owner-only reads and status updates, with no client telemetry writes", async () => {
+    for (const table of steamTables) {
+      expect(await asOwner(`select * from ${table}`)).not.toHaveLength(0);
+      expect(
+        await asRole("authenticated", outsider, `select * from ${table}`),
+      ).toEqual([]);
+      await expect(
+        asRole("anon", "", `select * from ${table}`),
+      ).rejects.toThrow(/permission denied/);
+      await expect(asOwner(`delete from ${table}`)).rejects.toThrow(
+        /permission denied/,
+      );
+      await expect(asSync(`delete from ${table}`)).rejects.toThrow(
+        /permission denied/,
+      );
+    }
+    const updateStatus =
+      "update steam_library set status='Playing' where app_id=101 returning status";
+    expect(await asRole("authenticated", outsider, updateStatus)).toEqual([]);
+    await expect(asRole("anon", "", updateStatus)).rejects.toThrow(
+      /permission denied/,
+    );
+    await expect(asSync(updateStatus)).rejects.toThrow(/permission denied/);
+    await expect(asOwner(insertApp)).rejects.toThrow(/permission denied/);
+    await expect(
+      asOwner("update steam_library set total_minutes=0"),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      asOwner("update steam_library set status='Watched'"),
+    ).rejects.toThrow(/check constraint/);
+    expect(await asOwner(updateStatus)).toEqual([{ status: "Playing" }]);
+  });
+
+  it("keeps AppID identity, mappings and statuses independent of the legacy contexts", async () => {
+    await expect(asSync(insertApp)).rejects.toThrow(/duplicate key/);
+    await expect(
+      asSync(
+        "insert into steam_profile (steam_id, observed_at) values ('10000000000000002',now())",
+      ),
+    ).rejects.toThrow(/duplicate key/);
+    await expect(
+      asSync("update steam_library set app_id=105 where app_id=101"),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      asSync(
+        "update steam_library set igdb_mapping='ambiguous' where app_id=101",
+      ),
+    ).rejects.toThrow(/check constraint/);
+    await expect(
+      asSync("update steam_library set igdb_id=99999 where app_id=101"),
+    ).rejects.toThrow(/foreign key/);
+    await expect(
+      asSync(`insert into steam_library (app_id, steam_id, status)
+      values (105, '${steamId}', 'Completed')`),
+    ).rejects.toThrow(/permission denied/);
+    const legacy = () =>
+      asOwner(
+        "select collection_context, status from collection_entries where primary_external_id='8765' order by collection_context",
+      );
+    await asOwner(
+      "select public.add_collection_entry('game','Fixture manual copy','Wishlist','igdb','8765')",
+    );
+    const copies = await legacy();
+    expect(copies).toEqual([
+      { collection_context: "manual", status: "Wishlist" },
+      { collection_context: "steam", status: "Playing" },
+      { collection_context: "xbox", status: "Playing" },
+    ]);
+    expect(
+      await asOwner(
+        "select app_id, igdb_id, igdb_mapping, status from steam_library order by app_id",
+      ),
+    ).toEqual([
+      {
+        app_id: 101,
+        igdb_id: 8765,
+        igdb_mapping: "matched",
+        status: "Playing",
+      },
+      {
+        app_id: 102,
+        igdb_id: 8765,
+        igdb_mapping: "matched",
+        status: "Unassigned",
+      },
+      {
+        app_id: 103,
+        igdb_id: null,
+        igdb_mapping: "missing",
+        status: "Unassigned",
+      },
+      {
+        app_id: 104,
+        igdb_id: null,
+        igdb_mapping: "ambiguous",
+        status: "Unassigned",
+      },
+    ]);
+    await asOwner(
+      "update steam_library set status='Completed' where app_id=101",
+    );
+    expect(await legacy()).toEqual(copies);
+    await asOwner(
+      "delete from collection_entries where primary_external_id='8765' and collection_context='manual'",
+    );
+    expect(await legacy()).toEqual(copies.slice(1));
+    expect(
+      await asOwner("select status from steam_library where app_id=101"),
+    ).toEqual([{ status: "Completed" }]);
+    expect(
+      await asOwner("select igdb_id from igdb_metadata where igdb_id=8765"),
+    ).toEqual([{ igdb_id: 8765 }]);
+    expect(
+      await asOwner(
+        "select * from platform_ownership where platform_game_id in ('101','102','103','104')",
+      ),
+    ).toEqual([]);
+  });
+
+  it("preserves zero, unknown, manual status and last-known data across sync results", async () => {
+    await asSync(`insert into steam_library (app_id, steam_id, total_minutes)
+      values (101,'${steamId}',0)
+      on conflict (app_id) do update set total_minutes=excluded.total_minutes`);
+    await expect(
+      asSync("update steam_library set linux_minutes=-1"),
+    ).rejects.toThrow(/check constraint/);
+    await expect(
+      asSync("update steam_achievement_definitions set global_percent=101"),
+    ).rejects.toThrow(/check constraint/);
+    await expect(
+      asSync(
+        "insert into steam_achievement_progress values (101,'missing_key',false,null,now())",
+      ),
+    ).rejects.toThrow(/foreign key/);
+    await expect(
+      asSync(
+        "update steam_achievement_progress set unlocked_at=now() where not unlocked",
+      ),
+    ).rejects.toThrow(/check constraint/);
+    const readLibrary = () =>
+      asOwner(
+        "select status,total_minutes,recent_minutes,linux_minutes,last_played_at,removed_at from steam_library where app_id=101",
+      );
+    const before = [
+      {
+        status: "Completed",
+        total_minutes: 0,
+        recent_minutes: null,
+        linux_minutes: null,
+        last_played_at: null,
+        removed_at: null,
+      },
+    ];
+    expect(await readLibrary()).toEqual(before);
+    expect(
+      await asOwner(`select d.achievement_key, d.global_percent::text, p.unlocked, p.unlocked_at is not null as has_time
+      from steam_achievement_definitions d left join steam_achievement_progress p using (app_id, achievement_key)
+      order by d.achievement_key`),
+    ).toEqual([
+      {
+        achievement_key: "fixture_locked",
+        global_percent: null,
+        unlocked: false,
+        has_time: false,
+      },
+      {
+        achievement_key: "fixture_unknown",
+        global_percent: null,
+        unlocked: null,
+        has_time: false,
+      },
+      {
+        achievement_key: "fixture_unlock",
+        global_percent: "0",
+        unlocked: true,
+        has_time: true,
+      },
+    ]);
+    expect(
+      await asOwner("select app_id,value::text from steam_player_stats"),
+    ).toEqual([{ app_id: 101, value: "0" }]);
+    const start = `insert into steam_sync_runs (steam_id) values ('${steamId}')`;
+    await expect(asSync(start)).rejects.toThrow(/duplicate key/);
+    await expect(
+      asSync("update steam_sync_runs set state='failed'"),
+    ).rejects.toThrow(/check constraint/);
+    await asSync(
+      `update steam_sync_runs set checkpoint='{"next_app":102}', updated_at=now() where state='running'`,
+    );
+    expect(
+      await asOwner(
+        "select checkpoint from steam_sync_runs where state='running'",
+      ),
+    ).toEqual([{ checkpoint: { next_app: 102 } }]);
+    await asSync(
+      "update steam_sync_runs set state='partial', finished_at=now(), result_code='batch_limited' where state='running'",
+    );
+    await asSync(start);
+    await expect(
+      asSync(`with batch as (
+        update steam_library set total_minutes=90 where app_id=101 returning app_id
+      )
+      update steam_sync_runs set checkpoint='[]' from batch where state='running'`),
+    ).rejects.toThrow(/check constraint/);
+    await asSync(
+      "update steam_sync_runs set state='failed', finished_at=now(), result_code='provider_unavailable' where state='running'",
+    );
+    expect(
+      await asOwner(
+        "select state, result_code from steam_sync_runs order by state",
+      ),
+    ).toEqual([
+      { state: "failed", result_code: "provider_unavailable" },
+      { state: "partial", result_code: "batch_limited" },
+    ]);
+    expect(await readLibrary()).toEqual(before);
+  });
 });
