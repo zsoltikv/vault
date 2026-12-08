@@ -28,7 +28,7 @@ Do not begin Phase 4C until this acceptance is deliberately authorized; its rede
 
 ## Phase 4C: Experimental Cinematic Visual Overhaul
 
-Phases 4C.1–4C.6 are complete: the owner approved the [Image Gateway references](DESIGN_SYSTEM.md), and the delivered scenes passed the local desktop visual and regression checks. Physical Safari and hosted acceptance remain separate verification items, not evidence supplied by emulation.
+Phases 4C.1–4C.7 are complete: the owner approved the [Image Gateway references](DESIGN_SYSTEM.md), and the delivered scenes passed local visual checks and CI browser regression checks. Physical Safari and hosted acceptance remain separate verification items, not evidence supplied by emulation.
 
 | Slice | Deliverable                                                      | How to verify it                                                                                                                                                                             |
 | ----- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
