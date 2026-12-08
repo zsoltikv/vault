@@ -1,4 +1,11 @@
 export class SteamDataUnavailable extends Error {}
+export class SteamAchievementsUnsupported extends SteamDataUnavailable {}
+
+function achievementsUnsupported(stats: Record<string, unknown>) {
+  return (
+    stats.success === false && stats.error === "Requested app has no stats"
+  );
+}
 
 function invalid(): never {
   throw new Error("Invalid Steam response");
@@ -47,6 +54,27 @@ function integer(value: unknown, max = Number.MAX_SAFE_INTEGER) {
 
 function key(value: unknown) {
   return text(value, 255) ?? invalid();
+}
+
+function achievementKey(value: unknown) {
+  if (
+    typeof value !== "string" ||
+    value.length > 255 ||
+    !value.trim() ||
+    value.includes("\u0000")
+  )
+    return invalid();
+  return value;
+}
+
+function checkApp(row: Record<string, unknown>, appId?: number) {
+  if (appId !== undefined && row.appid !== undefined && row.appid !== appId)
+    return invalid();
+}
+
+function achievementEnvelope(value: unknown, field: string) {
+  const root = object(value);
+  return Object.keys(root).length ? object(root[field]) : {};
 }
 
 const imageHosts = new Set([
@@ -123,10 +151,10 @@ function playerStats(value: unknown, steamId64: string) {
 
 function progress(row: Record<string, unknown>) {
   if (row.achieved !== 0 && row.achieved !== 1) return invalid();
-  const unlockTime = integer(row.unlocktime);
+  const unlockTime = integer(row.unlocktime, 253402300799);
   if (row.achieved === 0 && unlockTime) return invalid();
   return {
-    key: key(row.apiname),
+    key: achievementKey(row.apiname),
     unlocked: row.achieved === 1,
     unlockedAtUnixSeconds: unlockTime || null, // Steam uses 0 for no unlock timestamp.
   };
@@ -135,10 +163,14 @@ function progress(row: Record<string, unknown>) {
 function definition(row: Record<string, unknown>) {
   if (row.hidden != null && row.hidden !== 0 && row.hidden !== 1)
     return invalid();
+  const name = text(row.displayName);
+  const description = text(row.description);
+  if (name?.includes("\u0000") || description?.includes("\u0000"))
+    return invalid();
   return {
-    key: key(row.name),
-    name: text(row.displayName),
-    description: text(row.description),
+    key: achievementKey(row.name),
+    name,
+    description,
     iconUrl: image(row.icon),
     lockedIconUrl: image(row.icongray),
     hidden: row.hidden == null ? null : row.hidden === 1,
@@ -159,7 +191,7 @@ function rarity(row: Record<string, unknown>) {
       percent > 100)
   )
     return invalid();
-  return { key: key(row.name), percent: percent ?? null };
+  return { key: achievementKey(row.name), percent: percent ?? null };
 }
 
 function stat(row: Record<string, unknown>) {
@@ -185,14 +217,21 @@ export const steamReaders = {
   },
   library: (value: unknown) => gameList(value, "game_count"),
   recent: (value: unknown) => gameList(value, "total_count"),
-  achievements(value: unknown, steamId64: string) {
+  achievements(value: unknown, steamId64: string, appId?: number) {
+    const root = achievementEnvelope(value, "playerstats");
+    checkApp(root, appId);
+    if (root.steamID !== undefined && root.steamID !== steamId64)
+      return invalid();
+    if (achievementsUnsupported(root)) throw new SteamAchievementsUnsupported();
+    if (!Object.keys(root).length) return { achievements: null };
     const stats = playerStats(value, steamId64);
     return {
       achievements: rows(stats.achievements, (row) => row.key, progress),
     };
   },
-  schema(value: unknown) {
-    const game = object(object(value).game);
+  schema(value: unknown, _steamId64?: string, appId?: number) {
+    const game = achievementEnvelope(value, "game");
+    checkApp(game, appId);
     const schema =
       game.availableGameStats == null ? {} : object(game.availableGameStats);
     return {
@@ -208,8 +247,9 @@ export const steamReaders = {
       ),
     };
   },
-  rarity(value: unknown) {
-    const root = object(object(value).achievementpercentages);
+  rarity(value: unknown, _steamId64?: string, appId?: number) {
+    const root = achievementEnvelope(value, "achievementpercentages");
+    checkApp(root, appId);
     return { achievements: rows(root.achievements, (row) => row.key, rarity) };
   },
   stats(value: unknown, steamId64: string) {

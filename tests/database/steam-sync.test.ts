@@ -1,6 +1,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { readFile } from "node:fs/promises";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import type { AchievementRpc } from "../../supabase/functions/steam/achievement-sync";
 import { createHandler } from "../../supabase/functions/steam/handler";
 import { createSteamMapper } from "../../supabase/functions/steam/mapping";
 import type { SteamSync } from "../../supabase/functions/steam/sync";
@@ -12,11 +13,16 @@ const owner = "00000000-0000-4000-8000-000000000001";
 const hash = "a".repeat(40);
 const icon = (id: number) =>
   `https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/${id}/${hash}.jpg`;
-const queryRole = <T>(role: string, sql: string, args: unknown[] = []) =>
+const queryRole = <T>(
+  role: string,
+  sql: string,
+  args: unknown[] = [],
+  subject = owner,
+) =>
   db.transaction(async (tx) => {
     await tx.exec("set local role " + role);
     await tx.query("select set_config('request.jwt.claim.sub',$1,true)", [
-      owner,
+      subject,
     ]);
     return (await tx.query<T>(sql, args)).rows;
   });
@@ -60,6 +66,7 @@ beforeAll(async () => {
     "202612080003_steam_architecture",
     "202612080004_steam_library_sync",
     "202612080005_steam_playtime_activity",
+    "202612080006_steam_achievement_sync",
   ])
     await db.exec(
       await readFile(`supabase/migrations/${migration}.sql`, "utf8"),
@@ -590,4 +597,524 @@ it("rolls back telemetry and checkpoint on invalid or stale activity and keeps k
     return (await tx.query("select games from steam_recent_activity")).rows;
   });
   expect(outside).toEqual([]);
+});
+
+type AchievementArgs = Parameters<AchievementRpc>[0];
+type AchievementResult = SyncResult & { appId: number };
+const achievementRpc = async (args: AchievementArgs, role = "service_role") => {
+  const [row] = await queryRole<{ result: AchievementResult }>(
+    role,
+    "select public.steam_achievement_sync($1,$2,$3,$4,$5,$6) as result",
+    [
+      args.p_action,
+      args.p_steam_id,
+      args.p_run ?? null,
+      args.p_lease ?? null,
+      args.p_app_id ?? null,
+      args.p_batch ? JSON.stringify(args.p_batch) : null,
+    ],
+  );
+  return row!.result;
+};
+
+const saveAchievements = (
+  run: AchievementResult,
+  p_batch: AchievementArgs["p_batch"],
+) =>
+  achievementRpc({
+    p_action: "commit",
+    p_steam_id: steamId,
+    p_run: run.runId,
+    p_lease: run.lease,
+    p_app_id: run.appId,
+    ...(p_batch ? { p_batch } : {}),
+  });
+
+const summaries = () =>
+  queryRole(
+    "authenticated",
+    `select app_id, availability, achievement_total, unlocked_count,
+      completion_percent, perfect_game from steam_achievement_summary order by app_id`,
+  );
+
+it("persists exact per-AppID definitions, progress and rarity without touching collection contexts", async () => {
+  await rpc(commit(await rpc(claim), [missing(1), missing(2)], 2));
+  await queryRole(
+    "authenticated",
+    "update steam_library set status='Playing' where app_id=1",
+  );
+  const collection = () =>
+    db
+      .query("select * from collection_entries order by id")
+      .then((result) => result.rows);
+  const before = await collection();
+  let time = Date.now();
+  let variant = "complete";
+  const creds = vi.fn(() => ({ apiKey: "c".repeat(32), steamId64: steamId }));
+  const upstream = vi.fn<typeof fetch>(async (input) => {
+    const url = new URL(String(input));
+    const appid = Number(
+      url.searchParams.get("appid") ?? url.searchParams.get("gameid"),
+    );
+    const schema =
+      appid === 1
+        ? [
+            {
+              name: "One",
+              displayName: "First",
+              description: "Synthetic description",
+              hidden: 1,
+              icon: icon(1),
+              icongray: icon(1).replace(hash, "b".repeat(40)),
+            },
+            { name: "one", hidden: 0 },
+          ]
+        : [{ name: "One" }];
+    switch (url.pathname.split("/")[2]) {
+      case "GetSchemaForGame":
+        return Response.json({
+          game: { appid, availableGameStats: { achievements: schema } },
+        });
+      case "GetPlayerAchievements":
+        if (variant === "limited")
+          return new Response(null, {
+            status: 429,
+            headers: { "Retry-After": "1" },
+          });
+        return Response.json({
+          playerstats: {
+            appid,
+            steamID: steamId,
+            success: true,
+            achievements:
+              appid === 1
+                ? [
+                    { apiname: "One", achieved: 1, unlocktime: 100 },
+                    ...(variant === "partial"
+                      ? []
+                      : [{ apiname: "one", achieved: 0, unlocktime: 0 }]),
+                  ]
+                : [{ apiname: "One", achieved: 1 }],
+          },
+        });
+      case "GetGlobalAchievementPercentagesForApp":
+        return Response.json({
+          achievementpercentages: {
+            achievements:
+              appid === 1
+                ? [
+                    {
+                      name: "One",
+                      percent: variant === "partial" ? "99" : "0",
+                    },
+                    ...(variant === "partial"
+                      ? []
+                      : [{ name: "one", percent: "12.5" }]),
+                  ]
+                : [{ name: "One", percent: "42" }],
+          },
+        });
+      default:
+        throw new Error("Unexpected destination");
+    }
+  });
+  const write = vi.fn(achievementRpc);
+  const handle = createHandler({
+    authorize: async (jwt) => (jwt === "owner" ? 200 : 403),
+    credentials: creds,
+    achievementRpc: write,
+    now: () => time,
+    fetch: upstream,
+  });
+  const run = (token = "owner", query = "op=sync-achievements") =>
+    handle(
+      new Request("https://edge.invalid/steam?" + query, {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token },
+      }),
+    );
+  expect((await run("outsider")).status).toBe(403);
+  expect((await run("owner", "op=sync-achievements&appId=41")).status).toBe(
+    405,
+  );
+  expect(creds).not.toHaveBeenCalled();
+  expect(upstream).not.toHaveBeenCalled();
+  expect(write).not.toHaveBeenCalled();
+
+  const first = await (await run()).json();
+  expect(first).toEqual({
+    state: "running",
+    runId: expect.any(String),
+    appId: 1,
+    processed: 1,
+    availability: {
+      schema: "complete",
+      progress: "complete",
+      rarity: "complete",
+    },
+  });
+  expect(upstream).toHaveBeenCalledTimes(3);
+  variant = "limited";
+  const limited = await run();
+  expect(limited.status).toBe(429);
+  expect(limited.headers.get("Retry-After")).toBe("1");
+  expect(await summaries()).toHaveLength(1);
+  variant = "complete";
+  time += 1000;
+  expect(await (await run()).json()).toMatchObject({
+    state: "succeeded",
+    appId: 2,
+    processed: 2,
+    runId: first.runId,
+  });
+  expect(await summaries()).toMatchObject([
+    {
+      app_id: 1,
+      achievement_total: 2,
+      unlocked_count: 1,
+      completion_percent: "50.0000",
+      perfect_game: false,
+    },
+    {
+      app_id: 2,
+      achievement_total: 1,
+      unlocked_count: 1,
+      completion_percent: "100.0000",
+      perfect_game: true,
+    },
+  ]);
+  const records = () =>
+    queryRole(
+      "authenticated",
+      `select d.app_id, d.achievement_key,
+    d.name, d.description, d.hidden, d.icon_url, d.locked_icon_url, d.global_percent,
+    p.unlocked, extract(epoch from p.unlocked_at)::int as unlocked_at,
+    d.definition_observed_at is not null and d.rarity_observed_at is not null
+      and p.observed_at is not null as observed
+    from steam_achievement_definitions d join steam_achievement_progress p using (app_id, achievement_key)
+    order by d.app_id, d.achievement_key collate "C"`,
+    );
+  expect(await records()).toEqual([
+    {
+      app_id: 1,
+      achievement_key: "One",
+      name: "First",
+      description: "Synthetic description",
+      hidden: true,
+      icon_url: icon(1),
+      locked_icon_url: icon(1).replace(hash, "b".repeat(40)),
+      global_percent: "0",
+      unlocked: true,
+      unlocked_at: 100,
+      observed: true,
+    },
+    {
+      app_id: 1,
+      achievement_key: "one",
+      name: null,
+      description: null,
+      hidden: false,
+      icon_url: null,
+      locked_icon_url: null,
+      global_percent: "12.5",
+      unlocked: false,
+      unlocked_at: null,
+      observed: true,
+    },
+    {
+      app_id: 2,
+      achievement_key: "One",
+      name: null,
+      description: null,
+      hidden: null,
+      icon_url: null,
+      locked_icon_url: null,
+      global_percent: "42",
+      unlocked: true,
+      unlocked_at: null,
+      observed: true,
+    },
+  ]);
+  const saved = await records();
+  variant = "partial";
+  expect(await (await run()).json()).toMatchObject({
+    appId: 1,
+    availability: {
+      schema: "complete",
+      progress: "incomplete",
+      rarity: "incomplete",
+    },
+  });
+  expect(await records()).toEqual(saved);
+  expect(await summaries()).toMatchObject([
+    { unlocked_count: 1 },
+    { perfect_game: true },
+  ]);
+  expect(
+    (await db.query("select status from steam_library order by app_id")).rows,
+  ).toEqual([{ status: "Playing" }, { status: "Unassigned" }]);
+  expect(await collection()).toEqual(before);
+  expect(
+    await queryRole(
+      "authenticated",
+      "select * from steam_achievement_summary",
+      [],
+      "00000000-0000-4000-8000-000000000002",
+    ),
+  ).toEqual([]);
+});
+
+it("distinguishes confirmed empty, unsupported, unknown, failed and incomplete responses", async () => {
+  await rpc(
+    commit(
+      await rpc(claim),
+      [missing(1), missing(2), missing(3), missing(4)],
+      4,
+    ),
+  );
+  const upstream = async (input: RequestInfo | URL) => {
+    const url = new URL(String(input));
+    const appid = Number(
+      url.searchParams.get("appid") ?? url.searchParams.get("gameid"),
+    );
+    const endpoint = url.pathname.split("/")[2];
+    if (appid === 1) {
+      switch (endpoint) {
+        case "GetSchemaForGame":
+          return Response.json({
+            game: { availableGameStats: { achievements: [] } },
+          });
+        case "GetPlayerAchievements":
+          return Response.json({
+            playerstats: { success: true, achievements: [] },
+          });
+        default:
+          return Response.json({
+            achievementpercentages: { achievements: [] },
+          });
+      }
+    }
+    if (appid === 2) {
+      switch (endpoint) {
+        case "GetSchemaForGame":
+          return Response.json({ game: {} });
+        case "GetPlayerAchievements":
+          return Response.json(
+            {
+              playerstats: {
+                success: false,
+                error: "Requested app has no stats",
+              },
+            },
+            { status: 400 },
+          );
+        default:
+          return new Response(null, { status: 500 });
+      }
+    }
+    if (endpoint === "GetSchemaForGame")
+      return Response.json({
+        game: {
+          availableGameStats: {
+            achievements: [{ name: " A " }, { name: "A" }],
+          },
+        },
+      });
+    if (endpoint === "GetPlayerAchievements")
+      return Response.json({
+        playerstats: {
+          success: true,
+          appid: appid === 3 ? 3 : 1,
+          achievements: [{ apiname: " A ", achieved: 0 }],
+        },
+      });
+    return Response.json({
+      achievementpercentages: { achievements: [{ name: "A", percent: 5 }] },
+    });
+  };
+  const handle = createHandler({
+    authorize: async () => 200,
+    credentials: () => ({ apiKey: "c".repeat(32), steamId64: steamId }),
+    achievementRpc,
+    fetch: upstream,
+  });
+  for (let appId = 1; appId <= 4; appId++) {
+    expect(
+      await (
+        await handle(
+          new Request("https://edge.invalid/steam?op=sync-achievements", {
+            method: "POST",
+            headers: { Authorization: "Bearer owner" },
+          }),
+        )
+      ).json(),
+    ).toMatchObject({ appId });
+  }
+  expect(await summaries()).toMatchObject([
+    {
+      app_id: 1,
+      availability: { schema: "empty", progress: "empty", rarity: "empty" },
+      achievement_total: 0,
+      unlocked_count: 0,
+      completion_percent: null,
+      perfect_game: false,
+    },
+    {
+      app_id: 2,
+      availability: {
+        schema: "unknown",
+        progress: "unsupported",
+        rarity: "failed",
+      },
+      achievement_total: null,
+      unlocked_count: null,
+      perfect_game: null,
+    },
+    {
+      app_id: 3,
+      availability: {
+        schema: "complete",
+        progress: "incomplete",
+        rarity: "incomplete",
+      },
+      achievement_total: 2,
+      unlocked_count: null,
+      perfect_game: null,
+    },
+    {
+      app_id: 4,
+      availability: {
+        schema: "complete",
+        progress: "failed",
+        rarity: "incomplete",
+      },
+      achievement_total: 2,
+      unlocked_count: null,
+      perfect_game: null,
+    },
+  ]);
+  expect(
+    (
+      await db.query(
+        "select app_id, achievement_key, unlocked from steam_achievement_progress",
+      )
+    ).rows,
+  ).toEqual([{ app_id: 3, achievement_key: " A ", unlocked: false }]);
+});
+
+it("fences stale achievement leases and rolls back observations with the checkpoint", async () => {
+  const empty = { schema: [], progress: [], rarity: [] };
+  await expect(achievementRpc(claim, "anon")).rejects.toThrow(
+    /permission denied/,
+  );
+  await expect(achievementRpc(claim, "authenticated")).rejects.toThrow(
+    /permission denied/,
+  );
+  expect(await achievementRpc(claim)).toEqual({
+    state: "succeeded",
+    processed: 0,
+  });
+  const library = await rpc(claim);
+  await rpc(commit(library, [missing(1)], 2));
+  const [one, two] = await Promise.all([
+    achievementRpc(claim),
+    achievementRpc(claim),
+  ]);
+  const first = one.lease ? one : two;
+  expect(one.lease ? two : one).toEqual({ state: "busy" });
+  // An unrelated library run can progress; AppIDs above this sweep's upper bound wait.
+  await rpc(commit(await rpc(claim), [missing(2)], 2));
+  await db.query(`update steam_profile set achievement_checkpoint =
+    jsonb_set(achievement_checkpoint, '{leaseAt}', to_jsonb(clock_timestamp() - interval '100 sec'))`);
+  const retry = await achievementRpc(claim);
+  expect(retry).toMatchObject({ runId: first.runId, processed: 0, appId: 1 });
+  expect(retry.lease).not.toBe(first.lease);
+  expect(await saveAchievements(first, empty)).toEqual({ state: "stale" });
+  expect(await saveAchievements({ ...retry, appId: 2 }, empty)).toEqual({
+    state: "stale",
+  });
+  await expect(
+    saveAchievements(retry, {
+      schema: [{ key: "valid" }],
+      progress: [{ key: "valid", unlocked: true }],
+      rarity: [{ key: "valid", percent: 101 }],
+    }),
+  ).rejects.toThrow(/Invalid achievement rarity/);
+  expect(
+    (await db.query("select * from steam_achievement_definitions")).rows,
+  ).toEqual([]);
+  expect(
+    (await db.query("select * from steam_achievement_progress")).rows,
+  ).toEqual([]);
+  expect(await summaries()).toEqual([]);
+  expect(await achievementRpc(claim)).toEqual({ state: "busy" });
+  await db.query(`insert into steam_achievement_definitions (app_id, achievement_key, definition_observed_at)
+    values (1,'newer',clock_timestamp())`);
+  await expect(saveAchievements(retry, empty)).rejects.toThrow(
+    /Stale achievement observation/,
+  );
+  expect(
+    await achievementRpc({
+      p_action: "release",
+      p_steam_id: steamId,
+      p_app_id: retry.appId,
+      p_run: retry.runId,
+      p_lease: retry.lease,
+    }),
+  ).toEqual({ state: "released" });
+  const again = await achievementRpc(claim);
+  expect(again).toMatchObject({ runId: first.runId, processed: 0, appId: 1 });
+  expect(await saveAchievements(again, empty)).toMatchObject({
+    state: "succeeded",
+    processed: 1,
+  });
+  expect(await saveAchievements(again, empty)).toEqual({ state: "stale" });
+});
+
+it("keeps the previous complete metrics only while the accepted definition set matches", async () => {
+  await rpc(commit(await rpc(claim), [missing(1)]));
+  const write = async (batch: NonNullable<AchievementArgs["p_batch"]>) =>
+    saveAchievements(await achievementRpc(claim), batch);
+  const progress = [{ key: "A", unlocked: true, unlockedAtUnixSeconds: 100 }];
+  await write({ schema: [{ key: "A" }], progress, rarity: "unknown" });
+  await write({ schema: "failed", progress: "unknown", rarity: "failed" });
+  expect(await summaries()).toMatchObject([
+    { achievement_total: 1, unlocked_count: 1, perfect_game: true },
+  ]);
+  await write({ schema: [], progress, rarity: [] });
+  expect(await summaries()).toMatchObject([
+    {
+      achievement_total: 1,
+      perfect_game: true,
+      availability: { schema: "incomplete", progress: "incomplete" },
+    },
+  ]);
+  await write({
+    schema: [{ key: "A" }],
+    progress: [{ key: "A", unlocked: true }],
+    rarity: "unknown",
+  });
+  expect(
+    (
+      await db.query(
+        "select extract(epoch from unlocked_at)::int as seconds from steam_achievement_progress",
+      )
+    ).rows,
+  ).toEqual([{ seconds: 100 }]);
+  await write({
+    schema: [{ key: "A" }, { key: "B" }],
+    progress,
+    rarity: "unknown",
+  });
+  expect(await summaries()).toMatchObject([
+    { achievement_total: 2, unlocked_count: null, perfect_game: null },
+  ]);
+  await write({
+    schema: [{ key: "B" }],
+    progress: [{ key: "B", unlocked: false }],
+    rarity: "unknown",
+  });
+  expect(await summaries()).toMatchObject([
+    { achievement_total: 1, unlocked_count: 0, perfect_game: false },
+  ]);
 });

@@ -1,4 +1,8 @@
 import {
+  type AchievementRpc,
+  syncSteamAchievements,
+} from "./achievement-sync.ts";
+import {
   createSteamClient,
   SteamNotConfigured,
   SteamRateLimit,
@@ -10,6 +14,7 @@ import { syncSteamLibrary, type SteamSync } from "./sync.ts";
 
 type Dependencies = Parameters<typeof createSteamClient>[0] & {
   sync?: SteamSync;
+  achievementRpc?: AchievementRpc;
   authorize: (jwt: string) => Promise<200 | 401 | 403 | 503>;
 };
 
@@ -56,18 +61,32 @@ export function createHandler(dep: Dependencies) {
     }
 
     const params = new URL(req.url).searchParams;
-    const sync =
+    const postOperation =
       req.method === "POST" &&
       req.url.length <= 512 &&
       params.size === 1 &&
-      params.get("op") === "sync" &&
-      req.body === null;
-    if (req.method === "POST" && !sync) return error(405, "Method not allowed");
-    if (sync && !dep.sync)
+      req.body === null
+        ? params.get("op")
+        : null;
+    const sync = postOperation === "sync";
+    const achievements = postOperation === "sync-achievements";
+    if (req.method === "POST" && !sync && !achievements)
+      return error(405, "Method not allowed");
+    if ((sync && !dep.sync) || (achievements && !dep.achievementRpc))
       return error(503, "Steam synchronization unavailable");
     const target = req.url.length <= 512 && steamTarget(params);
-    if (!target && !sync) return error(400, "Unsupported request");
+    if (!target && !sync && !achievements)
+      return error(400, "Unsupported request");
     try {
+      if (achievements && dep.achievementRpc) {
+        const result = await syncSteamAchievements(
+          steam,
+          dep.credentials,
+          dep.achievementRpc,
+        );
+        const conflict = result.state === "busy" || result.state === "stale";
+        return Response.json(result, { headers, status: conflict ? 409 : 200 });
+      }
       if (sync && dep.sync) {
         const result = await syncSteamLibrary(steam, dep.credentials, dep.sync);
         const conflict =
@@ -87,7 +106,7 @@ export function createHandler(dep: Dependencies) {
         headers.set("Retry-After", String(cause.retryAfter));
         return error(
           429,
-          sync
+          sync || achievements
             ? "Synchronization rate limit reached"
             : "Steam rate limit reached",
         );
@@ -96,7 +115,7 @@ export function createHandler(dep: Dependencies) {
         return error(504, "Steam request timed out");
       return error(
         502,
-        sync
+        sync || achievements
           ? "Steam synchronization unavailable"
           : "Steam service unavailable",
       );

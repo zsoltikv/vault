@@ -1,5 +1,9 @@
 import { providerJson } from "../igdb/provider-json.ts";
-import { SteamDataUnavailable, steamReaders } from "./normalize.ts";
+import {
+  SteamAchievementsUnsupported,
+  SteamDataUnavailable,
+  steamReaders,
+} from "./normalize.ts";
 
 const endpoints = {
   profile: ["ISteamUser/GetPlayerSummaries/v2/", "steamids", 300],
@@ -69,6 +73,18 @@ type Dependencies = {
   now?: () => number;
 };
 
+export function steamCredentials(credentials: Dependencies["credentials"]) {
+  const { apiKey, steamId64 } = credentials();
+  if (
+    !apiKey ||
+    !/^[a-f0-9]{32}$/i.test(apiKey) ||
+    !steamId64 ||
+    !/^[1-9]\d{16}$/.test(steamId64)
+  )
+    throw new SteamNotConfigured();
+  return { apiKey, steamId64 };
+}
+
 const cacheBudget = 2 * 1024 * 1024; // JSON characters per warm worker.
 const maxResponseBytes = 4 * 1024 * 1024;
 
@@ -114,6 +130,20 @@ export function createSteamClient(dep: Dependencies) {
       signal: AbortSignal.timeout(6000),
     });
     if (!response.ok) {
+      if (target.op === "achievements" && response.status === 400) {
+        try {
+          const body = await providerJson(response, maxResponseBytes);
+          steamReaders.achievements(body, steamId64, target.appId);
+        } catch (error) {
+          if (
+            error instanceof SteamAchievementsUnsupported ||
+            (error instanceof Error &&
+              ["TimeoutError", "AbortError"].includes(error.name))
+          )
+            throw error;
+        }
+        throw new SteamDataUnavailable();
+      }
       void response.body?.cancel().catch(() => undefined);
       if (response.status === 429) {
         const received = now();
@@ -127,8 +157,7 @@ export function createSteamClient(dep: Dependencies) {
       if (
         response.status === 404 ||
         (accountParam && response.status === 403) ||
-        ((target.op === "stats" || target.op === "achievements") &&
-          response.status === 400)
+        (target.op === "stats" && response.status === 400)
       )
         throw new SteamDataUnavailable();
       throw new Error("Steam request failed");
@@ -137,22 +166,19 @@ export function createSteamClient(dep: Dependencies) {
     return steamReaders[target.op](
       await providerJson(response, maxResponseBytes),
       steamId64,
+      "appId" in target ? target.appId : undefined,
     );
   }
 
   function read<T extends Target>(
     target: T,
-    refresh?: boolean,
+    refresh?: boolean | { lease: string },
   ): Promise<ReturnType<(typeof steamReaders)[T["op"]]>>;
-  async function read(target: Target, refresh = false): Promise<Data> {
-    const { apiKey, steamId64 } = dep.credentials();
-    if (
-      !apiKey ||
-      !/^[a-f0-9]{32}$/i.test(apiKey) ||
-      !steamId64 ||
-      !/^[1-9]\d{16}$/.test(steamId64)
-    )
-      throw new SteamNotConfigured();
+  async function read(
+    target: Target,
+    refresh: boolean | { lease: string } = false,
+  ): Promise<Data> {
+    const { apiKey, steamId64 } = steamCredentials(dep.credentials);
 
     const started = now();
     const cacheKey =
@@ -164,7 +190,8 @@ export function createSteamClient(dep: Dependencies) {
       cacheSize -= cached.size;
     }
     // Persistence must not reuse a read-only request dispatched before its lease.
-    const flightKey = refresh ? "fresh:" + cacheKey : cacheKey;
+    const scope = typeof refresh === "object" ? refresh.lease : "shared";
+    const flightKey = refresh ? `fresh:${scope}:${cacheKey}` : cacheKey;
     const active = pending.get(flightKey);
     if (active) return active;
     if (resume > started)

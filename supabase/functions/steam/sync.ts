@@ -1,5 +1,5 @@
 import { record } from "../igdb/normalize.ts";
-import { createSteamClient, SteamNotConfigured } from "./client.ts";
+import { createSteamClient, steamCredentials } from "./client.ts";
 import type { createSteamMapper } from "./mapping.ts";
 
 type Client = ReturnType<typeof createSteamClient>;
@@ -30,14 +30,7 @@ export async function syncSteamLibrary(
   credentials: Parameters<typeof createSteamClient>[0]["credentials"],
   dep: SteamSync,
 ) {
-  const { apiKey, steamId64: account } = credentials();
-  if (
-    !apiKey ||
-    !/^[a-f0-9]{32}$/i.test(apiKey) ||
-    !account ||
-    !/^[1-9]\d{16}$/.test(account)
-  )
-    throw new SteamNotConfigured();
+  const { steamId64: account } = steamCredentials(credentials);
 
   const claim = record(
     await dep.rpc({ p_action: "claim", p_steam_id: account }),
