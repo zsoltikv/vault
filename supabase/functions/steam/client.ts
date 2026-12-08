@@ -163,7 +163,9 @@ export function createSteamClient(dep: Dependencies) {
       cache.delete(cacheKey);
       cacheSize -= cached.size;
     }
-    const active = pending.get(cacheKey);
+    // Persistence must not reuse a read-only request dispatched before its lease.
+    const flightKey = refresh ? "fresh:" + cacheKey : cacheKey;
+    const active = pending.get(flightKey);
     if (active) return active;
     if (resume > started)
       throw new SteamRateLimit(Math.ceil((resume - started) / 1000));
@@ -185,6 +187,13 @@ export function createSteamClient(dep: Dependencies) {
           throw new Error("Unexpected sensitive Steam data");
         const size = json.length;
         if (size <= cacheBudget) {
+          const until = started + endpoints[target.op][2] * 1000;
+          const current = cache.get(cacheKey);
+          if (current && current.until > until) return data;
+          if (current) {
+            cache.delete(cacheKey);
+            cacheSize -= current.size;
+          }
           while (cache.size >= 32 || cacheSize + size > cacheBudget) {
             const oldest = cache.entries().next().value!;
             cache.delete(oldest[0]);
@@ -193,7 +202,7 @@ export function createSteamClient(dep: Dependencies) {
           cache.set(cacheKey, {
             data,
             size,
-            until: started + endpoints[target.op][2] * 1000,
+            until,
           });
           cacheSize += size;
         }
@@ -210,8 +219,8 @@ export function createSteamClient(dep: Dependencies) {
             ["TimeoutError", "AbortError"].includes(cause.name),
         );
       })
-      .finally(() => pending.delete(cacheKey));
-    pending.set(cacheKey, request);
+      .finally(() => pending.delete(flightKey));
+    pending.set(flightKey, request);
     return request;
   }
 

@@ -11,7 +11,7 @@ type RpcArgs = {
   p_cursor?: number;
   p_snapshot?: string;
   p_total?: number;
-  p_batch?: unknown[];
+  p_batch?: unknown[] | { entries: unknown[]; recent?: unknown[] };
 };
 
 export type SteamSync = {
@@ -43,11 +43,12 @@ export async function syncSteamLibrary(
     await dep.rpc({ p_action: "claim", p_steam_id: account }),
   );
   if (claim.state === "busy") return { state: "busy" } as const;
-  const { runId, lease, cursor, snapshot } = claim;
+  const { runId, lease, cursor, snapshot, processed } = claim;
   if (
     typeof runId !== "string" ||
     typeof lease !== "string" ||
-    !isCursor(cursor)
+    !isCursor(cursor) ||
+    !isCursor(processed)
   )
     throw new Error("Invalid sync claim");
 
@@ -58,7 +59,7 @@ export async function syncSteamLibrary(
     p_cursor: cursor,
   };
   try {
-    const { games, count } = await steam.read({ op: "library" }, cursor === 0);
+    const { games, count } = await steam.read({ op: "library" }, true);
     if (!count || count !== games.length)
       throw new Error("Incomplete Steam library");
     const sorted = [...games].sort((a, b) => a.appId - b.appId);
@@ -71,18 +72,38 @@ export async function syncSteamLibrary(
     ).join("");
     const next = sorted.filter(({ appId }) => appId > cursor).slice(0, 10);
     const batch = [];
+    let recent: unknown[] | undefined;
     if (snapshot === undefined || snapshot === hash) {
       if (!next.length) throw new Error("Invalid sync cursor");
       const mappings = await dep.map(next.map(({ appId }) => appId));
-      for (const { appId, title, iconUrl } of next) {
+      for (const game of next) {
+        const { appId, title, iconUrl } = game;
         const mapping = mappings.get(appId);
         if (!mapping) throw new Error("Incomplete IGDB mapping");
         batch.push({
           app_id: appId,
           title: title?.replaceAll("\u0000", "").trim() || null,
           icon_url: iconUrl,
+          total_minutes: game.totalMinutes,
+          recent_minutes: game.recentMinutes,
+          windows_minutes: game.windowsMinutes,
+          linux_minutes: game.linuxMinutes,
+          macos_minutes: game.macosMinutes,
+          deck_minutes: game.deckMinutes,
+          last_played_seconds: game.lastPlayedUnixSeconds || null,
           ...mapping,
         });
+      }
+      if (processed + next.length === count) {
+        const activity = await steam.read({ op: "recent" }, true);
+        if (activity.count === null || activity.count !== activity.games.length)
+          throw new Error("Incomplete Steam activity");
+        recent = activity.games.map((game) => ({
+          app_id: game.appId,
+          title: game.title?.replaceAll("\u0000", "").trim() || null,
+          recent_minutes: game.recentMinutes,
+          last_played_seconds: game.lastPlayedUnixSeconds || null,
+        }));
       }
     }
     const result = record(
@@ -91,7 +112,10 @@ export async function syncSteamLibrary(
         p_action: "commit",
         p_snapshot: hash,
         p_total: count,
-        p_batch: batch,
+        p_batch: {
+          entries: batch,
+          ...(recent === undefined ? {} : { recent }),
+        },
       }),
     );
     if (result.state === "stale" || result.state === "snapshot_changed")

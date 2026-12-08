@@ -17,7 +17,7 @@ Finish functional development first. The current appearance is provisional: use 
 
 At each phase, verify the production path, record limitations, update progress, commit and push. No new accounts, real secrets or backend deployment in Phase 1.
 
-Steam phase sequence: verify available fields and exact IGDB matches → add isolated Steam storage → secure read-only backend → initial/manual idempotent imports → incremental daily sync → game detail and gaming dashboard. Preserve statuses and partial-data semantics at each step. Validate terms and free-tier budget before enabling synchronization.
+Steam phase sequence: verify available fields and exact IGDB matches → add isolated Steam storage → secure read-only backend → initial/manual idempotent imports → playtime and activity → incremental daily sync → game detail and gaming dashboard. Preserve statuses and partial-data semantics at each step. Validate terms and free-tier budget before enabling synchronization.
 
 Film/TV split: 4A delivers backend proxy, metadata migration and typed services only. 4B will connect search, details, artwork, credits and collection edits to the UI after separate authorization and hosted acceptance.
 
@@ -74,6 +74,7 @@ The owner confirmed both migrations were applied and the IGDB Edge Function is a
 - **6.2 — Database architecture:** additive, owner-only Steam storage, verified locally without production access. No provider or UI implementation.
 - **6.3 — Secure Steam backend:** owner-only, read-only Steam Edge Function and bounded server API client; no deployment or live provider verification.
 - **6.4 — Library synchronization and IGDB mapping:** owner-authorized manual batches, resumable checkpoints, exact AppID matching and Steam artwork fallback. Verified locally with synthetic providers; not deployed. Scheduling and presentation follow separately.
+- **6.5 — Playtime and activity:** bounded library batches persist observed minutes and last-played timestamps; the final batch replaces the recent-activity snapshot only after an authoritative response. No scheduling or frontend changes.
 
 ### Phase 10 — Outstanding security acceptance
 

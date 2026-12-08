@@ -59,6 +59,7 @@ beforeAll(async () => {
     "202612080002_igdb_metadata",
     "202612080003_steam_architecture",
     "202612080004_steam_library_sync",
+    "202612080005_steam_playtime_activity",
   ])
     await db.exec(
       await readFile(`supabase/migrations/${migration}.sql`, "utf8"),
@@ -204,6 +205,10 @@ function setupEdge() {
   let ids = Array.from({ length: 12 }, (_, i) => i + 1);
   let malformedSource = false;
   let malformedExternal = false;
+  let activity: unknown = {
+    total_count: 1,
+    games: [{ appid: 900, playtime_2weeks: 0 }],
+  };
   const upstream = vi.fn<typeof fetch>(async (input, init) => {
     const url = new URL(String(input));
     switch (url.pathname) {
@@ -215,10 +220,24 @@ function setupEdge() {
               appid: id,
               name: "Steam " + id,
               img_icon_url: hash,
-              playtime_forever: 12,
+              ...(id === 1
+                ? {
+                    playtime_forever: 0,
+                    playtime_2weeks: 5,
+                    playtime_windows_forever: 12,
+                    playtime_linux_forever: 0,
+                    playtime_mac_forever: 3,
+                    playtime_deck_forever: 7,
+                    rtime_last_played: 1700000000,
+                  }
+                : { rtime_last_played: 0 }),
             })),
           },
         });
+      case "/IPlayerService/GetRecentlyPlayedGames/v1/":
+        return activity === null
+          ? new Response(null, { status: 503 })
+          : Response.json({ response: activity });
       case "/oauth2/token":
         return Response.json({
           access_token: "mock-token",
@@ -300,6 +319,9 @@ function setupEdge() {
     },
     upstream,
     write,
+    setActivity: (value: unknown) => {
+      activity = value;
+    },
     setIds: (value: number[]) => {
       ids = value;
       now += 301000;
@@ -370,7 +392,7 @@ it("authorizes then imports bounded batches with exact mappings, idempotency and
       igdb_id: 51,
       igdb_mapping: "matched",
       status: "Unassigned",
-      total_minutes: null,
+      total_minutes: 0,
     },
     { app_id: 2, igdb_id: 51, igdb_mapping: "matched" },
     { app_id: 3, igdb_id: null, igdb_mapping: "ambiguous" },
@@ -423,4 +445,149 @@ it("retains accepted observations across malformed, empty and changed snapshots 
     total: 3,
   });
   expect((await snapshot()).rows).toHaveLength(11);
+});
+
+it("commits normalized playtime and authoritative recent activity without inferring status or membership", async () => {
+  const edge = setupEdge();
+  edge.setIds([1, 2]);
+  const sync = async () => (await edge.run()).status;
+  expect(await sync()).toBe(200);
+  const library = () =>
+    queryRole(
+      "authenticated",
+      "select app_id,total_minutes,recent_minutes,windows_minutes,linux_minutes,macos_minutes,deck_minutes,extract(epoch from last_played_at)::bigint as last_played,status from steam_library order by app_id",
+    );
+  expect(await library()).toEqual([
+    {
+      app_id: 1,
+      total_minutes: 0,
+      recent_minutes: 5,
+      windows_minutes: 12,
+      linux_minutes: 0,
+      macos_minutes: 3,
+      deck_minutes: 7,
+      last_played: 1700000000,
+      status: "Unassigned",
+    },
+    {
+      app_id: 2,
+      total_minutes: null,
+      recent_minutes: null,
+      windows_minutes: null,
+      linux_minutes: null,
+      macos_minutes: null,
+      deck_minutes: null,
+      last_played: null,
+      status: "Unassigned",
+    },
+  ]);
+  const recent = () =>
+    queryRole(
+      "authenticated",
+      "select games,observed_at from steam_recent_activity",
+    );
+  const baseline = await recent();
+  expect(baseline).toEqual([
+    {
+      games: [
+        {
+          appId: 900,
+          title: null,
+          recentMinutes: 0,
+          lastPlayedUnixSeconds: null,
+        },
+      ],
+      observed_at: expect.any(Date),
+    },
+  ]);
+  await queryRole(
+    "authenticated",
+    "update steam_library set status='Completed' where app_id=1",
+  );
+  const preserved = await library();
+  for (const invalid of [
+    null,
+    {},
+    { games: [] },
+    { total_count: 1, games: [] },
+  ]) {
+    edge.setActivity(invalid);
+    expect(await sync()).toBeGreaterThanOrEqual(400);
+    expect(await recent()).toEqual(baseline);
+    expect(await library()).toEqual(preserved);
+  }
+  edge.setActivity({ total_count: 0 });
+  expect(await sync()).toBe(200);
+  expect(await recent()).toEqual([
+    { games: [], observed_at: expect.any(Date) },
+  ]);
+  expect(await library()).toEqual(preserved);
+  expect(await sync()).toBe(200);
+  expect(await library()).toEqual(preserved);
+});
+
+it("rolls back telemetry and checkpoint on invalid or stale activity and keeps known values on omission", async () => {
+  const run = await rpc(claim);
+  const writes = (
+    active: SyncResult,
+    total: number | null,
+    seconds: number | null,
+    recent: unknown[],
+  ) => ({
+    ...commit(active, []),
+    p_batch: {
+      entries: [
+        { ...missing(1), total_minutes: total, last_played_seconds: seconds },
+      ],
+      recent,
+    },
+  });
+  const read = () =>
+    queryRole(
+      "authenticated",
+      "select total_minutes, extract(epoch from last_played_at)::bigint as last_played from steam_library",
+    );
+  await expect(
+    rpc({ ...commit(run, []), p_batch: { entries: [missing(1)] } }),
+  ).rejects.toThrow(/Missing recent activity/);
+  await expect(
+    rpc(writes(run, 10, 1700000000, [{ app_id: 1 }, { app_id: 1 }])),
+  ).rejects.toThrow(/Invalid recent activity/);
+  expect(await read()).toEqual([]);
+  expect(
+    (
+      await db.query(
+        "select checkpoint->>'cursor' as cursor from steam_sync_runs",
+      )
+    ).rows,
+  ).toEqual([{ cursor: "0" }]);
+  await rpc(writes(run, 10, 1700000000, []));
+  await db.query(
+    "update steam_recent_activity set observed_at = clock_timestamp() + interval '1 day'",
+  );
+  const retry = await rpc(claim);
+  await expect(rpc(writes(retry, 0, 0, []))).rejects.toThrow(
+    /Stale recent activity/,
+  );
+  expect(await read()).toEqual([
+    { total_minutes: 10, last_played: 1700000000 },
+  ]);
+  await db.query(
+    "update steam_recent_activity set observed_at = clock_timestamp() - interval '1 day'",
+  );
+  await rpc(writes(retry, null, 0, []));
+  expect(await read()).toEqual([
+    { total_minutes: 10, last_played: 1700000000 },
+  ]);
+  await expect(
+    queryRole("authenticated", "update steam_recent_activity set games='[]'"),
+  ).rejects.toThrow(/permission denied/);
+  await expect(
+    queryRole("anon", "select games from steam_recent_activity"),
+  ).rejects.toThrow(/permission denied/);
+  const outside = await db.transaction(async (tx) => {
+    await tx.exec("set local role authenticated");
+    return (await tx.query("select games from steam_recent_activity")).rows;
+  });
+  expect(outside).toEqual([]);
 });
