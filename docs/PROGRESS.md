@@ -113,3 +113,11 @@ Outstanding manual acceptance is unchanged: authorized owner flows against hoste
 ### Phase 5A — Independent game collection identities
 
 Added a context-scoped identity migration and database type changes. Existing movie/TV writes retain their namespace; game records can reference the same IGDB ID without sharing status or ownership. The migration preserves legacy single-platform records and rejects ambiguous mixed-platform entries before any data is changed. Local embedded PostgreSQL regressions cover upgrade, TMDB refresh and duplicate prevention, platform isolation and owner access. No provider integration, UI changes or production migration. Future work: IGDB catalog/manual Games flows, independent Steam integration and Xbox feasibility.
+
+### Phase 5A — IGDB backend
+
+Implemented the owner-authorized IGDB Edge Function, Twitch server-side token lifecycle, bounded catalog search, canonical details and a typed client service. Explicit refresh writes only the shared IGDB catalog using the function's service role; direct client writes are denied, failed refreshes do not touch stored metadata, and stale observations cannot replace newer ones. Store identifiers are catalog hints, never collection aliases or ownership. No UI, Steam or Xbox work was started.
+
+The context foundation at `0e34828` passed [GitHub Actions](https://github.com/zsoltikv/vault/actions/runs/47960359000), including the browser workflow and Pages deployment. The IGDB backend's synthetic tests cover bearer/owner checks, validation, token acquisition and expiry, rate limits, normalization and metadata-only writes with executable PostgreSQL policies. The [deployment guide](IGDB_SETUP.md) records the outstanding owner-approved production migrations, secrets, Edge deployment and live verification. Commit delivery and CI do not apply the Supabase migrations.
+
+Local verification: formatting, lint, 50 Vitest tests (including embedded PostgreSQL), strict frontend typecheck/build, Deno Edge entry typecheck, and 25 desktop Chromium Playwright tests passed. iPhone-profile WebKit is checked in GitHub Actions because the local Fedora host lacks the matching WebKit ICU library. These checks use synthetic data, not live Twitch/IGDB or hosted Supabase.

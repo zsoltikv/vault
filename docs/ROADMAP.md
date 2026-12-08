@@ -45,3 +45,5 @@ Phases 4C.1–4C.7 are complete: the owner approved the [Image Gateway reference
 Prepare the owner-only database for independent My Collection, Steam and Xbox game entries, deduplicated within each context. Shared IGDB catalog metadata may be added without merging records, statuses, ownership, playtime, achievements, activity or statistics. Keep provider authentication, synchronization, caching, errors and refresh independent. Preserve the existing film and TV paths. Phase 5A does not implement Steam or Xbox; do not apply the production migration without owner approval.
 
 Later slices: add the IGDB catalog and manual Games flows, implement Steam separately, and investigate Xbox API feasibility before committing to Xbox import.
+
+Phase 5A also delivers the owner-authorized IGDB search, canonical details, typed service and provider-only catalog refresh. The [IGDB deployment guide](IGDB_SETUP.md) describes the separately authorized production migration and hosted verification. Phase 5B connects manual Games interactions to the backend; neither Steam nor Xbox is implemented here.

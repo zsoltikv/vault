@@ -1,4 +1,5 @@
 import type { Details } from "../../supabase/functions/tmdb/contracts";
+import type { GameDetails } from "../../supabase/functions/igdb/contracts";
 export type MediaState =
   | { kind: "movie"; status: "Watchlist" | "Watched" }
   | { kind: "tv"; status: "Watchlist" | "Watching" | "Completed" }
@@ -22,6 +23,11 @@ type Table<Row> = {
 export type Database = {
   public: {
     Tables: {
+      igdb_metadata: Table<{
+        igdb_id: number;
+        metadata: GameDetails;
+        observed_at: string;
+      }>;
       collection_entries: Table<
         Entry & { collection_context: CollectionContext }
       >;

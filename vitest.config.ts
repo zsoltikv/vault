@@ -5,6 +5,7 @@ export default defineConfig({
       "src/**/*.test.tsx",
       "tests/database/*.test.ts",
       "tests/tmdb/*.test.ts",
+      "tests/igdb/*.test.ts",
     ],
   },
 });

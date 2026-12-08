@@ -2,3 +2,6 @@ project_id = "vault"
 
 [functions.tmdb]
 verify_jwt = false
+
+[functions.igdb]
+verify_jwt = false

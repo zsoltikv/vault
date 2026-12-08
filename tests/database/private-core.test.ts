@@ -33,7 +33,7 @@ beforeAll(async () => {
 }, 30000);
 afterAll(() => db.close());
 async function asRole<T>(
-  role: "anon" | "authenticated",
+  role: "anon" | "authenticated" | "service_role",
   subject: string,
   sql: string,
 ) {
@@ -321,4 +321,52 @@ it("scopes canonical game identities and ownership to independent contexts", asy
   expect(
     await asRole("authenticated", outsider, "select * from collection_entries"),
   ).toEqual([]);
+});
+
+it("protects shared IGDB metadata and leaves collection state untouched on refresh", async () => {
+  await db.exec("create role service_role bypassrls");
+  await db.exec(
+    await readFile(
+      "supabase/migrations/202612080002_igdb_metadata.sql",
+      "utf8",
+    ),
+  );
+  const catalog = "select metadata from igdb_metadata";
+  const gameRows =
+    "select * from collection_entries where primary_external_id='123' order by id";
+  const before = await asRole("authenticated", owner, gameRows);
+  expect(before).toHaveLength(2);
+  const write =
+    'select public.save_igdb_metadata(123,\'{"id":123,"title":"Fresh"}\',\'2026-12-08T10:00:00Z\')';
+  await expect(asRole("authenticated", owner, write)).rejects.toThrow(
+    /permission denied/,
+  );
+  await expect(asRole("authenticated", outsider, write)).rejects.toThrow(
+    /permission denied/,
+  );
+  await expect(asRole("anon", "", write)).rejects.toThrow(/permission denied/);
+  await expect(asRole("anon", "", catalog)).rejects.toThrow(
+    /permission denied/,
+  );
+  await expect(
+    asRole("authenticated", owner, "delete from igdb_metadata"),
+  ).rejects.toThrow(/permission denied/);
+  await asRole("service_role", "", write);
+  await asRole(
+    "service_role",
+    "",
+    'select public.save_igdb_metadata(123,\'{"id":123,"title":"Stale"}\',\'2026-12-08T09:00:00Z\')',
+  );
+  await expect(
+    asRole(
+      "service_role",
+      "",
+      'select public.save_igdb_metadata(123,\'{"id":124,"title":"Wrong"}\',now())',
+    ),
+  ).rejects.toThrow(/check constraint/);
+  expect(await asRole("authenticated", owner, catalog)).toEqual([
+    { metadata: { id: 123, title: "Fresh" } },
+  ]);
+  expect(await asRole("authenticated", outsider, catalog)).toEqual([]);
+  expect(await asRole("authenticated", owner, gameRows)).toEqual(before);
 });
