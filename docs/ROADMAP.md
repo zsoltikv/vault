@@ -17,7 +17,7 @@ Finish functional development first. The current appearance is provisional: use 
 
 At each phase, verify the production path, record limitations, update progress, commit and push. No new accounts, real secrets or backend deployment in Phase 1.
 
-Steam phase sequence: verify available fields and exact IGDB matches → add isolated Steam storage → initial/manual idempotent imports → incremental daily sync → game detail and gaming dashboard. Preserve statuses and partial-data semantics at each step. Validate terms and free-tier budget before enabling synchronization.
+Steam phase sequence: verify available fields and exact IGDB matches → add isolated Steam storage → secure read-only backend → initial/manual idempotent imports → incremental daily sync → game detail and gaming dashboard. Preserve statuses and partial-data semantics at each step. Validate terms and free-tier budget before enabling synchronization.
 
 Film/TV split: 4A delivers backend proxy, metadata migration and typed services only. 4B will connect search, details, artwork, credits and collection edits to the UI after separate authorization and hosted acceptance.
 
@@ -72,7 +72,8 @@ The owner confirmed both migrations were applied and the IGDB Edge Function is a
 
 - **6.1 — API research (complete):** verified library fields, sampled achievement and statistics coverage, and exact Steam AppID mapping through IGDB; see the [research record](PROGRESS.md#phase-61--steam-api-research).
 - **6.2 — Database architecture:** additive, owner-only Steam storage, verified locally without production access. No provider or UI implementation.
-- **6.3 — Import and synchronization (not started):** initial and manual refresh using the Steam schema; scheduling and presentation follow separately.
+- **6.3 — Secure Steam backend:** owner-only, read-only Steam Edge Function and bounded server API client; no deployment or live provider verification.
+- **6.4 — Import and synchronization (not started):** initial and manual refresh using the Steam schema; scheduling and presentation follow separately.
 
 ### Phase 10 — Outstanding security acceptance
 

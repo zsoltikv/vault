@@ -187,3 +187,9 @@ Added isolated Steam profile, AppID library, achievement definitions and progres
 Local verification on synthetic fixtures: format check, ESLint, strict TypeScript/build, and Vitest (57/57, including 11 isolated PostgreSQL tests) passed. The database checks cover upgrade preservation, registration, RLS/grants, AppID and mapping constraints, collection isolation, unknown versus zero, and transactional rollback of an invalid sync batch. The pre-existing Vite chunk-size warning remains deferred. No hosted or CI verification was performed.
 
 Playwright passed in desktop Chromium (33/33) and iPhone-profile WebKit (31 passed, 2 desktop-only skips). WebKit ran in an isolated Playwright container because the host lacked compatible libraries. This was emulation, not physical iPhone acceptance.
+
+### Phase 6.3 — Secure Steam backend
+
+Added the owner-only Steam Edge Function and reusable bounded client for profile, library, recent activity, achievement progress, schema, global rarity and game statistics. The configured Steam account cannot be overridden; authorization gates every cache hit and provider request. Normalized output preserves unknown versus zero, and failures expose neither upstream details nor secrets. No migration, persistence, IGDB mapping, frontend changes or sync orchestration.
+
+Local format, lint, strict TypeScript/build and Vitest passed (66/66, including nine Steam tests using only synthetic Supabase and Steam responses). Playwright passed in a network-disabled container: desktop Chromium 33/33; iPhone-profile WebKit 31 passed, two desktop-only skips. No physical iPhone, hosted, CI or live Steam verification; the function was not deployed.
