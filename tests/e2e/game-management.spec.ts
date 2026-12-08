@@ -35,7 +35,14 @@ function entry(context: "manual" | "steam" | "xbox", status: string) {
   };
 }
 
-function fixture() {
+function fixture(seeded: { addedAt: string; details: GameDetails }[] = []) {
+  const seededEntries = seeded.map(({ addedAt, details }) => ({
+    ...entry("manual", "Backlog"),
+    id: `manual-${details.id}`,
+    title: details.title,
+    primary_external_id: String(details.id),
+    added_at: addedAt,
+  }));
   const platformEntries = [
     entry("steam", "Playing"),
     entry("xbox", "Completed"),
@@ -112,7 +119,7 @@ function fixture() {
               json: { code: "fixture_failure" },
             });
           return route.fulfill({
-            json: [...platformEntries, state.manual].filter(
+            json: [...platformEntries, ...seededEntries, state.manual].filter(
               (record) =>
                 record &&
                 (state.includePlatformRows ||
@@ -159,7 +166,13 @@ function fixture() {
       if (pathname.endsWith("/igdb_metadata")) {
         expect(method).toBe("GET");
         return route.fulfill({
-          json: state.saved ? [{ igdb_id: game.id, metadata: game }] : [],
+          json: [
+            ...seeded.map(({ details }) => ({
+              igdb_id: details.id,
+              metadata: details,
+            })),
+            ...(state.saved ? [{ igdb_id: game.id, metadata: game }] : []),
+          ],
         });
       }
       if (pathname.endsWith("/tmdb"))
@@ -541,4 +554,64 @@ test("projects only manual games into dashboard queues and preserves keyboard de
   await expect(page.getByRole("link", { name: "0 Games" })).toBeVisible();
   await expect(recent).toContainText("Your archive is empty");
   expect(state.catalogReads).toBe(catalogReads);
+});
+
+test("sorts My Collection using saved release metadata and restores recent order", async ({
+  page,
+  context,
+}) => {
+  const { connect, state } = fixture([
+    {
+      addedAt: "2026-03-01T00:00:00Z",
+      details: { ...game, id: 721, title: "Zulu fixture", releasedAt: null },
+    },
+    {
+      addedAt: "2026-02-01T00:00:00Z",
+      details: {
+        ...game,
+        id: 722,
+        title: "Alpha fixture",
+        releasedAt: "2000-01-01",
+      },
+    },
+    {
+      addedAt: "2026-01-01T00:00:00Z",
+      details: {
+        ...game,
+        id: 723,
+        title: "Bravo fixture",
+        releasedAt: "2010-01-01",
+      },
+    },
+  ]);
+  state.catalogOffline = true;
+  await connect(context);
+  await signIn(page);
+  await gamesNav(page).click();
+  const titles = page.locator(".media-grid .media-tile strong");
+  const sort = page.getByRole("combobox", { name: "Sort titles" });
+  await expect(titles).toHaveText([
+    "Zulu fixture",
+    "Alpha fixture",
+    "Bravo fixture",
+  ]);
+  await sort.selectOption("Title");
+  await expect(titles).toHaveText([
+    "Alpha fixture",
+    "Bravo fixture",
+    "Zulu fixture",
+  ]);
+  await sort.selectOption("Release date");
+  await expect(titles).toHaveText([
+    "Bravo fixture",
+    "Alpha fixture",
+    "Zulu fixture",
+  ]);
+  await sort.selectOption("Recent");
+  await expect(titles).toHaveText([
+    "Zulu fixture",
+    "Alpha fixture",
+    "Bravo fixture",
+  ]);
+  expect(state.catalogReads).toBe(0);
 });

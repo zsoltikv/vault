@@ -64,7 +64,9 @@ The owner confirmed both migrations were applied and the IGDB Edge Function is a
 - **5B.1 — IGDB search (complete):** the fullscreen search shows IGDB in All and Games, with independent pagination and exact-title ranking within the returned page only. The owner confirmed hosted desktop and physical iPhone search.
 - **5B.2 — Game details:** delivered canonical read-only IGDB details. The owner confirmed hosted desktop; physical iPhone acceptance and CI results are not recorded. The owner-reported Clair Obscur: Expedition 33 artwork crop is deferred to Phase 11.
 - **5B.3 — Game collection writes and statuses:** implemented manual-only add, status changes, confirmed removal, and a Games → My Collection gallery with persisted IGDB details. Hosted owner and physical iPhone acceptance confirmed; CI (desktop Chromium and iPhone-profile WebKit) passed.
-- **5B.4 — Dashboard integration:** manual-only game counts, status summary, queues and Recently Added; status filters and sorting in My Collection; saved details from both views. Hosted and physical iPhone acceptance pending.
+- **5B.4 — Dashboard integration:** manual-only game counts, status summary, queues and Recently Added; status filters and sorting in My Collection; saved details from both views. All 12 hosted owner checks passed, including desktop and physical iPhone. [CI and Pages deployment](https://github.com/zsoltikv/vault/actions/runs/48096358747) passed, including desktop Chromium and iPhone-profile WebKit.
+
+- **5B.5 — Functional verification and closure (complete):** the full local fixture suite passed; see the [verification record](PROGRESS.md#phase-5b5--igdb-functional-verification-and-closure). Phase 5B implementation is complete; hosted security acceptance remains separate. The existing Vite chunk-size warning is deferred to Phase 10/12.
 
 ### Phase 10 — Outstanding security acceptance
 
