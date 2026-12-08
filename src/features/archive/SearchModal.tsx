@@ -15,6 +15,7 @@ import {
   type SearchPage,
 } from "../../services/tmdb";
 import { captureArtwork, type ArtworkOrigin } from "./SharedArtwork";
+import { IgdbSearchResults } from "./IgdbSearchResults";
 import { PosterFrame } from "./PosterFrame";
 import { TmdbAttribution } from "./TmdbAttribution";
 import { TmdbDetailView } from "./TmdbDetailView";
@@ -26,10 +27,13 @@ import {
   type SearchCategory,
 } from "./tmdbCatalog";
 
+const searchDelay = 350;
+
 const categories: { id: SearchCategory; label: string }[] = [
   { id: "all", label: "All" },
   { id: "movie", label: "Movies" },
   { id: "tv", label: "TV Shows" },
+  { id: "game", label: "Games" },
 ];
 
 const kindIcons = {
@@ -167,6 +171,7 @@ export function SearchModal({
 
   useEffect(() => {
     if (!active) return;
+    if (category === "game") return;
     const trimmed = query.trim();
     if (!trimmed) {
       setTmdbResults(null);
@@ -215,7 +220,7 @@ export function SearchModal({
         setTmdbResults(null);
         setTmdbLoading(false);
       }
-    }, 350);
+    }, searchDelay);
 
     return () => {
       window.clearTimeout(timer);
@@ -285,7 +290,9 @@ export function SearchModal({
       className="search-dialog"
       inert={!active}
       aria-hidden={!active || undefined}
-      aria-label={selectedTmdb ? selectedTmdb.title : "Search archive and TMDB"}
+      aria-label={
+        selectedTmdb ? selectedTmdb.title : "Search archive and catalogs"
+      }
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -393,194 +400,213 @@ export function SearchModal({
             )}
           </section>
 
-          <section className="search-section tmdb-section">
-            <div className="search-section-head">
-              <h3>TMDB Catalog</h3>
-              {tmdbResults && tmdbResults.totalPages > 0 && (
-                <span>
-                  Page {tmdbResults.page} of {tmdbResults.totalPages}
-                </span>
-              )}
-            </div>
-
-            {!trimmed && (
-              <p className="quiet">
-                Type a title to search the TMDB film and television catalog.
-              </p>
-            )}
-
-            {trimmed && tmdbLoading && (
-              <div className="tmdb-loading" aria-busy="true">
-                <p className="quiet">Searching TMDB catalog…</p>
-                <div className="tmdb-poster-grid">
-                  {[0, 1, 2, 3].map((n) => (
-                    <div key={n} className="tmdb-card-skeleton skeleton" />
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {trimmed && !tmdbLoading && tmdbError && (
-              <div className="tmdb-state error" role="alert">
-                <p>{tmdbError}</p>
-              </div>
-            )}
-
-            {trimmed &&
-              !tmdbLoading &&
-              !tmdbError &&
-              tmdbResults &&
-              tmdbResults.results.length === 0 && (
-                <p className="quiet">No TMDB titles matched this query.</p>
-              )}
-
-            {trimmed &&
-              !tmdbLoading &&
-              !tmdbError &&
-              tmdbResults &&
-              tmdbResults.results.length > 0 && (
-                <>
-                  {cardFeedback && (
-                    <p
-                      className={
-                        cardFeedback.kind === "error"
-                          ? "tmdb-state error"
-                          : "tmdb-state success"
-                      }
-                      role={cardFeedback.kind === "error" ? "alert" : "status"}
-                    >
-                      {cardFeedback.text}
-                    </p>
+          <div className="search-catalogs">
+            {category !== "game" && (
+              <section className="search-section tmdb-section">
+                <div className="search-section-head">
+                  <h3>TMDB Catalog</h3>
+                  {tmdbResults && tmdbResults.totalPages > 0 && (
+                    <span>
+                      Page {tmdbResults.page} of {tmdbResults.totalPages}
+                    </span>
                   )}
-                  <div className="tmdb-poster-grid">
-                    {tmdbResults.results.map((item) => {
-                      const match = findArchiveMatch(
-                        entries,
-                        externalMappings,
-                        item.kind,
-                        item.id,
-                      );
-                      const isPending =
-                        pendingCardKey === `${item.kind}-${item.id}`;
-                      const quickStatuses =
-                        item.kind === "movie"
-                          ? (["Watchlist", "Watched"] as const)
-                          : (["Watchlist", "Watching", "Completed"] as const);
-                      return (
-                        <div
-                          key={`${item.kind}-${item.id}`}
-                          className="tmdb-card"
+                </div>
+
+                {!trimmed && (
+                  <p className="quiet">
+                    Type a title to search the TMDB film and television catalog.
+                  </p>
+                )}
+
+                {trimmed && tmdbLoading && (
+                  <div className="tmdb-loading" aria-busy="true">
+                    <p className="quiet">Searching TMDB catalog…</p>
+                    <div className="tmdb-poster-grid">
+                      {[0, 1, 2, 3].map((n) => (
+                        <div key={n} className="tmdb-card-skeleton skeleton" />
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {trimmed && !tmdbLoading && tmdbError && (
+                  <div className="tmdb-state error" role="alert">
+                    <p>{tmdbError}</p>
+                  </div>
+                )}
+
+                {trimmed &&
+                  !tmdbLoading &&
+                  !tmdbError &&
+                  tmdbResults &&
+                  tmdbResults.results.length === 0 && (
+                    <p className="quiet">No TMDB titles matched this query.</p>
+                  )}
+
+                {trimmed &&
+                  !tmdbLoading &&
+                  !tmdbError &&
+                  tmdbResults &&
+                  tmdbResults.results.length > 0 && (
+                    <>
+                      {cardFeedback && (
+                        <p
+                          className={
+                            cardFeedback.kind === "error"
+                              ? "tmdb-state error"
+                              : "tmdb-state success"
+                          }
+                          role={
+                            cardFeedback.kind === "error" ? "alert" : "status"
+                          }
+                        >
+                          {cardFeedback.text}
+                        </p>
+                      )}
+                      <div className="tmdb-poster-grid">
+                        {tmdbResults.results.map((item) => {
+                          const match = findArchiveMatch(
+                            entries,
+                            externalMappings,
+                            item.kind,
+                            item.id,
+                          );
+                          const isPending =
+                            pendingCardKey === `${item.kind}-${item.id}`;
+                          const quickStatuses =
+                            item.kind === "movie"
+                              ? (["Watchlist", "Watched"] as const)
+                              : ([
+                                  "Watchlist",
+                                  "Watching",
+                                  "Completed",
+                                ] as const);
+                          return (
+                            <div
+                              key={`${item.kind}-${item.id}`}
+                              className="tmdb-card"
+                            >
+                              <button
+                                type="button"
+                                className="tmdb-card-trigger"
+                                onClick={(event) => {
+                                  const trigger = event.currentTarget;
+                                  backTarget.current = {
+                                    trigger,
+                                    scrollTop:
+                                      scrollport.current?.scrollTop ?? 0,
+                                  };
+                                  history.pushState(
+                                    {
+                                      vaultSearch: true,
+                                      vaultCatalogDetail: `${item.kind}-${item.id}`,
+                                    },
+                                    "",
+                                  );
+                                  setSelectedTmdb({
+                                    ...item,
+                                    artwork: captureArtwork(trigger, "poster"),
+                                  });
+                                }}
+                              >
+                                <div className="tmdb-card-poster">
+                                  <PosterFrame
+                                    path={item.poster}
+                                    title={item.title}
+                                    kind={item.kind}
+                                    size="w500"
+                                  />
+                                  {match && (
+                                    <span className="archive-badge">
+                                      In archive
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="tmdb-card-info">
+                                  <span className="tmdb-card-kind">
+                                    {item.kind === "movie" ? "Movie" : "TV"}
+                                    {item.year ? ` · ${item.year}` : ""}
+                                  </span>
+                                  <strong>{item.title}</strong>
+                                </div>
+                              </button>
+                              {!match && (
+                                <div
+                                  className={
+                                    item.kind === "tv"
+                                      ? "tmdb-card-actions tmdb-card-actions-tv"
+                                      : "tmdb-card-actions"
+                                  }
+                                  role="group"
+                                  aria-label={`Add ${item.title}`}
+                                >
+                                  {quickStatuses.map((status) => (
+                                    <button
+                                      key={status}
+                                      type="button"
+                                      disabled={pendingCardKey !== null}
+                                      onClick={() =>
+                                        void handleQuickAdd(
+                                          item.kind,
+                                          item.id,
+                                          item.title,
+                                          status,
+                                        )
+                                      }
+                                    >
+                                      {isPending ? "…" : `+ ${status}`}
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {tmdbResults.totalPages > 1 && (
+                        <nav
+                          className="tmdb-pagination"
+                          aria-label="Search results pages"
                         >
                           <button
                             type="button"
-                            className="tmdb-card-trigger"
-                            onClick={(event) => {
-                              const trigger = event.currentTarget;
-                              backTarget.current = {
-                                trigger,
-                                scrollTop: scrollport.current?.scrollTop ?? 0,
-                              };
-                              history.pushState(
-                                {
-                                  vaultSearch: true,
-                                  vaultCatalogDetail: `${item.kind}-${item.id}`,
-                                },
-                                "",
-                              );
-                              setSelectedTmdb({
-                                ...item,
-                                artwork: captureArtwork(trigger, "poster"),
-                              });
-                            }}
+                            disabled={page <= 1}
+                            onClick={() => setPage((p) => Math.max(1, p - 1))}
                           >
-                            <div className="tmdb-card-poster">
-                              <PosterFrame
-                                path={item.poster}
-                                title={item.title}
-                                kind={item.kind}
-                                size="w500"
-                              />
-                              {match && (
-                                <span className="archive-badge">
-                                  In archive
-                                </span>
-                              )}
-                            </div>
-                            <div className="tmdb-card-info">
-                              <span className="tmdb-card-kind">
-                                {item.kind === "movie" ? "Movie" : "TV"}
-                                {item.year ? ` · ${item.year}` : ""}
-                              </span>
-                              <strong>{item.title}</strong>
-                            </div>
+                            Previous
                           </button>
-                          {!match && (
-                            <div
-                              className={
-                                item.kind === "tv"
-                                  ? "tmdb-card-actions tmdb-card-actions-tv"
-                                  : "tmdb-card-actions"
-                              }
-                              role="group"
-                              aria-label={`Add ${item.title}`}
-                            >
-                              {quickStatuses.map((status) => (
-                                <button
-                                  key={status}
-                                  type="button"
-                                  disabled={pendingCardKey !== null}
-                                  onClick={() =>
-                                    void handleQuickAdd(
-                                      item.kind,
-                                      item.id,
-                                      item.title,
-                                      status,
-                                    )
-                                  }
-                                >
-                                  {isPending ? "…" : `+ ${status}`}
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {tmdbResults.totalPages > 1 && (
-                    <nav
-                      className="tmdb-pagination"
-                      aria-label="Search results pages"
-                    >
-                      <button
-                        type="button"
-                        disabled={page <= 1}
-                        onClick={() => setPage((p) => Math.max(1, p - 1))}
-                      >
-                        Previous
-                      </button>
-                      <span>
-                        Page {tmdbResults.page} of {tmdbResults.totalPages}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={page >= tmdbResults.totalPages}
-                        onClick={() =>
-                          setPage((p) =>
-                            Math.min(tmdbResults.totalPages, p + 1),
-                          )
-                        }
-                      >
-                        Next
-                      </button>
-                    </nav>
+                          <span>
+                            Page {tmdbResults.page} of {tmdbResults.totalPages}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={page >= tmdbResults.totalPages}
+                            onClick={() =>
+                              setPage((p) =>
+                                Math.min(tmdbResults.totalPages, p + 1),
+                              )
+                            }
+                          >
+                            Next
+                          </button>
+                        </nav>
+                      )}
+                    </>
                   )}
-                </>
-              )}
 
-            <TmdbAttribution />
-          </section>
+                <TmdbAttribution />
+              </section>
+            )}
+            {(category === "all" || category === "game") && (
+              <IgdbSearchResults
+                key={JSON.stringify([category, trimmed])}
+                active={active}
+                query={trimmed}
+                delay={searchDelay}
+              />
+            )}
+          </div>
         </div>
       </div>
     </dialog>

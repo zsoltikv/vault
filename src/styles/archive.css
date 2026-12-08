@@ -1990,3 +1990,14 @@
     transition: none;
   }
 }
+
+.search-catalogs {
+  min-width: 0;
+}
+.search-catalogs > .search-section + .search-section {
+  margin-top: 24px;
+}
+.search-catalogs .tmdb-pagination button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}

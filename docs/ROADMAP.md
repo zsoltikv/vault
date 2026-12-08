@@ -47,3 +47,19 @@ Prepare the owner-only database for independent My Collection, Steam and Xbox ga
 Later slices: add the IGDB catalog and manual Games flows, implement Steam separately, and investigate Xbox API feasibility before committing to Xbox import.
 
 Phase 5A also delivers the owner-authorized IGDB search, canonical details, typed service and provider-only catalog refresh. The [IGDB deployment guide](IGDB_SETUP.md) describes the separately authorized production migration and hosted verification. Phase 5B connects manual Games interactions to the backend; neither Steam nor Xbox is implemented here.
+
+### Phase 5A hosted acceptance
+
+The owner confirmed both migrations were applied and the IGDB Edge Function is active. Twitch authentication, owner search/details, metadata refresh/persistence/retrieval, and HTTP 401 for anonymous and invalid-token calls were verified. Hosted expired-token and valid authenticated non-owner checks are tracked separately below.
+
+### Phase 5B — Games frontend
+
+- **5B.1 — IGDB search (complete):** the fullscreen search shows IGDB in All and Games. The catalog is read-only, with independent pagination and exact-title ranking within the returned page only. Movie and TV flows are unchanged.
+- **5B.2 — Game details:** not started.
+- **5B.3 — Game collection writes and statuses:** not started.
+- **5B.4 — Dashboard integration:** not started.
+
+### Phase 10 — Outstanding security acceptance
+
+- Verify that an expired bearer token gets HTTP 401 from the hosted IGDB Edge Function.
+- Verify that a valid authenticated non-owner gets HTTP 403 from the hosted IGDB Edge Function. Keep registration protection in place; do not create an unauthorized production account.

@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Film, TvMinimal } from "lucide-react";
+import { Film, Gamepad2, TvMinimal } from "lucide-react";
 import { imageUrl, type Kind } from "../../services/tmdb";
+import { gameImageUrl } from "../../services/igdb";
 
 export function PosterFrame({
   path,
@@ -11,13 +12,17 @@ export function PosterFrame({
 }: {
   path: string | null;
   title: string;
-  kind: Kind;
+  kind: Kind | "game";
   size?: "w185" | "w500" | "w780";
   className?: string;
 }) {
   const [failed, setFailed] = useState(false);
-  const url = failed ? null : imageUrl(path, size);
-  const Icon = kind === "movie" ? Film : TvMinimal;
+  const url = failed
+    ? null
+    : kind === "game"
+      ? gameImageUrl(path, "cover_big")
+      : imageUrl(path, size);
+  const Icon = kind === "movie" ? Film : kind === "game" ? Gamepad2 : TvMinimal;
 
   if (!url) {
     return (

@@ -457,6 +457,8 @@ async function setupMovieFixture(
       }
     }
 
+    if (path.endsWith("/functions/v1/igdb"))
+      return route.fulfill({ json: { page: 1, hasMore: false, results: [] } });
     throw new Error("Unexpected fixture request: " + path);
   });
   return () => catalogCalls;

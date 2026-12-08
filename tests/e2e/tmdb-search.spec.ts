@@ -233,6 +233,8 @@ async function setupArchive(context: BrowserContext) {
       }
     }
 
+    if (path.endsWith("/functions/v1/igdb"))
+      return route.fulfill({ json: { page: 1, hasMore: false, results: [] } });
     throw new Error("Unexpected fixture request: " + path);
   });
 }
@@ -536,4 +538,215 @@ test("fullscreen search keeps the scene through detail history and restores its 
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeFocused();
+});
+
+test("IGDB Games search is read-only, ranks each page and preserves independent catalog navigation", async ({
+  page,
+  context,
+}, info) => {
+  await setupArchive(context);
+  const requests: { query: string; page: number; method: string }[] = [];
+  await context.route("https://images.igdb.com/**", (route) =>
+    route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="264" height="374"><rect width="264" height="374" fill="#6d3340"/></svg>',
+    }),
+  );
+  await context.route("**/functions/v1/igdb?**", async (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const query = params.get("query") ?? "";
+    const number = Number(params.get("page"));
+    requests.push({ query, page: number, method: route.request().method() });
+    const results =
+      query === "empty"
+        ? []
+        : number === 1
+          ? [
+              {
+                id: 31,
+                title: "Portal Stories",
+                releasedAt: null,
+                cover: null,
+              },
+              {
+                id: 71,
+                title: "Portal",
+                releasedAt: "2007-10-10",
+                cover: "co71",
+              },
+            ]
+          : [
+              {
+                id: 72,
+                title: "Portal 2",
+                releasedAt: "2011-04-19",
+                cover: null,
+              },
+            ];
+    await route.fulfill({
+      json: {
+        page: number,
+        hasMore: query !== "empty" && number === 1,
+        results,
+      },
+    });
+  });
+
+  await login(page);
+  const trigger = page.getByRole("button", {
+    name: "Search collection",
+    exact: true,
+  });
+  await trigger.click();
+  const dialog = page.getByRole("dialog");
+  const input = dialog.getByRole("searchbox");
+  await input.fill("Portal");
+  const games = dialog.getByRole("region", { name: "IGDB Catalog" });
+  await expect(games.getByRole("listitem")).toHaveCount(2);
+  await expect(
+    dialog.getByRole("heading", { name: "TMDB Catalog" }),
+  ).toBeVisible();
+
+  await dialog.getByRole("button", { name: "Games", exact: true }).click();
+  await expect(
+    dialog.getByRole("heading", { name: "TMDB Catalog" }),
+  ).toBeHidden();
+  const cards = games.getByRole("listitem");
+  await expect(cards.first().locator("strong")).toHaveText("Portal");
+  await expect(cards.first()).toContainText("2007");
+  await expect(
+    cards.first().getByRole("img", { name: "Portal poster" }),
+  ).toHaveAttribute("src", /co71\.jpg$/);
+  await expect(cards.nth(1)).toContainText("Portal Stories");
+  await expect(cards.nth(1)).toContainText("Year unknown");
+  await expect(cards.nth(1).locator(".poster-fallback")).toBeVisible();
+  expect(
+    await cards
+      .locator(".tmdb-card-poster")
+      .evaluateAll(
+        (posters) =>
+          new Set(
+            posters.map((poster) => poster.getBoundingClientRect().height),
+          ).size,
+      ),
+  ).toBe(1);
+  await expect(games.getByRole("button", { name: /add|details/i })).toHaveCount(
+    0,
+  );
+  const viewport = page.viewportSize()!;
+  await page.screenshot({ path: info.outputPath("igdb-search-desktop.png") });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(cards.first()).toBeVisible();
+  expect(
+    await dialog.evaluate((element) => element.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await page.screenshot({
+    path: info.outputPath("igdb-search-iphone-sized.png"),
+  });
+  await page.setViewportSize(viewport);
+  const next = games.getByRole("button", { name: "More games" });
+  await next.focus();
+  await next.press("Enter");
+  await expect(cards.first()).toContainText("Portal 2");
+  await expect(next).toBeDisabled();
+  await expect(next).toBeFocused();
+  await games.getByRole("button", { name: "Earlier games" }).click();
+  await expect(cards).toHaveCount(2);
+  await input.fill("empty");
+  await expect(
+    games.getByText("No IGDB games matched this query."),
+  ).toBeVisible();
+  expect(requests).toEqual([
+    { query: "Portal", page: 1, method: "GET" },
+    { query: "Portal", page: 1, method: "GET" },
+    { query: "Portal", page: 2, method: "GET" },
+    { query: "Portal", page: 1, method: "GET" },
+    { query: "empty", page: 1, method: "GET" },
+  ]);
+  await input.press("Escape");
+  await expect(trigger).toBeFocused();
+});
+
+test("IGDB search shows loading and isolated errors, and ignores obsolete lookups", async ({
+  page,
+  context,
+}) => {
+  await setupArchive(context);
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await context.route("**/functions/v1/igdb?**", async (route) => {
+    const term = new URL(route.request().url()).searchParams.get("query");
+    if (term === "old") {
+      await held;
+      await route
+        .fulfill({
+          json: {
+            page: 1,
+            hasMore: false,
+            results: [
+              { id: 7, title: "Old game", releasedAt: null, cover: null },
+            ],
+          },
+        })
+        .catch(() => undefined);
+      return;
+    }
+    const status =
+      term === "limited"
+        ? 429
+        : term === "expired"
+          ? 401
+          : term === "denied"
+            ? 403
+            : 0;
+    if (status) {
+      await route.fulfill({
+        status,
+        headers: {
+          "retry-after": "9",
+          "access-control-expose-headers": "retry-after",
+        },
+        json: { error: "fixture" },
+      });
+    } else await route.abort("failed");
+  });
+  await login(page);
+  await page
+    .getByRole("button", { name: "Search collection", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog");
+  const input = dialog.getByRole("searchbox");
+  const games = dialog.getByRole("region", { name: "IGDB Catalog" });
+  const oldRequest = page.waitForRequest((req) =>
+    req.url().includes("igdb?op=search&query=old"),
+  );
+  await input.fill("old");
+  await expect(games.getByRole("status")).toContainText(
+    "Searching IGDB catalog",
+  );
+  await oldRequest;
+  await input.fill("limited");
+  await expect(games.getByRole("alert")).toContainText(
+    "IGDB rate limit reached. Try again in 9s.",
+  );
+  release();
+  await expect(games.getByText("Old game")).toHaveCount(0);
+  await expect(
+    dialog.getByRole("heading", { name: "TMDB Catalog" }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: /Station Eleven poster/ }),
+  ).toBeVisible();
+  await input.fill("expired");
+  await expect(games.getByRole("alert")).toContainText("Sign in again");
+  await input.fill("denied");
+  await expect(games.getByRole("alert")).toContainText(
+    "Owner authorization is required",
+  );
+  await input.fill("offline");
+  await expect(games.getByRole("alert")).toContainText(
+    "Game search is temporarily unavailable",
+  );
 });

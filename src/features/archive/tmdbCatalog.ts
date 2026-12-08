@@ -10,7 +10,7 @@ import {
   type Season as CatalogSeason,
 } from "../../services/tmdb";
 
-export type SearchCategory = "all" | Kind;
+export type SearchCategory = "all" | Kind | "game";
 
 export function findArchiveMatch(
   entries: Entry[],

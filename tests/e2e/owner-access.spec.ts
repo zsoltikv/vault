@@ -62,6 +62,8 @@ async function providerFixture(
       path.endsWith("/tmdb_metadata")
     )
       body = path.endsWith("/logout") ? {} : [];
+    else if (path.endsWith("/functions/v1/igdb"))
+      body = { page: 1, hasMore: false, results: [] };
     else throw new Error("Unexpected fixture request: " + path);
     return route.fulfill({ status, json: body });
   });
