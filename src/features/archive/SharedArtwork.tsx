@@ -1,45 +1,64 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect } from "react";
+import type { RefObject } from "react";
 
 export type ArtworkOrigin = {
   url: string;
   rect: DOMRect;
-  shape: "poster" | "wide";
+  role: "poster" | "backdrop" | "preview";
 };
 
 export function captureArtwork(
   trigger: HTMLElement,
-  shape?: ArtworkOrigin["shape"],
+  role?: ArtworkOrigin["role"],
 ): ArtworkOrigin | null {
   const image = trigger.querySelector("img");
   if (!image?.complete || !image.naturalWidth || !image.currentSrc) return null;
   const rect = (image.parentElement ?? image).getBoundingClientRect();
   if (!rect.width || !rect.height) return null;
+  const declaredRole = trigger.dataset.artworkRole;
   return {
     url: image.currentSrc,
     rect,
-    shape:
-      shape ?? (trigger.classList.contains("media-tile") ? "poster" : "wide"),
+    role:
+      role ??
+      (declaredRole === "poster" || declaredRole === "backdrop"
+        ? declaredRole
+        : "preview"),
   };
 }
 
-export function SharedArtwork({ origin }: { origin: ArtworkOrigin }) {
-  const destination = useRef<HTMLImageElement>(null);
-
+export function SharedArtwork({
+  origin,
+  targetRef,
+  targetUrl,
+}: {
+  origin: ArtworkOrigin;
+  targetRef?: RefObject<HTMLElement | null>;
+  targetUrl?: string | null;
+}) {
   useLayoutEffect(() => {
-    const image = destination.current!;
     const preference = matchMedia("(prefers-reduced-motion: reduce)");
-    if (preference.matches || !image.animate) return;
+    const target = targetRef?.current;
+    if (!target || preference.matches || !Element.prototype.animate) return;
     let animation: Animation | undefined;
-    let reveal: Animation | undefined;
-    let frame = requestAnimationFrame(() => {
-      frame = 0;
-      const to = image.getBoundingClientRect();
+    const sameAsset = (url: string) =>
+      url.replace(/\/t\/p\/(?:w\d+|original)\//, "/t/p/");
+    const canFly =
+      origin.role !== "preview" &&
+      !!targetUrl &&
+      sameAsset(origin.url) === sameAsset(targetUrl);
+    const frame = requestAnimationFrame(() => {
+      const to = target.getBoundingClientRect();
       if (!to.width || !to.height || preference.matches) return;
-      const from = origin.rect;
-      // Animate just a non-interactive image in the dialog's top layer. The
-      // native View Transition API would snapshot the entire viewport.
-      const flight = image.cloneNode() as HTMLImageElement;
-      flight.removeAttribute("class");
+      if (!canFly) {
+        animation = target.animate([{ opacity: 0.6 }, { opacity: 1 }], {
+          duration: 180,
+          easing: "ease-out",
+        });
+        return;
+      }
+      const flight = new Image();
+      flight.src = origin.url;
       flight.className = "artwork-flight";
       Object.assign(flight.style, {
         left: `${to.left}px`,
@@ -47,21 +66,21 @@ export function SharedArtwork({ origin }: { origin: ArtworkOrigin }) {
         width: `${to.width}px`,
         height: `${to.height}px`,
       });
-      image.closest("dialog")?.append(flight);
+      target.closest("dialog")?.append(flight);
+      const scale = Math.min(
+        origin.rect.width / to.width,
+        origin.rect.height / to.height,
+      );
       animation = flight.animate(
         [
           {
-            transform: `translate(${from.left - to.left}px,${from.top - to.top}px) scale(${from.width / to.width},${from.height / to.height})`,
+            transform: `translate(${origin.rect.left - to.left + (origin.rect.width - to.width * scale) / 2}px,${origin.rect.top - to.top + (origin.rect.height - to.height * scale) / 2}px) scale(${scale})`,
             opacity: 1,
           },
           { transform: "none", opacity: 0 },
         ],
         { duration: 280, easing: "cubic-bezier(.22,.75,.22,1)" },
       );
-      reveal = image.animate([{ opacity: 0 }, { opacity: 1 }], {
-        duration: 280,
-        easing: "ease-in",
-      });
       void animation.finished.then(
         () => flight.remove(),
         () => flight.remove(),
@@ -70,9 +89,8 @@ export function SharedArtwork({ origin }: { origin: ArtworkOrigin }) {
     function cancel() {
       cancelAnimationFrame(frame);
       animation?.cancel();
-      reveal?.cancel();
     }
-    const dialog = image.closest(".search-scroll, dialog");
+    const dialog = target.closest(".search-scroll, dialog");
     dialog?.addEventListener("scroll", cancel, { passive: true });
     window.addEventListener("resize", cancel);
     preference.addEventListener("change", cancel);
@@ -82,12 +100,12 @@ export function SharedArtwork({ origin }: { origin: ArtworkOrigin }) {
       window.removeEventListener("resize", cancel);
       preference.removeEventListener("change", cancel);
     };
-  }, [origin]);
+  }, [origin, targetRef, targetUrl]);
 
+  if (targetRef) return null;
   return (
     <img
-      ref={destination}
-      className={`detail-opening-art ${origin.shape}`}
+      className={`detail-opening-art ${origin.role === "poster" ? "poster" : "wide"}`}
       src={origin.url}
       alt=""
     />

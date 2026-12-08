@@ -187,6 +187,14 @@ test("archive navigation, filters, keyboard detail and search", async ({
       ),
     ).toBe(true);
   }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(
+    page.getByRole("heading", { name: "About & Credits" }),
+  ).toBeVisible();
+  await page.screenshot({ path: info.outputPath("settings-desktop.png") });
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.screenshot({ path: info.outputPath("settings-phone.png") });
 });
 test("empty archive shows real zeros, not invented titles", async ({
   page,
@@ -207,6 +215,112 @@ test("empty archive shows real zeros, not invented titles", async ({
     "0 Games",
   ]);
 });
+
+test("desktop Image Gateway animates in bounded bursts and suspends over dialogs", async ({
+  page,
+  context,
+}, info) => {
+  test.skip(info.project.name !== "desktop");
+  await providerFixture(context, true);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await login(page);
+
+  const supported = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    return Boolean(canvas.getContext("webgl"));
+  });
+  test.skip(!supported, "WebGL is unavailable in this browser.");
+
+  const canvas = page.locator(".image-gateway canvas");
+  await expect(canvas).toHaveAttribute("data-ready", "", { timeout: 5000 });
+  await expect(canvas).toHaveAttribute("data-ambient", "complete", {
+    timeout: 6000,
+  });
+
+  await page.mouse.move(300, 240);
+  await expect
+    .poll(() =>
+      page
+        .locator(".gateway-stage")
+        .evaluate((element) =>
+          Math.abs(
+            parseFloat(
+              getComputedStyle(element).getPropertyValue("--gateway-far-x"),
+            ),
+          ),
+        ),
+    )
+    .toBeGreaterThan(0.5);
+
+  await page.mouse.move(10, 10);
+  await page.waitForTimeout(600);
+  const idleStart = Number(await canvas.getAttribute("data-draw-count"));
+  await page.waitForTimeout(250);
+  const idleEnd = Number(await canvas.getAttribute("data-draw-count"));
+  expect(idleEnd).toBe(idleStart);
+
+  await page.getByRole("button", { name: "Search collection" }).click();
+  await expect(canvas).toHaveAttribute("data-suspended", "");
+  const suspendedAt = Number(await canvas.getAttribute("data-draw-count"));
+  await page.waitForTimeout(250);
+  expect(Number(await canvas.getAttribute("data-draw-count"))).toBe(
+    suspendedAt,
+  );
+  await page.getByRole("button", { name: "Close dialog" }).click();
+  await expect(canvas).not.toHaveAttribute("data-suspended");
+  await expect
+    .poll(async () => Number(await canvas.getAttribute("data-draw-count")))
+    .toBeGreaterThan(suspendedAt);
+  await expect(canvas).not.toHaveAttribute("data-ambient", "complete", {
+    timeout: 12_000,
+  });
+});
+
+test("mobile-sized Gateway responds to scroll and touch without WebGL", async ({
+  page,
+  context,
+}, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await providerFixture(context, true);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await login(page);
+
+  const gateway = page.locator(".image-gateway");
+  await expect(gateway.locator("picture.gateway-near img")).toBeVisible();
+  await expect(gateway.locator("canvas")).toHaveCount(0);
+  const offset = (axis: "x" | "y", layer = "near") =>
+    gateway.evaluate(
+      (element, name) => getComputedStyle(element).getPropertyValue(name),
+      `--gateway-${layer}-${axis}`,
+    );
+  await expect.poll(() => offset("y")).not.toBe("");
+  const before = await offset("y");
+  await page.screenshot({ path: info.outputPath("gateway-mobile-before.png") });
+  await page.evaluate(() => window.scrollTo(0, 180));
+  await expect.poll(() => offset("y")).not.toBe(before);
+  const stage = page.locator(".gateway-stage");
+  const bounds = await stage.boundingBox();
+  if (!bounds) throw new Error("Gateway stage is not visible.");
+  await stage.dispatchEvent("pointermove", {
+    pointerType: "touch",
+    clientX: bounds.x + bounds.width,
+    clientY: bounds.y + bounds.height,
+  });
+  await expect.poll(() => offset("x")).toBe("8px");
+  await expect.poll(() => offset("x", "far")).toBe("-5px");
+  await page.screenshot({ path: info.outputPath("gateway-mobile-touch.png") });
+  await stage.dispatchEvent("pointercancel", { pointerType: "touch" });
+  await expect.poll(() => offset("x")).toBe("0px");
+
+  await page.getByRole("button", { name: "Search collection" }).click();
+  await expect(gateway).toHaveAttribute("data-motion-suspended", "");
+  await expect.poll(() => offset("y")).toBe("");
+  await page.getByRole("button", { name: "Close dialog" }).click();
+  await expect(gateway).not.toHaveAttribute("data-motion-suspended");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(() => offset("y")).toBe("");
+});
+
 test("TV detail displays stored season-level progress", async ({
   page,
   context,

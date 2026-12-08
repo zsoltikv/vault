@@ -92,6 +92,7 @@ export function Dashboard({
       <button
         key={entry.id}
         className="editorial-row"
+        data-artwork-role="preview"
         onClick={(event) => open(entry, event.currentTarget)}
       >
         {showArtwork && entry.kind !== "game" && record && (
@@ -159,6 +160,7 @@ export function Dashboard({
           {featured ? (
             <button
               className="feature-link"
+              data-artwork-role="backdrop"
               onClick={(event) => open(featured, event.currentTarget)}
             >
               <FeatureArtwork key={artwork} path={artwork} />

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, Plus, RefreshCw } from "lucide-react";
 import type {
   ExternalIdentifierRow,
@@ -18,6 +18,7 @@ import {
 } from "../../services/tmdb";
 import { MediaArchiveActions } from "./MediaArchiveActions";
 import { PosterFrame } from "./PosterFrame";
+import { SharedArtwork, type ArtworkOrigin } from "./SharedArtwork";
 import { TmdbAttribution } from "./TmdbAttribution";
 import {
   catalogErrorMessage,
@@ -49,7 +50,7 @@ export function TmdbDetailView({
   onRefreshArchive: () => Promise<void>;
   onRemoved?: () => void;
   onBack?: () => void;
-  openingArtwork?: "poster" | "wide" | null;
+  openingArtwork?: ArtworkOrigin | null;
 }) {
   const [details, setDetails] = useState<Details | null>(null);
   const [loading, setLoading] = useState(true);
@@ -63,6 +64,8 @@ export function TmdbDetailView({
     kind: "status" | "error";
     text: string;
   } | null>(null);
+  const backdropRef = useRef<HTMLDivElement>(null);
+  const posterRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -231,8 +234,8 @@ export function TmdbDetailView({
 
       {!loading && !error && details && (
         <>
-          {backdropUrl && openingArtwork !== "wide" && (
-            <div className="tmdb-backdrop" aria-hidden="true">
+          {backdropUrl && (
+            <div ref={backdropRef} className="tmdb-backdrop" aria-hidden="true">
               <img
                 src={backdropUrl}
                 alt=""
@@ -241,23 +244,16 @@ export function TmdbDetailView({
             </div>
           )}
 
-          <div
-            className={
-              openingArtwork === "poster"
-                ? "tmdb-detail-layout single"
-                : "tmdb-detail-layout"
-            }
-          >
-            {openingArtwork !== "poster" && (
-              <div className="tmdb-detail-poster">
-                <PosterFrame
-                  path={details.poster}
-                  title={details.title}
-                  kind={details.kind}
-                  size="w500"
-                />
-              </div>
-            )}
+          <div className="tmdb-detail-layout">
+            <div ref={posterRef} className="tmdb-detail-poster">
+              <PosterFrame
+                key={details.poster ?? ""}
+                path={details.poster}
+                title={details.title}
+                kind={details.kind}
+                size="w500"
+              />
+            </div>
 
             <div className="tmdb-detail-meta">
               <div className="tmdb-detail-badges">
@@ -339,22 +335,22 @@ export function TmdbDetailView({
                     )}
                   </div>
                 ) : archiveMatch.kind !== "game" ? (
-                  <>
-                    <MediaArchiveActions
-                      entry={archiveMatch}
-                      onRefreshArchive={onRefreshArchive}
-                      onRemoved={onRemoved}
-                    />
-                    <button
-                      type="button"
-                      className="tmdb-refresh-btn"
-                      disabled={refreshing}
-                      onClick={() => void handleRefreshMetadata()}
-                    >
-                      <RefreshCw size={13} />{" "}
-                      {refreshing ? "Refreshing…" : "Refresh metadata"}
-                    </button>
-                  </>
+                  <MediaArchiveActions
+                    entry={archiveMatch}
+                    onRefreshArchive={onRefreshArchive}
+                    onRemoved={onRemoved}
+                    secondaryAction={
+                      <button
+                        type="button"
+                        className="tmdb-refresh-btn"
+                        disabled={refreshing}
+                        onClick={() => void handleRefreshMetadata()}
+                      >
+                        <RefreshCw size={13} />{" "}
+                        {refreshing ? "Refreshing…" : "Refresh metadata"}
+                      </button>
+                    }
+                  />
                 ) : null}
 
                 {actionFeedback && (
@@ -372,6 +368,22 @@ export function TmdbDetailView({
               </div>
             </div>
           </div>
+
+          {openingArtwork && (
+            <SharedArtwork
+              origin={openingArtwork}
+              targetRef={
+                openingArtwork.role === "poster" || !backdropUrl
+                  ? posterRef
+                  : backdropRef
+              }
+              targetUrl={
+                openingArtwork.role === "poster"
+                  ? imageUrl(details.poster, "w500")
+                  : backdropUrl
+              }
+            />
+          )}
 
           {details.kind === "tv" && seasonSummary && (
             <section className="tmdb-seasons">

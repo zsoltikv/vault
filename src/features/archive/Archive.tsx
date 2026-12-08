@@ -125,6 +125,7 @@ function MediaGrid({
             <button
               key={e.id}
               className={"media-tile media-tile-poster " + e.kind}
+              data-artwork-role="poster"
               onClick={(event) => open(e, event.currentTarget)}
             >
               <div className="media-tile-art">
@@ -197,6 +198,11 @@ export function Archive({
   const activeDetail = detail
     ? (entries.find((e) => e.id === detail.id) ?? null)
     : null;
+  const hasTmdbDetails =
+    !!activeDetail &&
+    activeDetail.kind !== "game" &&
+    activeDetail.primary_provider === "tmdb" &&
+    /^\d+$/.test(activeDetail.primary_external_id);
   const metadataByEntry = new Map(metadata.map((m) => [m.entry_id, m]));
   const main = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -343,8 +349,12 @@ export function Archive({
             <>
               <p className="archive-label">Personal collection</p>
               <h1>{pages[page]}</h1>
-              <div className="controls">
-                <div>
+              <div
+                className="controls"
+                role="group"
+                aria-label="Filter and sort titles"
+              >
+                <div role="group" aria-label="Filter titles">
                   {["All", ...filters[collections]].map((s) => (
                     <button
                       key={s}
@@ -425,23 +435,27 @@ export function Archive({
           cinematic={activeDetail.kind !== "game"}
           close={() => closeDetail(activeDetail.id)}
         >
-          {detail?.artwork && <SharedArtwork origin={detail.artwork} />}
-          <p className="archive-label">{pages[activeDetail.kind]}</p>
-          <p>{activeDetail.status}</p>
+          {detail?.artwork &&
+            detail.artwork.role !== "preview" &&
+            !hasTmdbDetails && <SharedArtwork origin={detail.artwork} />}
+          {!hasTmdbDetails && (
+            <>
+              <p className="archive-label">{pages[activeDetail.kind]}</p>
+              <p>{activeDetail.status}</p>
+            </>
+          )}
           {activeDetail.kind === "game" && (
             <p>
               Steam playtime, achievements, rarity and perfect-game data are
               unavailable.
             </p>
           )}
-          {activeDetail.kind !== "game" &&
-          activeDetail.primary_provider === "tmdb" &&
-          /^\d+$/.test(activeDetail.primary_external_id) ? (
+          {activeDetail.kind !== "game" && hasTmdbDetails ? (
             <TmdbDetailView
               kind={activeDetail.kind}
               id={Number(activeDetail.primary_external_id)}
               initialTitle={activeDetail.title}
-              openingArtwork={detail?.artwork?.shape ?? null}
+              openingArtwork={detail?.artwork ?? null}
               entries={entries}
               seasons={seasons}
               externalMappings={externalMappings}

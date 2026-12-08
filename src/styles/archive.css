@@ -637,7 +637,8 @@
   align-items: center;
 }
 .movie-add-row button,
-.movie-status-row button {
+.movie-status-row button,
+.movie-remove-trigger {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -653,18 +654,27 @@
 }
 .movie-status-row button[aria-pressed="true"] {
   border-color: var(--color-crimson-light);
-  background: var(--color-surface);
+  background: #d904291a;
   color: var(--color-platinum);
 }
 .movie-add-row button:disabled,
-.movie-status-row button:disabled {
+.movie-status-row button:disabled:not([aria-pressed="true"]),
+.movie-remove-trigger:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
-.movie-status-row .movie-remove-trigger {
-  border-color: #ffffff26;
-  color: var(--muted);
-  margin-left: auto;
+.movie-status-row button[aria-pressed="true"]:disabled {
+  cursor: default;
+}
+.movie-utility-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.movie-utility-row .movie-remove-trigger {
+  background: transparent;
+  color: var(--color-crimson-light);
 }
 .movie-confirm {
   border: 1px solid var(--line);
@@ -709,9 +719,6 @@
   margin: 0;
 }
 @media (max-width: 640px) {
-  .movie-status-row .movie-remove-trigger {
-    margin-left: 0;
-  }
   .tmdb-card-actions {
     grid-template-columns: 1fr;
   }
@@ -1151,6 +1158,25 @@
     --gateway-mask: linear-gradient(55deg, transparent 11%, black 42%);
   }
 }
+@media (max-width: 850px) and (prefers-reduced-motion: no-preference) {
+  .image-gateway:not([data-motion-suspended]) picture {
+    transition: transform 180ms cubic-bezier(0.22, 0.75, 0.22, 1);
+  }
+  .gateway-far {
+    transform: translate3d(
+      var(--gateway-far-x, 0px),
+      var(--gateway-far-y, 0px),
+      0
+    );
+  }
+  .gateway-near {
+    transform: translate3d(
+      var(--gateway-near-x, 0px),
+      var(--gateway-near-y, 0px),
+      0
+    );
+  }
+}
 @media (min-width: 851px) {
   .image-gateway {
     left: calc(-1 * var(--pad));
@@ -1163,10 +1189,19 @@
     );
   }
 }
+@media (min-width: 851px) and (prefers-reduced-motion: no-preference) {
+  .image-gateway .gateway-far {
+    transform: translate3d(
+      var(--gateway-far-x, 0px),
+      var(--gateway-far-y, 0px),
+      0
+    );
+  }
+}
 
 /* 4C.4 · Open poster shelves and a separate, non-interactive artwork plane. */
 .workspace .media-grid:has(.media-tile:is(.movie, .tv)) {
-  grid-template-columns: repeat(auto-fill, minmax(min(158px, 100%), 235px));
+  grid-template-columns: repeat(auto-fill, minmax(min(158px, 100%), 218px));
   gap: clamp(18px, 3vw, 42px);
   align-items: start;
 }
@@ -1193,21 +1228,29 @@
   outline-offset: 4px;
 }
 .workspace .cinematic-detail {
+  --detail-pad: clamp(20px, 3.5vw, 48px);
   width: min(940px, calc(100vw - 56px));
   height: min(860px, 89svh);
   max-height: none;
   overscroll-behavior: contain;
-  padding: clamp(20px, 3.5vw, 48px);
+  padding: var(--detail-pad);
+  scroll-padding-block-start: 124px;
   background: var(--color-obsidian);
 }
 .cinematic-detail header {
+  position: sticky;
+  top: 0;
+  z-index: 4;
   border-bottom: 1px solid var(--line);
   padding-bottom: 14px;
   margin-bottom: 20px;
+  background: var(--color-obsidian);
+  box-shadow: 0 calc(-1 * var(--detail-pad)) var(--color-obsidian);
 }
 .workspace .cinematic-detail header h2 {
   font: 400 clamp(36px, 5vw, 76px)/0.98 var(--display);
   margin: 0;
+  overflow-wrap: anywhere;
 }
 .cinematic-detail header button {
   flex: none;
@@ -1231,22 +1274,27 @@
   transform-origin: top left;
   pointer-events: none;
 }
-.cinematic-detail .tmdb-backdrop {
+:is(.cinematic-detail, .search-detail) .tmdb-backdrop {
   height: clamp(130px, 25vw, 300px);
-  margin: 0 0 24px;
+  margin: 0 0 clamp(16px, 2.5vw, 24px);
   mask-image: none;
   border: 0;
 }
-.cinematic-detail .tmdb-backdrop img {
+:is(.cinematic-detail, .search-detail) .tmdb-backdrop img {
   opacity: 1;
 }
 .cinematic-detail .tmdb-detail-title {
   color: var(--color-platinum);
   font: 400 clamp(24px, 3vw, 42px)/1.12 var(--display);
 }
-.cinematic-detail .tmdb-overview {
+:is(.cinematic-detail, .search-detail) .tmdb-overview {
   max-width: 66ch;
   line-height: 1.65;
+}
+.tmdb-movie-controls > .movie-actions {
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 @media (max-width: 640px) {
   .workspace .media-grid:has(.media-tile:is(.movie, .tv)) {
@@ -1254,21 +1302,36 @@
     gap: 24px 14px;
   }
   .workspace .cinematic-detail {
+    --detail-pad: 16px;
     width: calc(100vw - 24px);
     height: calc(
       100svh - max(14px, env(safe-area-inset-top)) -
         max(14px, env(safe-area-inset-bottom))
     );
-    padding: 16px;
   }
   .detail-opening-art.wide {
     aspect-ratio: 2 / 1;
   }
-  .cinematic-detail .tmdb-detail-layout {
-    grid-template-columns: 1fr;
+  :is(.cinematic-detail, .search-detail) .tmdb-detail-layout {
+    display: flow-root;
   }
-  .cinematic-detail .tmdb-detail-poster {
-    max-width: 112px;
+  :is(.cinematic-detail, .search-detail) .tmdb-detail-poster {
+    float: left;
+    width: clamp(70px, 22vw, 110px);
+    margin: 0 14px 8px 0;
+  }
+  .tmdb-detail :is(.tmdb-overview, .tmdb-movie-controls) {
+    clear: both;
+  }
+  .tmdb-detail .tmdb-movie-controls button {
+    min-height: 44px;
+  }
+  .tmdb-detail .movie-status-row button {
+    padding-inline: 9px;
+    letter-spacing: 0.045em;
+  }
+  .workspace .cinematic-detail header h2 {
+    font-size: clamp(27px, 7vw, 38px);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -1293,16 +1356,10 @@
     transform: scale(1.025);
   }
 }
-.cinematic-detail:has(.detail-opening-art.poster) .tmdb-detail-layout.single {
-  grid-template-columns: minmax(0, 1fr);
-}
 @media (min-width: 641px) {
   .detail-opening-art.poster {
     float: left;
     margin-right: 28px;
-  }
-  .cinematic-detail:has(.detail-opening-art.poster) .tmdb-detail {
-    display: flow-root;
   }
 }
 
@@ -1652,7 +1709,9 @@
 .workspace .controls {
   align-items: center;
   gap: 20px;
+  justify-content: flex-start;
   margin: 8px 0 28px;
+  border-bottom: 1px solid var(--line);
 }
 .workspace .controls > div {
   align-items: center;
@@ -1677,7 +1736,7 @@
   min-height: 42px;
   padding: 6px 22px 6px 8px;
   border: 0;
-  border-bottom: 1px solid var(--line);
+  border-inline-start: 1px solid var(--line);
   border-radius: 0;
   background: transparent;
   color: var(--color-platinum);
@@ -1862,7 +1921,7 @@
     flex: 1;
     min-width: 0;
     flex-wrap: nowrap;
-    gap: 18px;
+    gap: clamp(10px, 3.6vw, 18px);
     overflow-x: auto;
     scrollbar-width: none;
   }

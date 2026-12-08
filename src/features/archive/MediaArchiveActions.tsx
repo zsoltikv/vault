@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Trash2 } from "lucide-react";
 import type { Entry } from "../../services/database";
 import { removeMedia, updateStatus, type Kind } from "../../services/tmdb";
@@ -15,10 +15,12 @@ export function MediaArchiveActions({
   entry,
   onRefreshArchive,
   onRemoved,
+  secondaryAction,
 }: {
   entry: MediaEntry;
   onRefreshArchive: () => Promise<void>;
   onRemoved?: (() => void) | undefined;
+  secondaryAction?: ReactNode;
 }) {
   const [pending, setPending] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -85,7 +87,13 @@ export function MediaArchiveActions({
             {pending === status ? "Saving…" : status}
           </button>
         ))}
-
+      </div>
+      <div
+        className="movie-utility-row"
+        role="group"
+        aria-label="Archive maintenance"
+      >
+        {secondaryAction}
         {!confirming && (
           <button
             type="button"

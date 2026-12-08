@@ -48,6 +48,7 @@ async function setupMovieFixture(
     missingArtwork?: boolean;
     failBackdrop?: boolean;
     watchingShow?: boolean;
+    alienRecent?: boolean;
     longTitle?: boolean;
   } = {},
 ) {
@@ -64,6 +65,19 @@ async function setupMovieFixture(
   const storedEntries: StoredEntry[] = options.empty
     ? []
     : [
+        ...(options.alienRecent
+          ? [
+              {
+                id: "entry-alien-romulus",
+                kind: "movie" as const,
+                title: "Alien: Romulus",
+                status: "Watchlist",
+                added_at: "2026-03-01T00:00:00Z",
+                primary_provider: "tmdb",
+                primary_external_id: "945961",
+              },
+            ]
+          : []),
         ...(options.watchingShow
           ? [
               {
@@ -75,6 +89,19 @@ async function setupMovieFixture(
                 primary_provider: "tmdb",
                 primary_external_id: "95396",
               },
+              ...(options.longTitle
+                ? [
+                    {
+                      id: "fixture-tv-watchlist",
+                      kind: "tv" as const,
+                      title: "The Night Archive",
+                      status: "Watchlist",
+                      added_at: "2026-01-15T00:00:00Z",
+                      primary_provider: "tmdb",
+                      primary_external_id: "889900",
+                    },
+                  ]
+                : []),
             ]
           : []),
         {
@@ -92,6 +119,24 @@ async function setupMovieFixture(
   const storedMetadata: StoredMetadata[] = options.empty
     ? []
     : [
+        ...(options.alienRecent
+          ? [
+              {
+                entry_id: "entry-alien-romulus",
+                kind: "movie" as const,
+                provider: "tmdb" as const,
+                external_id: "945961",
+                original_title: null,
+                release_date: "2024-08-16",
+                overview:
+                  "After fleeing a distant colony, a young crew searches an abandoned station for a way home. Their rescue mission becomes a desperate fight for survival in the dark. With every corridor sealed and every signal unanswered, the crew must decide whether to trust one another or the machinery that controls the station. The journey home grows more distant as the station reveals the cost of its silence.",
+                runtime: 119,
+                poster_path: "/alien-romulus.jpg",
+                backdrop_path: "/alien-romulus-bg.jpg",
+                genres: [{ id: 27, name: "Horror" }],
+              },
+            ]
+          : []),
         ...(options.watchingShow
           ? [
               {
@@ -107,6 +152,23 @@ async function setupMovieFixture(
                 backdrop_path: "/severance-bg.jpg",
                 genres: [{ id: 18, name: "Drama" }],
               },
+              ...(options.longTitle
+                ? [
+                    {
+                      entry_id: "fixture-tv-watchlist",
+                      kind: "tv" as const,
+                      provider: "tmdb" as const,
+                      external_id: "889900",
+                      original_title: null,
+                      release_date: "2025-01-01",
+                      overview: null,
+                      runtime: null,
+                      poster_path: null,
+                      backdrop_path: null,
+                      genres: [],
+                    },
+                  ]
+                : []),
             ]
           : []),
         {
@@ -129,13 +191,17 @@ async function setupMovieFixture(
     if (options.failBackdrop && route.request().url().includes("w780")) {
       return route.fulfill({ status: 404, body: "Missing backdrop" });
     }
-    const backdrop = route.request().url().includes("-bg.");
+    const requestUrl = route.request().url();
+    const backdrop = requestUrl.includes("-bg.");
+    const alienPoster = requestUrl.includes("/alien-romulus.jpg");
     return route.fulfill({
       status: 200,
       contentType: "image/svg+xml",
       body: backdrop
         ? '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 280"><rect width="640" height="280" fill="#8fa9ac"/><path d="M0 0L260 100V194L0 280Z" fill="#43565d"/><path d="M640 0L380 100V194L640 280Z" fill="#596b70"/><path d="M260 194H380L640 280H0Z" fill="#73888d"/><path d="M270 54h100m-90 22h80m-69 15h58" stroke="#f5f5f5" stroke-width="5"/><path d="M314 186v-31q0-12 8-12t8 12v31" fill="#151d22"/></svg>'
-        : '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300"><rect width="200" height="300" fill="#182329"/><circle cx="125" cy="111" r="52" fill="#b26350"/><path d="M0 220l83-72 117 74v78H0Z" fill="#374b55"/><path d="M0 264l102-60 98 35v61H0Z" fill="#11191f"/></svg>',
+        : alienPoster
+          ? '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300"><rect width="200" height="300" fill="#a80d20"/><circle cx="104" cy="110" r="60" fill="#3a1119"/><path d="M20 260 90 132l84 128Z" fill="#220d12"/></svg>'
+          : '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300"><rect width="200" height="300" fill="#182329"/><circle cx="125" cy="111" r="52" fill="#b26350"/><path d="M0 220l83-72 117 74v78H0Z" fill="#374b55"/><path d="M0 264l102-60 98 35v61H0Z" fill="#11191f"/></svg>',
     });
   });
 
@@ -262,6 +328,29 @@ async function setupMovieFixture(
       const kind = url.searchParams.get("kind");
       const id = Number(url.searchParams.get("id") ?? "0");
       if (op === "search" && kind === "movie") {
+        if (url.searchParams.get("query")?.toLowerCase().includes("alien")) {
+          return route.fulfill({
+            status: 200,
+            json: {
+              page: 1,
+              totalPages: 1,
+              results: [
+                {
+                  kind: "movie",
+                  id: 945961,
+                  title: "Alien: Romulus",
+                  originalTitle: null,
+                  date: "2024-08-16",
+                  year: 2024,
+                  overview: "A young crew searches an abandoned station.",
+                  poster: "/alien-romulus.jpg",
+                  backdrop: "/alien-romulus-bg.jpg",
+                  genreIds: [27],
+                },
+              ],
+            },
+          });
+        }
         return route.fulfill({
           status: 200,
           json: {
@@ -296,7 +385,34 @@ async function setupMovieFixture(
           },
         });
       }
+      if (op === "search" && kind === "tv") {
+        return route.fulfill({
+          status: 200,
+          json: { page: 1, totalPages: 1, results: [] },
+        });
+      }
       if (op === "details" && kind === "movie") {
+        if (id === 945961) {
+          return route.fulfill({
+            status: 200,
+            json: {
+              kind: "movie",
+              id,
+              title: "Alien: Romulus",
+              originalTitle: null,
+              date: "2024-08-16",
+              year: 2024,
+              overview:
+                "After fleeing a distant colony, a young crew searches an abandoned station for a way home. Their rescue mission becomes a desperate fight for survival in the dark. With every corridor sealed and every signal unanswered, the crew must decide whether to trust one another or the machinery that controls the station. The journey home grows more distant as the station reveals the cost of its silence.",
+              poster: "/alien-romulus.jpg",
+              backdrop: "/alien-romulus-bg.jpg",
+              genreIds: [27],
+              genres: [{ id: 27, name: "Horror" }],
+              runtime: 119,
+              seasons: [],
+            },
+          });
+        }
         const isRemake = id === 2103;
         return route.fulfill({
           status: 200,
@@ -519,10 +635,12 @@ test("dashboard uses saved watching-show art and opens its detail without a cata
   expect(catalogCalls()).toBe(0);
 
   for (const [width, height] of [
+    [1672, 941],
     [1440, 900],
     [1280, 720],
     [390, 844],
     [375, 667],
+    [426, 923],
   ] as const) {
     await page.setViewportSize({ width, height });
     expect(
@@ -538,6 +656,106 @@ test("dashboard uses saved watching-show art and opens its detail without a cata
   const detail = page.getByRole("dialog");
   await expect(detail.getByText("In archive · Watching")).toBeVisible();
   expect(catalogCalls()).toBe(1);
+});
+
+test("Alien detail keeps canonical poster and backdrop from every entry point", async ({
+  page,
+  context,
+}, info) => {
+  await setupMovieFixture(context, { alienRecent: true });
+  await login(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const detail = page.getByRole("dialog", { name: "Alien: Romulus" });
+
+  async function expectCanonicalArtwork(surface = detail) {
+    const poster = surface.locator(".tmdb-detail-poster img");
+    const backdrop = surface.locator(".tmdb-backdrop img");
+    await expect(poster).toHaveAttribute("src", /\/w500\/alien-romulus\.jpg$/);
+    await expect(backdrop).toHaveAttribute(
+      "src",
+      /\/w780\/alien-romulus-bg\.jpg$/,
+    );
+    await expect(poster).toHaveCount(1);
+    await expect(backdrop).toHaveCount(1);
+    await expect(surface.locator(".detail-opening-art")).toHaveCount(0);
+  }
+
+  await page
+    .locator(".queue-recent")
+    .getByRole("button", { name: /Alien: Romulus/ })
+    .click();
+  await expectCanonicalArtwork();
+  await page.waitForTimeout(320);
+  await page.screenshot({
+    path: info.outputPath("alien-dashboard-detail-1440x900.png"),
+  });
+  await page.keyboard.press("Escape");
+  await expect(detail).toHaveCount(0);
+
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page
+    .locator(".queue-recent")
+    .getByRole("button", { name: /Alien: Romulus/ })
+    .click();
+  await expectCanonicalArtwork();
+  await detail.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await expect(
+    detail.getByRole("heading", { name: "Alien: Romulus", level: 2 }),
+  ).toBeInViewport();
+  await expect(
+    detail.getByRole("button", { name: "Close dialog" }),
+  ).toBeInViewport();
+  expect(
+    await detail.evaluate((element) => {
+      const heading = element
+        .querySelector("header h2")!
+        .getBoundingClientRect();
+      const topElement = document.elementFromPoint(
+        heading.left + heading.width / 2,
+        heading.top + heading.height / 2,
+      );
+      return topElement?.closest(".cinematic-detail") === element;
+    }),
+  ).toBe(true);
+  await page.screenshot({
+    path: info.outputPath("alien-detail-iphone-scrolled.png"),
+  });
+  await page.keyboard.press("Escape");
+  await expect(detail).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  await page
+    .locator(".queue-watchlist")
+    .getByRole("button", { name: /Alien: Romulus/ })
+    .click();
+  await expectCanonicalArtwork();
+  await page.keyboard.press("Escape");
+  await expect(detail).toHaveCount(0);
+
+  await page
+    .getByRole("navigation", { name: "Archive" })
+    .getByRole("link", { name: "Movies" })
+    .click();
+  await page
+    .locator(".media-grid")
+    .getByRole("button", { name: /Alien: Romulus Watchlist/ })
+    .click();
+  await expectCanonicalArtwork();
+  await page.keyboard.press("Escape");
+  await expect(detail).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Search collection" }).click();
+  await page.getByRole("searchbox", { name: "Search titles" }).fill("Alien");
+  const catalogResult = page
+    .locator(".tmdb-card-trigger")
+    .filter({ hasText: "Alien: Romulus" });
+  await expect(catalogResult).toBeVisible();
+  await catalogResult.click();
+  await expectCanonicalArtwork(page.locator(".search-detail"));
+  await expect(page.locator(".artwork-flight")).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("alien-search-detail.png") });
 });
 
 test("missing and unavailable dashboard artwork retain the original panorama", async ({
@@ -567,6 +785,16 @@ test("missing and unavailable dashboard artwork retain the original panorama", a
       return image !== "none" && !image.includes("image.tmdb.org");
     }),
   ).toBe(true);
+  await page
+    .locator(".queue-recent")
+    .getByRole("button", { name: /Severance/ })
+    .click();
+  const detail = page.getByRole("dialog", { name: "Severance" });
+  await expect(detail.locator(".tmdb-detail-poster img")).toHaveAttribute(
+    "src",
+    /severance\.jpg$/,
+  );
+  await expect(detail.locator(".tmdb-backdrop")).toHaveCount(0);
 });
 
 test("empty dashboard keeps the static gateway and plural zero counts", async ({
@@ -601,8 +829,8 @@ test("empty dashboard keeps the static gateway and plural zero counts", async ({
 test("long gallery titles wrap without horizontal overflow on narrow phones", async ({
   page,
   context,
-}) => {
-  await setupMovieFixture(context, { longTitle: true });
+}, info) => {
+  await setupMovieFixture(context, { longTitle: true, watchingShow: true });
   await login(page);
   await page.setViewportSize({ width: 375, height: 667 });
   await page
@@ -618,6 +846,16 @@ test("long gallery titles wrap without horizontal overflow on narrow phones", as
       (element) => element.scrollWidth <= element.clientWidth,
     ),
   ).toBe(true);
+  await title.click();
+  const detail = page.getByRole("dialog");
+  await expect(
+    detail.getByRole("button", { name: "Close dialog" }),
+  ).toBeInViewport();
+  expect(await detail.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+  await page.keyboard.press("Escape");
+  await expect(detail).toHaveCount(0);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -633,6 +871,16 @@ test("long gallery titles wrap without horizontal overflow on narrow phones", as
     return { filterTop: filters.top, sortTop: sort.top };
   });
   expect(Math.abs(tvControls.filterTop - tvControls.sortTop)).toBeLessThan(8);
+  await expect(page.locator(".media-grid .media-tile")).toHaveCount(2);
+  await expectLoadedArtwork(
+    page
+      .locator(".media-grid")
+      .getByRole("button", { name: /Severance Watching/ }),
+    "severance.jpg",
+  );
+  await page.screenshot({ path: info.outputPath("two-show-gallery-375.png") });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: info.outputPath("two-show-gallery-1440.png") });
 });
 
 test("failed movie status mutation shows accessible error without corrupting state", async ({
@@ -725,7 +973,11 @@ test("desktop gateway settles, restores its context and respects reduced motion"
     page.evaluate(
       () => (window as unknown as { gatewaySamples: number[] }).gatewaySamples,
     );
-  await page.waitForTimeout(900);
+  await expect.poll(async () => (await samples()).length).toBeGreaterThan(35);
+  await page.screenshot({ path: info.outputPath("gateway-ambient.png") });
+  await expect(canvas).toHaveAttribute("data-ambient", "complete", {
+    timeout: 6000,
+  });
   const drawCalls = await page.evaluate(
     () =>
       (window as unknown as { gatewayDrawCalls: number[] }).gatewayDrawCalls,
@@ -739,7 +991,14 @@ test("desktop gateway settles, restores its context and respects reduced motion"
   await expect.poll(async () => (await samples()).length).toBeGreaterThan(idle);
   await page.waitForTimeout(450);
   await page.screenshot({ path: info.outputPath("gateway-pointer.png") });
-  const times = (await samples()).slice(0, idle);
+  await page.mouse.move(110, 150, { steps: 18 });
+  await page.waitForTimeout(300);
+  await page.mouse.move(10, 10);
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: info.outputPath("gateway-settled.png") });
+  const measured = (await samples()).slice(0, idle);
+  const times = measured.filter((time) => time - measured[0]! <= 420);
+  const ambient = measured.slice(times.length + 1);
   const gaps = times
     .slice(1)
     .map((t, i) => t - times[i]!)
@@ -751,6 +1010,12 @@ test("desktop gateway settles, restores its context and respects reduced motion"
     gaps[Math.floor(gaps.length * 0.5)],
     gaps[Math.floor(gaps.length * 0.95)],
     "; idle draws: 0",
+  );
+  console.log(
+    "Gateway initial ambient:",
+    ambient.length,
+    "frames; averaged interval (ms):",
+    (ambient.at(-1)! - ambient[0]!) / (ambient.length - 1),
   );
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.screenshot({ path: info.outputPath("gateway-1280.png") });
@@ -839,7 +1104,9 @@ test("gallery keeps artwork identity, dialog history and focus", async ({
     .getByRole("navigation", { name: "Archive" })
     .getByRole("link", { name: "Movies" })
     .click();
-  const tile = page.getByRole("button", { name: /Solaris Watched/ });
+  const tile = page
+    .locator(".media-grid")
+    .getByRole("button", { name: /Solaris Watched/ });
   await expectLoadedArtwork(tile, "solaris1972.jpg");
   const dialog = page.getByRole("dialog", { name: "Solaris" });
   await page.evaluate(() => {
@@ -873,11 +1140,12 @@ test("gallery keeps artwork identity, dialog history and focus", async ({
     await expect(
       dialog.getByRole("button", { name: "Close dialog" }),
     ).toBeFocused();
-    await expect(dialog.locator(".detail-opening-art")).toHaveAttribute(
+    await expect(dialog.locator(".tmdb-detail-poster img")).toHaveAttribute(
       "src",
       /solaris1972\.jpg/,
     );
     await expect(sequence).toHaveAttribute("data-flight", "captured");
+    await expect(sequence).toHaveAttribute("src", /solaris1972\.jpg/);
     if (width === 1440)
       await page.screenshot({ path: info.outputPath("gallery-flight.png") });
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -902,11 +1170,13 @@ test("gallery keeps artwork identity, dialog history and focus", async ({
     .getByRole("navigation", { name: "Archive" })
     .getByRole("link", { name: "TV Shows" })
     .click();
-  const show = page.getByRole("button", { name: /Severance Watching/ });
+  const show = page
+    .locator(".media-grid")
+    .getByRole("button", { name: /Severance Watching/ });
   await expectLoadedArtwork(show, "severance.jpg");
   await show.click();
   const tv = page.getByRole("dialog", { name: "Severance" });
-  await expect(tv.locator(".detail-opening-art")).toHaveAttribute(
+  await expect(tv.locator(".tmdb-detail-poster img")).toHaveAttribute(
     "src",
     /severance\.jpg/,
   );
@@ -933,7 +1203,7 @@ test("gallery keeps artwork identity, dialog history and focus", async ({
   const scroll = await page.evaluate(() => window.scrollY);
   expect(scroll).toBeGreaterThan(0);
   await featured.click();
-  await expect(tv.locator(".detail-opening-art")).toHaveAttribute(
+  await expect(tv.locator(".tmdb-backdrop img")).toHaveAttribute(
     "src",
     /severance-bg\.jpg/,
   );

@@ -25,3 +25,11 @@ The workspace uses the official Obsidian, Carbon, Deep Crimson, Signature Crimso
 The Image Gateway geometry remains deterministic and dependency-free. Its desktop contours have a softer left edge, stronger asymmetric perspective and dispersed silver grains; the portrait composition remains an independent static print. Regenerated prints stay within the established grain and vertex-buffer budgets. The neutral missing-artwork treatment uses monochrome aperture contours rather than a landscape. Keep the approved reference images unchanged.
 
 Collection controls remain unboxed editorial tabs, with a horizontally scrollable status row and adjacent sort control on narrow screens. The five labeled mobile destinations stay fixed above the safe area, while main content reserves space beneath them. Search and detail controls remain semantic HTML outside the decorative renderer.
+
+## Phase 4C.7 motion and artwork
+
+The desktop print and live foreground respond in opposite directions, with depth-dependent movement across the veil, threads and grains. Grazing silver light follows the pointer without moving controls. A 420 ms reveal leads into a short breath; later breaths last 3.2 s, target at most 18 submissions per second while settled, and leave ten seconds with no scheduled drawing between bursts. Pointer response uses display-synchronized rendering only until the sculpture settles. Keep the existing buffer, point and DPR caps.
+
+The portrait Gateway moves its two independent engraved plates in opposite directions with scroll and briefly offsets them under touch. It settles on touch release or cancellation without capturing gestures, using WebGL or running a continuous mobile animation. Both enhancements suspend when hidden, offscreen or behind a dialog. Reduced motion uses the unshifted prints; WebGL failure or context loss exposes the desktop print.
+
+An entry point never sets the settled media detail artwork. Use the canonical portrait poster and, when available, a separate landscape backdrop with its original colors. A missing or failed backdrop leaves the portrait-led detail. Move only matching assets between like roles; fade the canonical destination instead of enlarging a cropped dashboard thumbnail. Keep media status separate from refresh/removal, and keep the close control available without overlaying season actions.

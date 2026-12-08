@@ -14,11 +14,7 @@ import {
   type Kind,
   type SearchPage,
 } from "../../services/tmdb";
-import {
-  captureArtwork,
-  SharedArtwork,
-  type ArtworkOrigin,
-} from "./SharedArtwork";
+import { captureArtwork, type ArtworkOrigin } from "./SharedArtwork";
 import { PosterFrame } from "./PosterFrame";
 import { TmdbAttribution } from "./TmdbAttribution";
 import { TmdbDetailView } from "./TmdbDetailView";
@@ -314,14 +310,11 @@ export function SearchModal({
       <div ref={scrollport} className="search-scroll">
         {selectedTmdb && (
           <div className="search-detail">
-            {selectedTmdb.artwork && (
-              <SharedArtwork origin={selectedTmdb.artwork} />
-            )}
             <TmdbDetailView
               kind={selectedTmdb.kind}
               id={selectedTmdb.id}
               initialTitle={selectedTmdb.title}
-              openingArtwork={selectedTmdb.artwork?.shape ?? null}
+              openingArtwork={selectedTmdb.artwork}
               entries={entries}
               seasons={seasons}
               externalMappings={externalMappings}

@@ -1,19 +1,30 @@
 import { engrave } from "./geometry";
+import { observeGatewayActivity } from "./activity";
+
+const revealDuration = 420;
+const ambientDuration = 3200;
+const ambientPause = 10_000;
+const ambientFrameInterval = 1000 / 18;
 
 const vertexSource = `
 precision mediump float;
 attribute vec4 mark;
 uniform vec3 light;
-uniform float mode, scale, reveal;
+uniform float mode, scale, reveal, motion, clock;
 varying float ink;
 void main() {
   vec2 d = (mark.xy-light.xy)*vec2(2.6,1.);
   float local = exp(-12.*dot(d,d))*light.z;
-  vec2 drift = mode > 1.5 ? vec2(.003,-.012)*mark.w*local : vec2(0.);
+  float depth = mode < .5 ? .012 : mode < 1.5 ? .024 : .036;
+  vec2 perspective = (mark.xy-vec2(.5))*vec2(d.y,-d.x)*depth*.65;
+  vec2 parallax = ((light.xy-vec2(.5))*depth + perspective)*light.z;
+  vec2 ambient = vec2(sin(clock*.65+mark.w*2.),cos(clock*.52+mark.w*3.));
+  vec2 drift = parallax + ambient*motion*depth*.22;
+  if (mode > 1.5) drift += vec2(.003,-.012)*mark.w*local;
   vec2 p = mark.xy + drift;
   gl_Position = vec4(2.*p.x-1.,1.-2.*p.y,0.,1.);
   gl_PointSize = scale*(.8+mark.z*.8+local*.5);
-  ink = mode < .5 ? .88 : min(1.,mark.z*(.8+local*.8))*(.6+.4*reveal);
+  ink = mode < .5 ? .88 : min(1.,mark.z*(.8+local*.8+ambient.y*motion*.12))*(.6+.4*reveal);
 }`;
 const fragmentSource = `
 precision mediump float;
@@ -39,18 +50,23 @@ export function mountGateway(canvas: HTMLCanvasElement, stage: HTMLElement) {
   let program: WebGLProgram | null = null,
     buffer: WebGLBuffer | null = null;
   let frame = 0,
-    visible = false,
+    timer = 0,
+    active = false,
     ready = false,
     disposed = false;
   let uLight: WebGLUniformLocation | null = null,
     uMode: WebGLUniformLocation | null = null,
     uScale: WebGLUniformLocation | null = null,
-    uReveal: WebGLUniformLocation | null = null;
+    uReveal: WebGLUniformLocation | null = null,
+    uMotion: WebGLUniformLocation | null = null,
+    uClock: WebGLUniformLocation | null = null;
   let triangles = 0,
     lines = 0,
     points = 0,
     reveal = 0,
-    last = 0;
+    last = 0,
+    ambientStart = 0,
+    draws = 0;
   let x = 0.4,
     y = 0.45,
     intensity = 0,
@@ -62,12 +78,17 @@ export function mountGateway(canvas: HTMLCanvasElement, stage: HTMLElement) {
 
   function stop() {
     cancelAnimationFrame(frame);
+    window.clearTimeout(timer);
     frame = 0;
+    timer = 0;
     last = 0;
+    ambientStart = 0;
   }
   function release() {
     stop();
     canvas.removeAttribute("data-ready");
+    stage.style.removeProperty("--gateway-far-x");
+    stage.style.removeProperty("--gateway-far-y");
     ready = false;
     gl!.deleteBuffer(buffer);
     gl!.deleteProgram(program);
@@ -76,19 +97,43 @@ export function mountGateway(canvas: HTMLCanvasElement, stage: HTMLElement) {
     program = null;
   }
   function request() {
-    if (!frame && visible && !document.hidden && ready && !disposed)
+    if (!frame && active && ready && !disposed)
       frame = requestAnimationFrame(draw);
+  }
+  function scheduleAmbient(delay: number, startBurst = false) {
+    if (timer || !active || !ready) return;
+    timer = window.setTimeout(() => {
+      timer = 0;
+      if (startBurst) {
+        ambientStart = performance.now();
+        canvas.removeAttribute("data-ambient");
+      }
+      request();
+    }, delay);
   }
   function draw(now: number) {
     frame = 0;
-    if (document.hidden || !visible || !ready || gl!.isContextLost()) return;
-    const dt = last ? Math.min(50, now - last) : 16;
+    if (!active || !ready || gl!.isContextLost()) return;
+    const dt = last ? Math.min(64, now - last) : 16;
     last = now;
+    const elapsed = ambientStart ? Math.max(0, now - ambientStart) : 0;
+    const motion =
+      ambientStart && elapsed < ambientDuration
+        ? Math.sin((Math.PI * elapsed) / ambientDuration)
+        : 0;
     const blend = 1 - Math.exp(-dt / 75);
     x += (targetX - x) * blend;
     y += (targetY - y) * blend;
     intensity += (targetIntensity - intensity) * blend;
-    reveal = Math.min(1, reveal + dt / 420);
+    reveal = Math.min(1, reveal + dt / revealDuration);
+    stage.style.setProperty(
+      "--gateway-far-x",
+      `${(0.5 - x) * 12 * intensity}px`,
+    );
+    stage.style.setProperty(
+      "--gateway-far-y",
+      `${(0.5 - y) * 8 * intensity}px`,
+    );
     const scale = Math.min(devicePixelRatio, 1.5, 1600 / width, 650 / height);
     const w = Math.max(1, Math.round(width * scale)),
       h = Math.max(1, Math.round(height * scale));
@@ -100,6 +145,8 @@ export function mountGateway(canvas: HTMLCanvasElement, stage: HTMLElement) {
     gl!.clear(gl!.COLOR_BUFFER_BIT);
     gl!.uniform3f(uLight, x, y, intensity);
     gl!.uniform1f(uReveal, reveal);
+    gl!.uniform1f(uMotion, motion);
+    gl!.uniform1f(uClock, elapsed / 1000);
     gl!.uniform1f(uScale, scale);
     gl!.uniform1f(uMode, 0);
     gl!.drawArrays(gl!.TRIANGLES, 0, triangles);
@@ -107,8 +154,13 @@ export function mountGateway(canvas: HTMLCanvasElement, stage: HTMLElement) {
     gl!.drawArrays(gl!.LINES, triangles, lines);
     gl!.uniform1f(uMode, 2);
     gl!.drawArrays(gl!.POINTS, triangles + lines, points);
+    canvas.dataset.drawCount = String(++draws);
     if (!canvas.hasAttribute("data-ready"))
       canvas.setAttribute("data-ready", "");
+    if (elapsed >= ambientDuration) {
+      ambientStart = 0;
+      canvas.setAttribute("data-ambient", "complete");
+    }
     if (
       reveal < 1 ||
       Math.max(
@@ -118,7 +170,11 @@ export function mountGateway(canvas: HTMLCanvasElement, stage: HTMLElement) {
       ) > 0.003
     )
       request();
-    else last = 0;
+    else if (ambientStart) scheduleAmbient(ambientFrameInterval);
+    else {
+      last = 0;
+      scheduleAmbient(ambientPause, true);
+    }
   }
   function init() {
     try {
@@ -155,6 +211,8 @@ export function mountGateway(canvas: HTMLCanvasElement, stage: HTMLElement) {
       gl!.enableVertexAttribArray(attr);
       uLight = gl!.getUniformLocation(program, "light");
       uReveal = gl!.getUniformLocation(program, "reveal");
+      uMotion = gl!.getUniformLocation(program, "motion");
+      uClock = gl!.getUniformLocation(program, "clock");
       uMode = gl!.getUniformLocation(program, "mode");
       uScale = gl!.getUniformLocation(program, "scale");
       gl!.enable(gl!.BLEND);
@@ -162,13 +220,15 @@ export function mountGateway(canvas: HTMLCanvasElement, stage: HTMLElement) {
       if (gl!.getError() !== gl!.NO_ERROR) throw Error();
       ready = true;
       reveal = 0;
+      ambientStart = active ? performance.now() : 0;
+      canvas.removeAttribute("data-ambient");
       request();
     } catch {
       release();
     }
   }
   function move(e: PointerEvent) {
-    if (e.pointerType === "touch") return;
+    if (!active || !ready || e.pointerType === "touch") return;
     const rect = canvas.getBoundingClientRect();
     targetX = (e.clientX - rect.left) / rect.width;
     targetY = (e.clientY - rect.top) / rect.height;
@@ -176,21 +236,27 @@ export function mountGateway(canvas: HTMLCanvasElement, stage: HTMLElement) {
     request();
   }
   function leave() {
+    targetX = 0.5;
+    targetY = 0.5;
     targetIntensity = 0;
     request();
-  }
-  function visibility() {
-    if (document.hidden) stop();
-    else request();
   }
   function lost(e: Event) {
     e.preventDefault();
     release();
   }
-  const viewport = new IntersectionObserver(([entry]) => {
-    visible = Boolean(entry?.isIntersecting);
-    if (!visible) stop();
-    else request();
+  const unobserve = observeGatewayActivity(stage, (next) => {
+    active = next;
+    canvas.toggleAttribute("data-suspended", !next);
+    if (active) {
+      if (reveal === 0) ambientStart = performance.now();
+      request();
+    } else {
+      targetX = x = 0.5;
+      targetY = y = 0.5;
+      targetIntensity = intensity = 0;
+      stop();
+    }
   });
   const resize = new ResizeObserver(() => {
     width = canvas.clientWidth;
@@ -201,17 +267,14 @@ export function mountGateway(canvas: HTMLCanvasElement, stage: HTMLElement) {
   canvas.addEventListener("webglcontextrestored", init);
   stage.addEventListener("pointermove", move, { passive: true });
   stage.addEventListener("pointerleave", leave);
-  document.addEventListener("visibilitychange", visibility);
   resize.observe(canvas);
-  viewport.observe(canvas);
   init();
   return () => {
     disposed = true;
     resize.disconnect();
-    viewport.disconnect();
+    unobserve();
     stage.removeEventListener("pointermove", move);
     stage.removeEventListener("pointerleave", leave);
-    document.removeEventListener("visibilitychange", visibility);
     canvas.removeEventListener("webglcontextlost", lost);
     canvas.removeEventListener("webglcontextrestored", init);
     release();
