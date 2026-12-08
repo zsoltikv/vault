@@ -73,7 +73,7 @@ The owner confirmed both migrations were applied and the IGDB Edge Function is a
 - **6.1 — API research (complete):** verified library fields, sampled achievement and statistics coverage, and exact Steam AppID mapping through IGDB; see the [research record](PROGRESS.md#phase-61--steam-api-research).
 - **6.2 — Database architecture:** additive, owner-only Steam storage, verified locally without production access. No provider or UI implementation.
 - **6.3 — Secure Steam backend:** owner-only, read-only Steam Edge Function and bounded server API client; no deployment or live provider verification.
-- **6.4 — Import and synchronization (not started):** initial and manual refresh using the Steam schema; scheduling and presentation follow separately.
+- **6.4 — Library synchronization and IGDB mapping:** owner-authorized manual batches, resumable checkpoints, exact AppID matching and Steam artwork fallback. Verified locally with synthetic providers; not deployed. Scheduling and presentation follow separately.
 
 ### Phase 10 — Outstanding security acceptance
 

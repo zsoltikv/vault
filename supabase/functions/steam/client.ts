@@ -142,8 +142,9 @@ export function createSteamClient(dep: Dependencies) {
 
   function read<T extends Target>(
     target: T,
+    refresh?: boolean,
   ): Promise<ReturnType<(typeof steamReaders)[T["op"]]>>;
-  async function read(target: Target): Promise<Data> {
+  async function read(target: Target, refresh = false): Promise<Data> {
     const { apiKey, steamId64 } = dep.credentials();
     if (
       !apiKey ||
@@ -157,7 +158,7 @@ export function createSteamClient(dep: Dependencies) {
     const cacheKey =
       "appId" in target ? `${target.op}:${target.appId}` : target.op;
     const cached = cache.get(cacheKey);
-    if (cached && cached.until > started) return cached.data;
+    if (!refresh && cached && cached.until > started) return cached.data;
     if (cached) {
       cache.delete(cacheKey);
       cacheSize -= cached.size;
