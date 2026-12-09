@@ -25,7 +25,7 @@ My Collection is manually managed and IGDB-backed. Steam owns its imported libra
 
 ## Approved Steam scope (future games phase)
 
-Using official Steam Web API data where available, display profile/avatar, owned games and supported free-to-play games, Steam App IDs and artwork. Record total and last-two-week playtime, last played time, and available Windows, Linux, macOS and Steam Deck playtime without assuming metrics are additive. Include locked/unlocked achievements, names, descriptions, icons, unlock times, global rarity, per-game completion, perfect games and supported game-specific player statistics.
+Using official Steam Web API data where available, display profile/avatar, owned games and supported free-to-play games, Steam App IDs and artwork. Record total and last-two-week playtime, last played time, and available Windows, Linux, macOS and Steam Deck playtime without assuming metrics are additive. Include locked/unlocked achievements, names, descriptions, icons, unlock times, global rarity, per-game completion and perfect games.
 
 The gaming dashboard will show total games, aggregate playtime, unlocked achievements, perfect games, most/recently played games, completion progress and rarest unlocked achievements, with individual game pages. A perfect game means all known achievements unlocked with a complete nonempty denominator; it never sets the manual Completed status.
 

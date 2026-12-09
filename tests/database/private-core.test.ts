@@ -479,7 +479,6 @@ describe("Phase 6.2 Steam architecture", () => {
     "steam_library",
     "steam_achievement_definitions",
     "steam_achievement_progress",
-    "steam_player_stats",
     "steam_sync_runs",
   ];
   const asOwner = (sql: string) => asRole("authenticated", owner, sql);
@@ -540,9 +539,6 @@ describe("Phase 6.2 Steam architecture", () => {
     );
     await asSync(
       "insert into steam_achievement_progress values (101,'fixture_unlock',true,now(),now()),(101,'fixture_locked',false,null,now())",
-    );
-    await asSync(
-      "insert into steam_player_stats values (101,'fixture_score',0,now())",
     );
     await asSync(
       `insert into steam_sync_runs (steam_id) values ('${steamId}')`,
@@ -727,9 +723,6 @@ describe("Phase 6.2 Steam architecture", () => {
         has_time: true,
       },
     ]);
-    expect(
-      await asOwner("select app_id,value::text from steam_player_stats"),
-    ).toEqual([{ app_id: 101, value: "0" }]);
     const start = `insert into steam_sync_runs (steam_id) values ('${steamId}')`;
     await expect(asSync(start)).rejects.toThrow(/duplicate key/);
     await expect(

@@ -717,12 +717,12 @@ test("Steam detail navigation and status are isolated by AppID", async ({
   await trigger.click();
   const dialog = page.getByRole("dialog", { name: game.title });
   await expect(dialog.getByText("Steam Collection · AppID 11")).toBeVisible();
-  await expect(
-    dialog.getByRole("heading", { name: "Personal statistics" }),
-  ).toBeVisible();
   const achievements = dialog.getByRole("region", { name: "Achievements" });
   const cards = achievements.locator("ul.steam-telemetry-list > li");
   await expect(cards).toHaveCount(2);
+  await expect(
+    dialog.getByRole("heading", { name: "Personal statistics" }),
+  ).toHaveCount(0);
   await expect(cards.first().getByRole("heading")).toHaveText(
     "First synthetic achievement",
   );

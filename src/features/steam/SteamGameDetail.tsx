@@ -81,10 +81,10 @@ export function SteamGameDetail({
         <SteamPlaytime game={game} />
       </GameArtwork>
       {telemetry === null ? (
-        <p role="status">Loading Steam achievements and statistics…</p>
+        <p role="status">Loading Steam achievements…</p>
       ) : telemetry === "error" ? (
         <>
-          <p role="alert">Could not load Steam achievements and statistics.</p>
+          <p role="alert">Could not load Steam achievements.</p>
           <button
             onClick={() => {
               setTelemetry(null);

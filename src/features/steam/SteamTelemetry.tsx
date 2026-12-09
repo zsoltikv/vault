@@ -19,7 +19,6 @@ export type Telemetry = Awaited<ReturnType<typeof loadSteamTelemetry>>;
 
 const availabilityLabels = {
   complete: "Available",
-  successful: "Available",
   empty: "None reported",
   unknown: "Unknown",
   unsupported: "Unavailable (not supported)",
@@ -27,7 +26,7 @@ const availabilityLabels = {
   failed: "Last sync failed",
 };
 
-function Achievements({ data }: { data: Telemetry }) {
+export function SteamTelemetry({ data }: { data: Telemetry }) {
   const { summary, definitions, progress } = data;
   const availability = summary?.availability;
   const active = definitions.filter(
@@ -142,86 +141,5 @@ function Achievements({ data }: { data: Telemetry }) {
         </ul>
       )}
     </section>
-  );
-}
-
-function Statistics({ data }: { data: Telemetry }) {
-  const { stats, statAvailability, statDefinitions } = data;
-  const availability = statAvailability?.availability;
-  const definitions = statDefinitions.filter(
-    (row) =>
-      availability?.definitions !== "successful" ||
-      row.observed_at === statAvailability?.attempted_at,
-  );
-  const values = new Map(stats.map((row) => [row.stat_key, row]));
-  const knownKeys = new Set(definitions.map((row) => row.stat_key));
-  const entries = [
-    ...definitions.map(({ stat_key, name, description }) => ({
-      key: stat_key,
-      name,
-      description,
-    })),
-    ...stats
-      .filter(
-        (row) =>
-          availability?.definitions !== "successful" &&
-          !knownKeys.has(row.stat_key),
-      )
-      .map(({ stat_key }) => ({
-        key: stat_key,
-        name: null,
-        description: null,
-      })),
-  ];
-  return (
-    <section className="steam-detail-section" aria-label="Personal statistics">
-      <h3>Personal statistics</h3>
-      <dl className="steam-facts">
-        <div>
-          <dt>Definitions</dt>
-          <dd>{availabilityLabels[availability?.definitions ?? "unknown"]}</dd>
-        </div>
-        <div>
-          <dt>Values</dt>
-          <dd>{availabilityLabels[availability?.values ?? "unknown"]}</dd>
-        </div>
-      </dl>
-      {entries.length === 0 ? (
-        <p>
-          {availability?.definitions === "successful" &&
-          availability.values === "successful"
-            ? "No personal statistics reported."
-            : "No personal statistics available."}
-        </p>
-      ) : (
-        <dl className="steam-telemetry-list">
-          {entries.map(({ key, name, description }) => {
-            const value = values.get(key);
-            return (
-              <div key={key}>
-                <dt>{name ?? key}</dt>
-                <dd>
-                  {description && <p>{description}</p>}
-                  <span>{value?.value ?? "Value unavailable"}</span>
-                  {value &&
-                    value.observed_at !== statAvailability?.attempted_at && (
-                      <span> · Last known</span>
-                    )}
-                </dd>
-              </div>
-            );
-          })}
-        </dl>
-      )}
-    </section>
-  );
-}
-
-export function SteamTelemetry({ data }: { data: Telemetry }) {
-  return (
-    <>
-      <Achievements data={data} />
-      <Statistics data={data} />
-    </>
   );
 }

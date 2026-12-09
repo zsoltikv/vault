@@ -1,4 +1,3 @@
-export const exactDecimal = Symbol("Steam statistic decimal");
 export class SteamDataUnavailable extends Error {}
 export class SteamAchievementsUnsupported extends SteamDataUnavailable {}
 
@@ -51,10 +50,6 @@ function integer(value: unknown, max = Number.MAX_SAFE_INTEGER) {
   )
     return invalid();
   return value;
-}
-
-function key(value: unknown) {
-  return text(value, 255) ?? invalid();
 }
 
 function achievementKey(value: unknown) {
@@ -196,16 +191,7 @@ function rarity(row: Record<string, unknown>) {
   return { key: achievementKey(row.name), percent: percent ?? null };
 }
 
-function stat(row: Record<string, unknown>) {
-  if (
-    row.value != null &&
-    (typeof row.value !== "number" || !Number.isFinite(row.value))
-  )
-    return invalid();
-  return { key: key(row.name), value: row.value ?? null };
-}
-
-function statLabel(raw: unknown) {
+function profileLabel(raw: unknown) {
   const value = text(raw);
   if (value?.includes("\u0000") || (value && /[\uD800-\uDFFF]/u.test(value)))
     return invalid();
@@ -220,7 +206,7 @@ export const steamReaders = {
     const row = object(players[0]);
     if (row.steamid !== steamId64) return invalid();
     return {
-      displayName: statLabel(row.personaname),
+      displayName: profileLabel(row.personaname),
       avatarUrl: image(row.avatarfull ?? row.avatarmedium ?? row.avatar),
     };
   },
@@ -246,70 +232,11 @@ export const steamReaders = {
     return {
       title: text(game.gameName),
       achievements: rows(schema.achievements, (row) => row.key, definition),
-      stats: rows(
-        schema.stats,
-        (row: { key: string }) => row.key,
-        (row) => ({
-          key: key(row.name),
-          name: text(row.displayName),
-        }),
-      ),
     };
   },
   rarity(value: unknown, _steamId64?: string, appId?: number) {
     const root = achievementEnvelope(value, "achievementpercentages");
     checkApp(root, appId);
     return { achievements: rows(root.achievements, (row) => row.key, rarity) };
-  },
-  statDefinitions(value: unknown, _steamId64: string, appId?: number) {
-    const game = achievementEnvelope(value, "game");
-    checkApp(game, appId);
-    const schema =
-      game.availableGameStats == null ? {} : object(game.availableGameStats);
-    return {
-      stats: rows(
-        schema.stats,
-        (row: { key: string }) => row.key,
-        (row) => ({
-          key: achievementKey(row.name),
-          name: statLabel(row.displayName),
-          description: statLabel(row.description),
-        }),
-      ),
-    };
-  },
-  statValues(value: unknown, steamId64: string, appId?: number) {
-    const root = achievementEnvelope(value, "playerstats");
-    checkApp(root, appId);
-    if (root.steamID !== undefined && root.steamID !== steamId64)
-      return invalid();
-    if (achievementsUnsupported(root)) throw new SteamAchievementsUnsupported();
-    if (!Object.keys(root).length) return { stats: null };
-    return {
-      stats: rows(
-        playerStats(value, steamId64).stats,
-        (row: { key: string }) => row.key,
-        (row) => {
-          const decimal =
-            row.value == null
-              ? null
-              : (object(row.value) as Record<symbol, unknown>)[exactDecimal];
-          // Bound the decimal and exponent well within PostgreSQL numeric's range.
-          if (
-            decimal !== null &&
-            (typeof decimal !== "string" ||
-              !/^-?\d{1,128}(?:\.\d{1,128})?(?:[eE][+-]?\d{1,3})?$/.test(
-                decimal,
-              ))
-          )
-            return invalid();
-          return { key: achievementKey(row.name), value: decimal };
-        },
-      ),
-    };
-  },
-  stats(value: unknown, steamId64: string) {
-    const stats = playerStats(value, steamId64);
-    return { stats: rows(stats.stats, (row) => row.key, stat) };
   },
 };

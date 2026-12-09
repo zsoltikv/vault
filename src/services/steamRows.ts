@@ -9,7 +9,6 @@ export type SteamStatus = (typeof steamStatuses)[number];
 
 type Unavailable = "unknown" | "unsupported" | "failed" | "incomplete";
 type AchievementAvailability = Unavailable | "empty" | "complete";
-type StatAvailability = Unavailable | "successful";
 type Checkpoint = { cursor: number; processed: number };
 type Sweep = Checkpoint & { runId: string; upperApp: number };
 
@@ -32,7 +31,6 @@ export type SteamLibraryRow = {
   removed_at: string | null;
 };
 type KeyedAchievement = { app_id: number; achievement_key: string };
-type KeyedStat = { app_id: number; stat_key: string; observed_at: string };
 type Description = { name: string | null; description: string | null };
 type AchievementObservation = {
   app_id: number;
@@ -56,9 +54,7 @@ export type SteamRows = {
     avatar_url: string | null;
     observed_at: string;
     achievement_checkpoint: Sweep | null;
-    stats_checkpoint: Sweep | null;
     achievement_sweep_completed_at: string | null;
-    stats_sweep_completed_at: string | null;
   };
   steam_library: SteamLibraryRow;
   steam_recent_activity: {
@@ -93,11 +89,4 @@ export type SteamRows = {
     unlocked_at: string | null;
     observed_at: string;
   };
-  steam_stat_definitions: KeyedStat & Description;
-  steam_stat_observations: {
-    app_id: number;
-    attempted_at: string;
-    availability: Record<"definitions" | "values", StatAvailability>;
-  };
-  steam_player_stats: KeyedStat & { value: number };
 };

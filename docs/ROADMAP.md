@@ -17,7 +17,7 @@ Finish functional development first. The current appearance is provisional: use 
 
 At each phase, verify the production path, record limitations, update progress, commit and push. No new accounts, real secrets or backend deployment in Phase 1.
 
-Steam phase sequence: verify available fields and exact IGDB matches → add isolated Steam storage → secure read-only backend → initial/manual idempotent imports → playtime and activity → achievements and rarity → personal game statistics → incremental daily sync → game detail and gaming dashboard. Preserve statuses and partial-data semantics at each step. Validate terms and free-tier budget before enabling synchronization.
+Steam phase sequence: verify available fields and exact IGDB matches → add isolated Steam storage → secure read-only backend → initial/manual idempotent imports → playtime and activity → achievements and rarity → incremental daily sync → game detail and gaming dashboard. Preserve statuses and partial-data semantics at each step. Validate terms and free-tier budget before enabling synchronization.
 
 Film/TV split: 4A delivers backend proxy, metadata migration and typed services only. 4B will connect search, details, artwork, credits and collection edits to the UI after separate authorization and hosted acceptance.
 
@@ -76,12 +76,16 @@ The owner confirmed both migrations were applied and the IGDB Edge Function is a
 - **6.4 — Library synchronization and IGDB mapping:** owner-authorized manual batches, resumable checkpoints, exact AppID matching and Steam artwork fallback. Verified locally with synthetic providers; not deployed. Scheduling and presentation follow separately.
 - **6.5 — Playtime and activity:** bounded library batches persist observed minutes and last-played timestamps; the final batch replaces the recent-activity snapshot only after an authoritative response. No scheduling or frontend changes.
 - **6.6A — Achievement synchronization:** owner-gated sweeps persist Steam definitions, personal unlocks and global rarity for saved AppIDs. Per-source availability is separate from last-known totals, and Perfect Game never sets a status.
-- **6.6B — Personal game statistics:** owner-gated sweeps persist exact numeric observations and matching definitions without changing collection statuses.
+- **6.6B — Personal game statistics (historical, retired in 6.9.1):** owner-gated sweeps persist exact numeric observations and matching definitions without changing collection statuses.
 - **6.7A–B — Steam frontend data and collection:** owner-only persisted reads and an independent Steam collection by AppID. Detail and later frontend slices are not included.
 - **6.7C–D — Steam details and telemetry:** AppID-specific dialogs, independent status and playtime, achievements and exact personal statistics. Synchronization UI is not included.
 - **6.7E–F — Steam synchronization and shelf controls:** owner-started bounded batches, checkpoint resume, availability feedback, and Steam-only search, filters and sorting. The profile and completed-sweep history follow-up is implemented and locally verified. Phase 6.7 local implementation is complete; hosted acceptance remains pending in Phase 6.8.
 
 - **6.8 — Deployment and functional acceptance (complete):** production backup, isolated restore, additive migrations, secure Edge deployment, hosted library and telemetry synchronization, repeat synchronization, desktop and physical iPhone functional acceptance. Remaining visual refinement and hosted security acceptance are deferred to their designated phases.
+
+### Phase 6.9.1 — Retire Steam Personal Statistics
+
+Remove game-specific Personal Statistics from the UI, backend and database before future Steam scheduling work. Preserve manual library and achievement synchronization and existing collection data. Hosted rollout is separate.
 
 ### Phase 10 — Outstanding security acceptance
 

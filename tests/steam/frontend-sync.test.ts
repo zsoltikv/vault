@@ -74,7 +74,7 @@ it("enforces Retry-After across operations without churning requests", async () 
     retryAt: 2000,
   });
   await expect(
-    runner.run("sync-stats", () => false, vi.fn()),
+    runner.run("sync-achievements", () => false, vi.fn()),
   ).rejects.toMatchObject({ reason: "limited" });
   expect(request).toHaveBeenCalledTimes(1);
   now = 2000;

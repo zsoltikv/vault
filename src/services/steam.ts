@@ -38,77 +38,62 @@ export async function loadSteamCollection(
   dbClient = client,
 ) {
   const db = await owner(dbClient, signal);
-  const [
-    profile,
-    library,
-    recent,
-    syncRun,
-    lastLibrarySuccess,
-    achievements,
-    statObservations,
-  ] = await Promise.all([
-    db
-      .from("steam_profile")
-      .select(
-        "display_name,avatar_url,observed_at,achievement_checkpoint,stats_checkpoint,achievement_sweep_completed_at,stats_sweep_completed_at",
-      )
-      .abortSignal(signal)
-      .maybeSingle()
-      .then(result),
-    pages((start, end) =>
+  const [profile, library, recent, syncRun, lastLibrarySuccess, achievements] =
+    await Promise.all([
       db
-        .from("steam_library")
+        .from("steam_profile")
         .select(
-          "app_id,title,igdb_id,igdb_mapping,status,icon_url,total_minutes,recent_minutes,windows_minutes,linux_minutes,macos_minutes,deck_minutes,last_played_at,first_seen_at,last_seen_at,removed_at",
+          "display_name,avatar_url,observed_at,achievement_checkpoint,achievement_sweep_completed_at",
         )
-        .is("removed_at", null)
-        .order("app_id")
-        .range(start, end)
-        .abortSignal(signal),
-    ),
-    db
-      .from("steam_recent_activity")
-      .select("observed_at,games")
-      .abortSignal(signal)
-      .maybeSingle()
-      .then(result),
-    db
-      .from("steam_sync_runs")
-      .select(
-        "id,state,checkpoint,result_code,started_at,updated_at,finished_at",
-      )
-      .order("started_at", { ascending: false })
-      .order("id")
-      .limit(1)
-      .abortSignal(signal)
-      .maybeSingle()
-      .then(result),
-    db
-      .from("steam_sync_runs")
-      .select("finished_at")
-      .eq("state", "succeeded")
-      .order("finished_at", { ascending: false })
-      .limit(1)
-      .abortSignal(signal)
-      .maybeSingle()
-      .then((response) => (response.error ? undefined : response.data)),
-    pages((start, end) =>
+        .abortSignal(signal)
+        .maybeSingle()
+        .then(result),
+      pages((start, end) =>
+        db
+          .from("steam_library")
+          .select(
+            "app_id,title,igdb_id,igdb_mapping,status,icon_url,total_minutes,recent_minutes,windows_minutes,linux_minutes,macos_minutes,deck_minutes,last_played_at,first_seen_at,last_seen_at,removed_at",
+          )
+          .is("removed_at", null)
+          .order("app_id")
+          .range(start, end)
+          .abortSignal(signal),
+      ),
       db
-        .from("steam_achievement_summary")
-        .select("*")
-        .order("app_id")
-        .range(start, end)
-        .abortSignal(signal),
-    ).catch(() => null),
-    pages((start, end) =>
+        .from("steam_recent_activity")
+        .select("observed_at,games")
+        .abortSignal(signal)
+        .maybeSingle()
+        .then(result),
       db
-        .from("steam_stat_observations")
-        .select("*")
-        .order("app_id")
-        .range(start, end)
-        .abortSignal(signal),
-    ).catch(() => null),
-  ]);
+        .from("steam_sync_runs")
+        .select(
+          "id,state,checkpoint,result_code,started_at,updated_at,finished_at",
+        )
+        .order("started_at", { ascending: false })
+        .order("id")
+        .limit(1)
+        .abortSignal(signal)
+        .maybeSingle()
+        .then(result),
+      db
+        .from("steam_sync_runs")
+        .select("finished_at")
+        .eq("state", "succeeded")
+        .order("finished_at", { ascending: false })
+        .limit(1)
+        .abortSignal(signal)
+        .maybeSingle()
+        .then((response) => (response.error ? undefined : response.data)),
+      pages((start, end) =>
+        db
+          .from("steam_achievement_summary")
+          .select("*")
+          .order("app_id")
+          .range(start, end)
+          .abortSignal(signal),
+      ).catch(() => null),
+    ]);
   const ids = [
     ...new Set(
       library.flatMap((row) => (row.igdb_id === null ? [] : [row.igdb_id])),
@@ -134,7 +119,6 @@ export async function loadSteamCollection(
     syncRun,
     lastLibrarySuccess,
     achievements,
-    statObservations,
   };
 }
 
@@ -144,14 +128,7 @@ export async function loadSteamTelemetry(
   dbClient = client,
 ) {
   const db = await owner(dbClient, signal);
-  const [
-    summary,
-    definitions,
-    progress,
-    statAvailability,
-    statDefinitions,
-    stats,
-  ] = await Promise.all([
+  const [summary, definitions, progress] = await Promise.all([
     db
       .from("steam_achievement_summary")
       .select("*")
@@ -179,44 +156,11 @@ export async function loadSteamTelemetry(
         .range(start, end)
         .abortSignal(signal),
     ),
-    db
-      .from("steam_stat_observations")
-      .select("*")
-      .eq("app_id", appId)
-      .abortSignal(signal)
-      .maybeSingle()
-      .then(result),
-    pages((start, end) =>
-      db
-        .from("steam_stat_definitions")
-        .select("*")
-        .eq("app_id", appId)
-        .order("stat_key")
-        .range(start, end)
-        .abortSignal(signal),
-    ),
-    pages((start, end) =>
-      db
-        .from("steam_player_stats")
-        .select("app_id,stat_key,value:value::text,observed_at")
-        .eq("app_id", appId)
-        .order("stat_key")
-        .range(start, end)
-        .abortSignal(signal),
-    ),
   ]);
-  // Reject unexpected transport shapes instead of stringifying a rounded JS number.
-  for (const { value } of stats) {
-    if (typeof value !== "string" || !/^-?\d+(?:\.\d+)?$/.test(value))
-      throw new Error("Steam statistic was not returned as exact decimal text");
-  }
   return {
     summary,
     definitions,
     progress,
-    statAvailability,
-    statDefinitions,
-    stats,
   };
 }
 

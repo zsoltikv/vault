@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { createHandler } from "../../supabase/functions/steam/handler";
 
-const operations = ["sync", "sync-achievements", "sync-stats"];
+const operations = ["sync", "sync-achievements"];
 
 function fixture() {
   const upstream = vi.fn<typeof fetch>(async () => {

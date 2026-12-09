@@ -291,3 +291,9 @@ Implemented local follow-up: the final leased library batch saves optional norma
 - Manual resume after rate limiting is functional; improved synchronization convenience may be considered later.
 - Existing Vite chunk-size warning remains deferred to Phase 10/12.
 - Next milestone: Phase 7 — Xbox integration feasibility.
+
+### Phase 6.9.1 — Steam Personal Statistics retirement
+
+Removed the dedicated UI, reads, Edge operations and upstream player-statistics requests. Added a forward-only migration to remove the statistics tables, RPC and profile checkpoint and history. Library and achievement synchronization continue to use their existing checkpoints and leases. Historical migrations and acceptance records are preserved. Hosted rollout is outside this phase.
+
+Local verification passed on synthetic fixtures: strict TypeScript, ESLint, formatting, production build, 97 Vitest tests and 68 Playwright tests (35 desktop Chromium and 33 iPhone-profile WebKit, with two existing desktop-only skips). The PGlite suite applied the removal to a populated pre-removal schema and ran the surviving synchronization tests after migration.

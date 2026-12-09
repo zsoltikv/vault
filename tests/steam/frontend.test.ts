@@ -22,7 +22,6 @@ import {
 import type { SteamLibraryRow } from "../../src/services/steamRows";
 
 const observed = "2026-01-01T00:00:00Z";
-const exact = "-9007199254740993.000000000000000001";
 const signal = () => new AbortController().signal;
 
 function game(
@@ -50,11 +49,7 @@ function game(
   };
 }
 
-function fixture({
-  authorized = true,
-  stats = exact as string | number,
-  recent = null as object | null,
-} = {}) {
+function fixture({ authorized = true, recent = null as object | null } = {}) {
   const games = [
     game(10, { status: "Playing" }),
     game(11, { total_minutes: 0 }),
@@ -75,18 +70,13 @@ function fixture({
           expect(searchParams.get("select")).toContain(
             "achievement_sweep_completed_at",
           );
-          expect(searchParams.get("select")).toContain(
-            "stats_sweep_completed_at",
-          );
           return Response.json([
             {
               display_name: "Synthetic profile",
               avatar_url: null,
               observed_at: observed,
               achievement_checkpoint: null,
-              stats_checkpoint: null,
               achievement_sweep_completed_at: observed,
-              stats_sweep_completed_at: null,
             },
           ]);
         case "steam_recent_activity":
@@ -109,29 +99,8 @@ function fixture({
               metadata: { id: 713, title: "Shared catalog title", cover: null },
             },
           ]);
-        case "steam_player_stats":
-          expect(searchParams.get("select")).toContain("value:value::text");
-          expect(searchParams.get("app_id")).toBe("eq.10");
-          return Response.json([
-            {
-              app_id: 10,
-              stat_key: "Precise",
-              value: stats,
-              observed_at: observed,
-            },
-            { app_id: 10, stat_key: "Zero", value: "0", observed_at: observed },
-          ]);
-        case "steam_stat_observations":
-          return Response.json([
-            {
-              app_id: 10,
-              attempted_at: observed,
-              availability: { definitions: "successful", values: "failed" },
-            },
-          ]);
         case "steam_sync_runs":
         case "steam_achievement_summary":
-        case "steam_stat_definitions":
         case "steam_achievement_definitions":
         case "steam_achievement_progress":
           return Response.json([]);
@@ -166,16 +135,6 @@ it("gates every Steam operation before reading or writing", async () => {
       "Bearer synthetic-owner-jwt",
     );
   }
-});
-
-it("preserves exact decimal text, zero and availability separately", async () => {
-  const data = await loadSteamTelemetry(10, signal(), fixture().db);
-  expect(data.stats.map(({ value }) => value)).toEqual([exact, "0"]);
-  expect(data.statAvailability?.availability.values).toBe("failed");
-  expect(data.summary).toBeNull();
-  await expect(
-    loadSteamTelemetry(10, signal(), fixture({ stats: Number(exact) }).db),
-  ).rejects.toThrow("exact decimal text");
 });
 
 it("retains unmapped and shared-IGDB AppIDs and updates only one Steam status", async () => {
@@ -286,9 +245,6 @@ it("renders current, stale and unverified achievement data distinctly", () => {
     summary,
     definitions: [definition],
     progress: [],
-    statDefinitions: [],
-    stats: [],
-    statAvailability: null,
   };
   const render = (overrides: Partial<Telemetry>) =>
     renderToStaticMarkup(
@@ -362,49 +318,6 @@ it("renders current, stale and unverified achievement data distinctly", () => {
   expect(locked).not.toContain("Perfect Game");
 });
 
-it("renders decimal text unchanged and distinguishes absent, stale and zero statistics", async () => {
-  const data = await loadSteamTelemetry(10, signal(), fixture().db);
-  const prior = "2025-01-01T00:00:00Z";
-  const html = renderToStaticMarkup(
-    createElement(SteamTelemetry, {
-      data: {
-        ...data,
-        stats: data.stats.map((row) =>
-          row.stat_key === "Precise" ? { ...row, observed_at: prior } : row,
-        ),
-        statDefinitions: [
-          {
-            app_id: 10,
-            stat_key: "Precise",
-            name: "Recorded score",
-            description: "Synthetic definition",
-            observed_at: observed,
-          },
-          {
-            app_id: 10,
-            stat_key: "Zero",
-            name: null,
-            description: null,
-            observed_at: observed,
-          },
-          {
-            app_id: 10,
-            stat_key: "Missing",
-            name: null,
-            description: null,
-            observed_at: observed,
-          },
-        ],
-      },
-    }),
-  );
-  expect(html).toContain(exact);
-  expect(html).toContain("Recorded score");
-  expect(html).toContain("Last known");
-  expect(html).toContain("<span>0</span>");
-  expect(html).toContain("<span>Value unavailable</span>");
-});
-
 it("filters and sorts only Steam AppIDs, including missing and zero metrics", async () => {
   const snapshot = await loadSteamCollection(signal(), fixture().db);
   const data = {
@@ -466,7 +379,6 @@ it("shows completed sweep history without claiming complete provider data", asyn
     createElement(SteamSyncPanel, { data, onRefresh: () => undefined }),
   );
   expect(html).toContain("Last completed achievement sweep");
-  expect(html).toContain("Last completed statistics sweep");
   expect(html).toContain(`dateTime="${observed}"`);
   expect(html).toContain("Unavailable");
   expect(html).not.toContain("Last successful achievement sync");

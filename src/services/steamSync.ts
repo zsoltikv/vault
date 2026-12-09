@@ -1,7 +1,7 @@
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import { client } from "./client";
 
-export type SteamSyncOperation = "sync" | "sync-achievements" | "sync-stats";
+export type SteamSyncOperation = "sync" | "sync-achievements";
 export type SteamBatch = {
   state: "running" | "succeeded";
   processed: number;

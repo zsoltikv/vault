@@ -11,7 +11,6 @@ import type { SteamShelfData } from "./steamShelf";
 const operations = {
   sync: "Library and activity",
   "sync-achievements": "Achievements",
-  "sync-stats": "Personal statistics",
 } as const;
 
 const errors = {
@@ -43,8 +42,7 @@ function sourceSummary(
   if (!rows.length) return "No observations recorded.";
   const complete = rows.filter((row) =>
     Object.values(row.availability).every(
-      (value) =>
-        value === "complete" || value === "empty" || value === "successful",
+      (value) => value === "complete" || value === "empty",
     ),
   ).length;
   return (
@@ -153,7 +151,6 @@ export function SteamSyncPanel({
   const resumes = {
     sync: data.syncRun?.state === "running",
     "sync-achievements": !!data.profile?.achievement_checkpoint,
-    "sync-stats": !!data.profile?.stats_checkpoint,
   };
   return (
     <section
@@ -189,29 +186,11 @@ export function SteamSyncPanel({
           </dd>
         </div>
         <div>
-          <dt>Last completed statistics sweep</dt>
-          <dd>
-            <SteamTimestamp
-              value={data.profile?.stats_sweep_completed_at ?? null}
-            />
-          </dd>
-        </div>
-        <div>
           <dt>Achievements</dt>
           <dd>
             {sourceSummary(
               data.achievements?.filter((row) => activeIds.has(row.app_id)) ??
                 null,
-            )}
-          </dd>
-        </div>
-        <div>
-          <dt>Personal statistics</dt>
-          <dd>
-            {sourceSummary(
-              data.statObservations?.filter((row) =>
-                activeIds.has(row.app_id),
-              ) ?? null,
             )}
           </dd>
         </div>
@@ -227,12 +206,6 @@ export function SteamSyncPanel({
         <p>
           Saved achievement checkpoint:{" "}
           {data.profile.achievement_checkpoint.processed} games processed.
-        </p>
-      )}
-      {data.profile?.stats_checkpoint && (
-        <p>
-          Saved statistics checkpoint: {data.profile.stats_checkpoint.processed}{" "}
-          games processed.
         </p>
       )}
       <div className="steam-sync-actions">

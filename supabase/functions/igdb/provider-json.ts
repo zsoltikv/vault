@@ -1,7 +1,6 @@
 export async function providerJson(
   response: Response,
   maxBytes: number,
-  parse: (json: string) => unknown = JSON.parse,
 ): Promise<unknown> {
   const reader = response.body?.getReader();
   if (!reader) throw new Error("Missing provider response");
@@ -11,7 +10,7 @@ export async function providerJson(
   try {
     for (;;) {
       const chunk = await reader.read();
-      if (chunk.done) return parse(json + decoder.decode());
+      if (chunk.done) return JSON.parse(json + decoder.decode());
       bytes += chunk.value.byteLength;
       if (bytes > maxBytes) throw new Error("Provider response too large");
       json += decoder.decode(chunk.value, { stream: true });

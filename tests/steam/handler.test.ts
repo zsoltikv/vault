@@ -58,23 +58,12 @@ const fixtures: Record<string, unknown> = {
             icongray: "https://wrong.invalid/unsafe.jpg?token=hidden",
           },
         ],
-        stats: [{ name: "score" }],
       },
     },
   },
   GetGlobalAchievementPercentagesForApp: {
     achievementpercentages: {
       achievements: [{ name: "locked", percent: "0.0" }, { name: "unknown" }],
-    },
-  },
-  GetUserStatsForGame: {
-    playerstats: {
-      steamID: steamId64,
-      stats: [
-        { name: "score", value: 0 },
-        { name: "delta", value: -1.5 },
-        { name: "unknown" },
-      ],
     },
   },
 };
@@ -169,21 +158,28 @@ it("accepts only read operations and strict AppIDs, never an account or endpoint
     "op=profile&op=profile",
     "op=library&steamid=42",
     "op=profile&appId=42",
-    "op=stats&appId=42&steamids=42",
+    "op=achievements&appId=42&steamids=42",
     "op=schema&appId=42&url=https://other.invalid",
     "op=rarity&appId=42&appId=43",
     "op=achievements",
-    "op=stats&appId=4294967296",
-    "op=stats&appId=0",
-    "op=stats&appId=01",
-    "op=stats&appId=42e0",
-    "op=stats&appId=%2B42",
+    "op=achievements&appId=4294967296",
+    "op=achievements&appId=0",
+    "op=achievements&appId=01",
+    "op=achievements&appId=42e0",
+    "op=achievements&appId=%2B42",
   ])
     expect((await run(query)).status, query).toBe(400);
   expect((await run("op=profile", "owner", "POST")).status).toBe(405);
   expect(credentials).not.toHaveBeenCalled();
   expect(upstream).not.toHaveBeenCalled();
-  expect((await run("op=stats&appId=4294967295")).status).toBe(200);
+  expect((await run("op=achievements&appId=4294967295")).status).toBe(200);
+});
+
+it("rejects retired statistics operations before contacting Steam", async () => {
+  const { run, upstream } = setup();
+  expect((await run("op=stats&appId=42")).status).toBe(400);
+  expect((await run("op=sync-stats", "owner", "POST")).status).toBe(405);
+  expect(upstream).not.toHaveBeenCalled();
 });
 
 it("uses the configured identity, fixed endpoints and allowlisted response fields", async () => {
@@ -195,7 +191,6 @@ it("uses the configured identity, fixed endpoints and allowlisted response field
     "achievements",
     "schema",
     "rarity",
-    "stats",
   ];
   for (const [index, op] of ops.entries()) {
     const result = await run("op=" + op + (index >= 3 ? "&appId=42" : ""));
@@ -214,7 +209,7 @@ it("uses the configured identity, fixed endpoints and allowlisted response field
     );
     expect(
       url.searchParams.get(op === "profile" ? "steamids" : "steamid"),
-    ).toBe([0, 1, 2, 3, 6].includes(index) ? steamId64 : null);
+    ).toBe([0, 1, 2, 3].includes(index) ? steamId64 : null);
     expect(url.searchParams.get(op === "rarity" ? "gameid" : "appid")).toBe(
       index >= 3 ? "42" : null,
     );
@@ -226,7 +221,7 @@ it("uses the configured identity, fixed endpoints and allowlisted response field
 });
 
 it("keeps explicit zero, locked progress, missing fields and empty lists distinct", async () => {
-  const { run, upstream } = setup();
+  const { run } = setup();
   const json = async (op: string) => (await run("op=" + op)).json();
   expect(await json("library")).toEqual({
     count: 1,
@@ -265,7 +260,6 @@ it("keeps explicit zero, locked progress, missing fields and empty lists distinc
         lockedIconUrl: null,
       },
     ],
-    stats: [{ key: "score", name: null }],
   });
   expect(await json("rarity&appId=42")).toEqual({
     achievements: [
@@ -273,17 +267,6 @@ it("keeps explicit zero, locked progress, missing fields and empty lists distinc
       { key: "unknown", percent: null },
     ],
   });
-  expect(await json("stats&appId=42")).toEqual({
-    stats: [
-      { key: "score", value: 0 },
-      { key: "delta", value: -1.5 },
-      { key: "unknown", value: null },
-    ],
-  });
-  upstream.mockResolvedValueOnce(
-    Response.json({ playerstats: { steamID: steamId64 } }),
-  );
-  expect(await json("stats&appId=43")).toEqual({ stats: null });
 });
 
 it("does not mistake privacy or unsupported data for an empty observed library, or cache failures", async () => {
@@ -417,19 +400,19 @@ it("caps distinct concurrent requests and total dispatches in the rolling minute
         }),
     );
   const calls = Array.from({ length: 4 }, (_, i) =>
-    run("op=stats&appId=" + (i + 1)),
+    run("op=achievements&appId=" + (i + 1)),
   );
   await fourStarted;
-  expect((await run("op=stats&appId=5")).status).toBe(429);
+  expect((await run("op=achievements&appId=5")).status).toBe(429);
   for (const finish of release)
-    finish(Response.json(fixtures.GetUserStatsForGame));
+    finish(Response.json(fixtures.GetPlayerAchievements));
   await Promise.all(calls);
   for (let id = 5; id <= 30; id++)
-    expect((await run("op=stats&appId=" + id)).status).toBe(200);
-  const limited = await run("op=stats&appId=31");
+    expect((await run("op=achievements&appId=" + id)).status).toBe(200);
+  const limited = await run("op=achievements&appId=31");
   expect(limited.status).toBe(429);
   expect(limited.headers.get("Retry-After")).toBe("60");
   expect(upstream).toHaveBeenCalledTimes(30);
   advance(60000);
-  expect((await run("op=stats&appId=31")).status).toBe(200);
+  expect((await run("op=achievements&appId=31")).status).toBe(200);
 });
