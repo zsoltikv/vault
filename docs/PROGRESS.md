@@ -268,3 +268,26 @@ Implemented local follow-up: the final leased library batch saves optional norma
 - Corrected achievement card text wrapping using Steam-scoped layout rules without redesigning shared detail views.
 - Final local verification passed: formatting, lint, strict TypeScript, production build, 100/100 Vitest tests and 68 Playwright tests, with two existing desktop-only skips.
 - Hosted layout acceptance, repeat synchronization, remaining security checks and physical iPhone acceptance are pending.
+
+### Phase 6.8J — Steam integration closure
+
+- Phase 6 implementation and hosted functional acceptance complete.
+- Production migrations 003–008 applied; all 10 migration versions match.
+- Production backup and isolated restore verified: 39 table counts and 40 foreign keys with no violations.
+- Steam Edge v2 active; all three unauthenticated synchronization requests return HTTP 401.
+- Synchronization RPCs are restricted to service_role.
+- Hosted library: 88 games, with 88 achievement and 88 statistics observations.
+- Achievement coverage: 75 complete or confirmed empty observations.
+- Statistics coverage: 4 complete or confirmed empty observations.
+- Seven verified Perfect Games; Horizon Zero Dawn verified at 79/79 achievements.
+- CS2 reference counts match: 286 definitions and 178 personal values.
+- Repeat library synchronization preserves independently assigned Steam statuses.
+- Existing collection entry count verified at 264 after initial import.
+- Final local verification: 100 Vitest tests and 68 Playwright tests passed, with two existing desktop-only skips.
+- GitHub verification and Pages deployment passed for 9ca73ed, workflow run 48213394505.
+- Desktop acceptance passed. Owner reported physical iPhone functionality acceptable, with aesthetic concerns only.
+- Visual refinement remains deferred to Phase 11.
+- Hosted expired JWT and authenticated non-owner checks remain deferred to Phase 10. Registration protection must remain enabled.
+- Manual resume after rate limiting is functional; improved synchronization convenience may be considered later.
+- Existing Vite chunk-size warning remains deferred to Phase 10/12.
+- Next milestone: Phase 7 — Xbox integration feasibility.

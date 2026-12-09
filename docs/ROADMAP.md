@@ -68,7 +68,7 @@ The owner confirmed both migrations were applied and the IGDB Edge Function is a
 
 - **5B.5 — Functional verification and closure (complete):** the full local fixture suite passed; see the [verification record](PROGRESS.md#phase-5b5--igdb-functional-verification-and-closure). Phase 5B implementation is complete; hosted security acceptance remains separate. The existing Vite chunk-size warning is deferred to Phase 10/12.
 
-### Phase 6 — Steam
+### Phase 6 — Steam (complete)
 
 - **6.1 — API research (complete):** verified library fields, sampled achievement and statistics coverage, and exact Steam AppID mapping through IGDB; see the [research record](PROGRESS.md#phase-61--steam-api-research).
 - **6.2 — Database architecture:** additive, owner-only Steam storage, verified locally without production access. No provider or UI implementation.
@@ -81,7 +81,11 @@ The owner confirmed both migrations were applied and the IGDB Edge Function is a
 - **6.7C–D — Steam details and telemetry:** AppID-specific dialogs, independent status and playtime, achievements and exact personal statistics. Synchronization UI is not included.
 - **6.7E–F — Steam synchronization and shelf controls:** owner-started bounded batches, checkpoint resume, availability feedback, and Steam-only search, filters and sorting. The profile and completed-sweep history follow-up is implemented and locally verified. Phase 6.7 local implementation is complete; hosted acceptance remains pending in Phase 6.8.
 
+- **6.8 — Deployment and functional acceptance (complete):** production backup, isolated restore, additive migrations, secure Edge deployment, hosted library and telemetry synchronization, repeat synchronization, desktop and physical iPhone functional acceptance. Remaining visual refinement and hosted security acceptance are deferred to their designated phases.
+
 ### Phase 10 — Outstanding security acceptance
 
 - Verify that an expired bearer token gets HTTP 401 from the hosted IGDB Edge Function.
 - Verify that a valid authenticated non-owner gets HTTP 403 from the hosted IGDB Edge Function. Keep registration protection in place; do not create an unauthorized production account.
+
+- Verify HTTP 401 for expired Steam bearer tokens and HTTP 403 for valid authenticated non-owner Steam requests. Do not weaken production registration protection.
