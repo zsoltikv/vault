@@ -1,3 +1,4 @@
+import type { SteamAchievementSummary, SteamRows } from "./steamRows";
 import type { Details } from "../../supabase/functions/tmdb/contracts";
 import type { GameDetails } from "../../supabase/functions/igdb/contracts";
 export type MediaState =
@@ -73,8 +74,13 @@ export type Database = {
         first_imported_at: string;
         last_synced_at: string;
       }>;
+    } & { [Name in keyof SteamRows]: Table<SteamRows[Name]> };
+    Views: {
+      steam_achievement_summary: {
+        Row: SteamAchievementSummary;
+        Relationships: [];
+      };
     };
-    Views: Record<never, never>;
     Functions: {
       save_tmdb_details: {
         Args: { p_details: Details; p_status: string | null };

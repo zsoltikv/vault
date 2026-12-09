@@ -68,6 +68,7 @@ beforeAll(async () => {
     "202612080005_steam_playtime_activity",
     "202612080006_steam_achievement_sync",
     "202612080007_steam_stats_sync",
+    "202612090008_steam_profile_and_sweep_history",
   ])
     await db.exec(
       await readFile(`supabase/migrations/${migration}.sql`, "utf8"),
@@ -217,9 +218,23 @@ function setupEdge() {
     total_count: 1,
     games: [{ appid: 900, playtime_2weeks: 0 }],
   };
+  let profile: unknown = {
+    steamid: steamId,
+    personaname: "Synthetic Steam profile",
+    avatarfull: `https://avatars.steamstatic.com/${hash}_full.jpg`,
+  };
   const upstream = vi.fn<typeof fetch>(async (input, init) => {
     const url = new URL(String(input));
     switch (url.pathname) {
+      case "/ISteamUser/GetPlayerSummaries/v2/":
+        if (profile === "rate-limited")
+          return new Response(null, {
+            status: 429,
+            headers: { "Retry-After": "60" },
+          });
+        return profile === null
+          ? new Response(null, { status: 503 })
+          : Response.json({ response: { players: [profile] } });
       case "/IPlayerService/GetOwnedGames/v1/":
         return Response.json({
           response: {
@@ -327,6 +342,9 @@ function setupEdge() {
     },
     upstream,
     write,
+    setProfile: (value: unknown) => {
+      profile = value;
+    },
     setActivity: (value: unknown) => {
       activity = value;
     },
@@ -1309,4 +1327,128 @@ it("synchronizes exact decimal statistics and preserves omitted values across re
     ),
   ).toEqual([{ status: "Playing" }, { status: "Unassigned" }]);
   expect(await collection()).toEqual(before);
+});
+
+it("persists optional profile metadata only on the accepted final library batch", async () => {
+  const edge = setupEdge();
+  const read = () =>
+    queryRole(
+      "authenticated",
+      "select display_name, avatar_url, observed_at from steam_profile",
+    );
+  expect((await edge.run()).status).toBe(200);
+  expect(await read()).toMatchObject([
+    { display_name: null, avatar_url: null },
+  ]);
+  expect((await edge.run()).status).toBe(200);
+  const accepted = await read();
+  expect(accepted).toMatchObject([
+    {
+      display_name: "Synthetic Steam profile",
+      avatar_url: `https://avatars.steamstatic.com/${hash}_full.jpg`,
+    },
+  ]);
+  edge.setIds([1]);
+  for (const profile of [
+    null,
+    { steamid: steamId },
+    { steamid: "10000000000000002", personaname: "Wrong account" },
+  ]) {
+    edge.setProfile(profile);
+    expect((await edge.run()).status).toBe(200);
+    expect(await read()).toEqual(accepted);
+  }
+  edge.setProfile("rate-limited");
+  const limited = await edge.run();
+  expect(limited.status).toBe(429);
+  expect(limited.headers.get("Retry-After")).toBe("60");
+  expect(await read()).toEqual(accepted);
+  edge.setIds([1]);
+  edge.setProfile({ steamid: steamId, personaname: "Updated profile" });
+  expect((await edge.run()).status).toBe(200);
+  expect(await read()).toMatchObject([
+    {
+      display_name: "Updated profile",
+      avatar_url: `https://avatars.steamstatic.com/${hash}_full.jpg`,
+    },
+  ]);
+  await expect(
+    queryRole(
+      "authenticated",
+      "update steam_profile set display_name = 'Unauthorized'",
+    ),
+  ).rejects.toThrow(/permission denied/);
+});
+
+it("records completed sweep history atomically and independently of source availability", async () => {
+  const library = await rpc(claim);
+  const history = () =>
+    queryRole(
+      "authenticated",
+      "select achievement_sweep_completed_at, stats_sweep_completed_at from steam_profile",
+    );
+  const emptyHistory = [
+    { achievement_sweep_completed_at: null, stats_sweep_completed_at: null },
+  ];
+  expect(await history()).toEqual(emptyHistory);
+  for (const kind of ["achievement", "stats"] as const) {
+    const [row] = await queryRole<{ result: unknown }>(
+      "service_role",
+      `select public.steam_${kind}_sync('claim',$1) as result`,
+      [steamId],
+    );
+    expect(row?.result).toEqual({ state: "succeeded", processed: 0 });
+  }
+  expect(await history()).toEqual(emptyHistory);
+  await rpc(commit(library, [missing(1), missing(2)], 2));
+  for (const [kind, batch] of [
+    [
+      "achievement",
+      { schema: "failed", progress: "unknown", rarity: "unknown" },
+    ],
+    ["stats", { definitions: "failed", values: "unknown" }],
+  ] as const) {
+    const invoke = async (action: string, run?: AchievementResult) => {
+      const [row] = await queryRole<{ result: AchievementResult }>(
+        "service_role",
+        `select public.steam_${kind}_sync($1,$2,$3,$4,$5,$6) as result`,
+        [
+          action,
+          steamId,
+          run?.runId ?? null,
+          run?.lease ?? null,
+          run?.appId ?? null,
+          action === "commit" ? JSON.stringify(batch) : null,
+        ],
+      );
+      return row!.result;
+    };
+    const before = await history();
+    const first = await invoke("claim");
+    expect(await invoke("commit", first)).toMatchObject({ state: "running" });
+    expect(await history()).toEqual(before);
+    const second = await invoke("claim");
+    await invoke("release", second);
+    expect(await invoke("commit", second)).toEqual({ state: "stale" });
+    expect(await history()).toEqual(before);
+    const resumed = await invoke("claim");
+    expect(await invoke("commit", resumed)).toMatchObject({
+      state: "succeeded",
+    });
+    const after = await history();
+    expect(after).toEqual([
+      {
+        achievement_sweep_completed_at: expect.any(Date),
+        stats_sweep_completed_at: kind === "stats" ? expect.any(Date) : null,
+      },
+    ]);
+    expect(await invoke("commit", resumed)).toEqual({ state: "stale" });
+    expect(await history()).toEqual(after);
+  }
+  await expect(
+    queryRole(
+      "authenticated",
+      "update steam_profile set stats_sweep_completed_at = now()",
+    ),
+  ).rejects.toThrow(/permission denied/);
 });

@@ -77,6 +77,9 @@ The owner confirmed both migrations were applied and the IGDB Edge Function is a
 - **6.5 — Playtime and activity:** bounded library batches persist observed minutes and last-played timestamps; the final batch replaces the recent-activity snapshot only after an authoritative response. No scheduling or frontend changes.
 - **6.6A — Achievement synchronization:** owner-gated sweeps persist Steam definitions, personal unlocks and global rarity for saved AppIDs. Per-source availability is separate from last-known totals, and Perfect Game never sets a status.
 - **6.6B — Personal game statistics:** owner-gated sweeps persist exact numeric observations and matching definitions without changing collection statuses.
+- **6.7A–B — Steam frontend data and collection:** owner-only persisted reads and an independent Steam collection by AppID. Detail and later frontend slices are not included.
+- **6.7C–D — Steam details and telemetry:** AppID-specific dialogs, independent status and playtime, achievements and exact personal statistics. Synchronization UI is not included.
+- **6.7E–F — Steam synchronization and shelf controls:** owner-started bounded batches, checkpoint resume, availability feedback, and Steam-only search, filters and sorting. The profile and completed-sweep history follow-up is implemented and locally verified. Phase 6.7 local implementation is complete; hosted acceptance remains pending in Phase 6.8.
 
 ### Phase 10 — Outstanding security acceptance
 

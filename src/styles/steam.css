@@ -1,0 +1,91 @@
+.steam-profile {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.steam-grid {
+  list-style: none;
+  padding: 0;
+}
+
+.steam-grid .media-tile-art .poster-icon {
+  object-fit: scale-down;
+}
+
+.steam-status select {
+  max-width: 100%;
+  min-height: 44px;
+  color: var(--color-platinum);
+  background: var(--color-surface);
+}
+
+.workspace .steam-detail-trigger {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0;
+  text-align: start;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.steam-status {
+  display: grid;
+  gap: 4px;
+}
+
+.steam-detail .poster-icon {
+  object-fit: scale-down;
+}
+
+.steam-detail-section {
+  margin-block: 1.5rem;
+  min-width: 0;
+}
+
+.steam-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 0.75rem;
+}
+
+.steam-facts dd,
+.steam-telemetry-list dd {
+  margin-inline-start: 0;
+}
+
+.steam-telemetry-list {
+  list-style: none;
+  padding: 0;
+}
+
+.steam-telemetry-list > * {
+  padding-block: 0.75rem;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.steam-sync-actions,
+.steam-shelf-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-block: 1rem;
+}
+
+.steam-shelf-controls label {
+  display: grid;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.steam-shelf-controls :is(input, select) {
+  min-height: 44px;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--color-platinum);
+  background: var(--color-surface);
+}

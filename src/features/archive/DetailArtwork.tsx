@@ -9,6 +9,7 @@ export function DetailArtwork({
   title,
   poster,
   backdrop,
+  fallbackUrl = null,
   openingArtwork,
   children,
 }: {
@@ -16,6 +17,7 @@ export function DetailArtwork({
   title: string;
   poster: string | null;
   backdrop: string | null;
+  fallbackUrl?: string | null;
   openingArtwork: ArtworkOrigin | null;
   children: ReactNode;
 }) {
@@ -46,6 +48,7 @@ export function DetailArtwork({
             path={poster}
             title={title}
             kind={kind}
+            fallbackUrl={fallbackUrl}
           />
         </div>
         <div className="tmdb-detail-meta">{children}</div>

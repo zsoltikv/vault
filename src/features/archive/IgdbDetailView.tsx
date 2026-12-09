@@ -16,18 +16,24 @@ type ArtworkProps = {
   openingArtwork: ArtworkOrigin | null;
 };
 
-function GameArtwork({
+export function GameArtwork({
+  fallbackUrl = null,
   details,
   initialTitle,
   openingArtwork,
   children,
-}: ArtworkProps & { details?: GameDetails | undefined; children: ReactNode }) {
+}: ArtworkProps & {
+  details?: GameDetails | undefined;
+  children: ReactNode;
+  fallbackUrl?: string | null;
+}) {
   return (
     <DetailArtwork
       kind="game"
       title={details?.title ?? initialTitle}
       poster={details?.cover ?? null}
       backdrop={details?.artwork ?? null}
+      fallbackUrl={fallbackUrl}
       openingArtwork={openingArtwork}
     >
       {details && details.title !== initialTitle && (

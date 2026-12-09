@@ -1,5 +1,9 @@
 import { record } from "../igdb/normalize.ts";
-import { createSteamClient, steamCredentials } from "./client.ts";
+import {
+  createSteamClient,
+  steamCredentials,
+  SteamRateLimit,
+} from "./client.ts";
 import type { createSteamMapper } from "./mapping.ts";
 
 type Client = ReturnType<typeof createSteamClient>;
@@ -11,7 +15,13 @@ type RpcArgs = {
   p_cursor?: number;
   p_snapshot?: string;
   p_total?: number;
-  p_batch?: unknown[] | { entries: unknown[]; recent?: unknown[] };
+  p_batch?:
+    | unknown[]
+    | {
+        entries: unknown[];
+        recent?: unknown[];
+        profile?: { display_name: string | null; avatar_url: string | null };
+      };
 };
 
 export type SteamSync = {
@@ -66,6 +76,8 @@ export async function syncSteamLibrary(
     const next = sorted.filter(({ appId }) => appId > cursor).slice(0, 10);
     const batch = [];
     let recent: unknown[] | undefined;
+    let profile:
+      { display_name: string | null; avatar_url: string | null } | undefined;
     if (snapshot === undefined || snapshot === hash) {
       if (!next.length) throw new Error("Invalid sync cursor");
       const mappings = await dep.map(next.map(({ appId }) => appId));
@@ -97,6 +109,17 @@ export async function syncSteamLibrary(
           recent_minutes: game.recentMinutes,
           last_played_seconds: game.lastPlayedUnixSeconds || null,
         }));
+        // Profile metadata is optional; a private or failed profile read must
+        // not discard a valid library/activity batch or erase saved metadata.
+        try {
+          const observed = await steam.read({ op: "profile" }, { lease });
+          profile = {
+            display_name: observed.displayName,
+            avatar_url: observed.avatarUrl,
+          };
+        } catch (error) {
+          if (error instanceof SteamRateLimit) throw error;
+        }
       }
     }
     const result = record(
@@ -108,6 +131,7 @@ export async function syncSteamLibrary(
         p_batch: {
           entries: batch,
           ...(recent === undefined ? {} : { recent }),
+          ...(profile === undefined ? {} : { profile }),
         },
       }),
     );

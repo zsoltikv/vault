@@ -1,0 +1,407 @@
+import { useEffect, useRef, useState } from "react";
+import { loadSteamCollection, saveSteamStatus } from "../../services/steam";
+import {
+  steamStatuses,
+  type SteamLibraryRow,
+  type SteamStatus,
+} from "../../services/steamRows";
+import type { GameDetails } from "../../services/igdb";
+import { ArchiveDialog } from "../archive/ArchiveDialog";
+import { SteamSyncPanel } from "./SteamSyncPanel";
+import {
+  steamShelf,
+  steamSorts,
+  steamTitle,
+  type SteamSort,
+} from "./steamShelf";
+import { SteamGameDetail } from "./SteamGameDetail";
+import { PosterFrame } from "../archive/PosterFrame";
+import "../../styles/steam.css";
+
+type Collection = Awaited<ReturnType<typeof loadSteamCollection>>;
+
+export function SteamCollection() {
+  const [attempt, retry] = useState(0);
+  const [view, setView] = useState<Collection | "error" | null>(null);
+  const [refreshError, setRefreshError] = useState(false);
+  const writesDuringLoad = useRef(new Map<number, SteamStatus>());
+  useEffect(() => {
+    const controller = new AbortController();
+    writesDuringLoad.current.clear();
+    loadSteamCollection(controller.signal).then(
+      (data) => {
+        if (!controller.signal.aborted) {
+          setView({
+            ...data,
+            library: data.library.map((game) => {
+              const status = writesDuringLoad.current.get(game.app_id);
+              return status === undefined ? game : { ...game, status };
+            }),
+          });
+          setRefreshError(false);
+        }
+      },
+      () => {
+        if (!controller.signal.aborted) {
+          setView((current) => current ?? "error");
+          setRefreshError(true);
+        }
+      },
+    );
+    return () => controller.abort();
+  }, [attempt]);
+
+  return (
+    <>
+      <p className="archive-label">Games</p>
+      <h1>Steam Collection</h1>
+      <p>
+        <a href="#game">My Collection</a>
+      </p>
+      {view === null ? (
+        <p role="status">Loading Steam collection…</p>
+      ) : view === "error" ? (
+        <>
+          <p role="alert">Could not load the Steam collection.</p>
+          <button
+            onClick={() => {
+              setView(null);
+              retry(attempt + 1);
+            }}
+          >
+            Try again
+          </button>
+        </>
+      ) : (
+        <>
+          <SteamSyncPanel
+            data={view}
+            onRefresh={() => retry((value) => value + 1)}
+          />
+          {refreshError && (
+            <p role="alert">
+              Could not refresh the collection. Showing saved results.{" "}
+              <button onClick={() => retry((value) => value + 1)}>
+                Retry collection load
+              </button>
+            </p>
+          )}
+          <SteamLibrary
+            data={view}
+            onStatus={(id, status) => {
+              writesDuringLoad.current.set(id, status);
+              setView((current) =>
+                current && current !== "error"
+                  ? {
+                      ...current,
+                      library: current.library.map((game) =>
+                        game.app_id === id ? { ...game, status } : game,
+                      ),
+                    }
+                  : current,
+              );
+            }}
+          />
+        </>
+      )}
+    </>
+  );
+}
+
+export function steamDetailAppId(state: unknown): number | null {
+  if (
+    typeof state !== "object" ||
+    state === null ||
+    !("vaultSteamAppId" in state)
+  )
+    return null;
+  const id = state.vaultSteamAppId;
+  return typeof id === "number" &&
+    Number.isInteger(id) &&
+    id > 0 &&
+    id <= 4294967295
+    ? id
+    : null;
+}
+
+function readDetailAppId() {
+  return typeof window === "undefined"
+    ? null
+    : steamDetailAppId(window.history.state);
+}
+
+export function SteamLibrary({
+  data,
+  onStatus,
+}: {
+  data: Collection;
+  onStatus?: (id: number, status: SteamStatus) => void;
+}) {
+  const { profile, library, metadata, recent, syncRun } = data;
+  const [detailId, setDetailId] = useState(readDetailAppId);
+  const closingDetail = useRef(false);
+  const search = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<SteamStatus | "All">("All");
+  const [sort, setSort] = useState<SteamSort>("Title");
+  const matches = steamShelf(data, query, filter, sort);
+  const selected = library.find((game) => game.app_id === detailId);
+  const selectedFiltered =
+    selected !== undefined && !matches.includes(selected);
+  const visible = selectedFiltered ? [...matches, selected] : matches;
+  const focusSearch = useRef(false);
+
+  useEffect(() => {
+    if (detailId === null && focusSearch.current) {
+      focusSearch.current = false;
+      search.current?.focus();
+    }
+  }, [detailId]);
+  useEffect(() => {
+    function restore() {
+      focusSearch.current = selectedFiltered && readDetailAppId() === null;
+      closingDetail.current = false;
+      setDetailId(readDetailAppId());
+    }
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, [selectedFiltered]);
+
+  function openDetail(appId: number, trigger: HTMLButtonElement) {
+    trigger.focus({ preventScroll: true });
+    history.pushState({ vaultSteamAppId: appId }, "");
+    setDetailId(appId);
+  }
+
+  function closeDetail() {
+    if (closingDetail.current) return;
+    closingDetail.current = true;
+    history.back();
+  }
+  return (
+    <>
+      {profile && (
+        <div className="steam-profile">
+          {profile.avatar_url && (
+            <img
+              key={profile.avatar_url}
+              src={profile.avatar_url}
+              alt=""
+              width="48"
+              height="48"
+              referrerPolicy="no-referrer"
+              onError={(event) => {
+                event.currentTarget.hidden = true;
+              }}
+            />
+          )}
+          <h2>{profile.display_name ?? "Steam profile"}</h2>
+        </div>
+      )}
+      {!profile ? (
+        <p>No Steam profile has been imported.</p>
+      ) : (
+        <>
+          <p>
+            {library.length} {library.length === 1 ? "game" : "games"} in the
+            imported library ·{" "}
+            {recent === null
+              ? "Recent activity unavailable"
+              : recent.games.length + " recently played"}
+          </p>
+          {syncRun?.state === "running" && (
+            <p role="status">
+              Library import is unfinished. This list may be incomplete.
+            </p>
+          )}
+          {(syncRun?.state === "partial" || syncRun?.state === "failed") && (
+            <p role="status">
+              The latest library import did not finish. Showing saved games.
+            </p>
+          )}
+          {library.length === 0 && <p>No Steam games have been imported.</p>}
+        </>
+      )}
+      {library.length > 0 && (
+        <div
+          className="steam-shelf-controls"
+          role="group"
+          aria-label="Find Steam games"
+        >
+          <label>
+            Search Steam games{" "}
+            <input
+              ref={search}
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </label>
+          <label>
+            Status{" "}
+            <select
+              value={filter}
+              onChange={(event) => {
+                const status = steamStatuses.find(
+                  (option) => option === event.target.value,
+                );
+                setFilter(status ?? "All");
+              }}
+            >
+              <option>All</option>
+              {steamStatuses.map((status) => (
+                <option key={status}>{status}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Sort by{" "}
+            <select
+              value={sort}
+              onChange={(event) => {
+                const value = steamSorts.find(
+                  (option) => option === event.target.value,
+                );
+                if (value) setSort(value);
+              }}
+            >
+              {steamSorts.map((value) => (
+                <option key={value}>{value}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
+      {sort === "Achievement completion" && data.achievements === null && (
+        <p role="status">
+          Achievement completion is unavailable. Showing games by title.
+        </p>
+      )}
+      {library.length > 0 && matches.length === 0 && (
+        <p role="status">No Steam games match these filters.</p>
+      )}
+      {visible.length > 0 && (
+        <ul className="media-grid steam-grid" aria-label="Imported Steam games">
+          {visible.map((game) => {
+            const details =
+              game.igdb_id === null ? undefined : metadata.get(game.igdb_id);
+            return (
+              <SteamGame
+                key={game.app_id}
+                game={game}
+                title={steamTitle(game, metadata)}
+                details={details}
+                detailOpen={detailId === game.app_id}
+                openDetail={openDetail}
+                closeDetail={closeDetail}
+                onStatus={onStatus}
+              />
+            );
+          })}
+        </ul>
+      )}
+    </>
+  );
+}
+
+function SteamGame({
+  game,
+  title,
+  details,
+  detailOpen,
+  openDetail,
+  closeDetail,
+  onStatus,
+}: {
+  game: SteamLibraryRow;
+  title: string;
+  details: GameDetails | undefined;
+  detailOpen: boolean;
+  openDetail: (appId: number, trigger: HTMLButtonElement) => void;
+  closeDetail: () => void;
+  onStatus: ((id: number, status: SteamStatus) => void) | undefined;
+}) {
+  const [status, setStatus] = useState(game.status);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState(false);
+
+  async function changeStatus(next: SteamStatus) {
+    setPending(true);
+    setError(false);
+    try {
+      const saved = await saveSteamStatus(game.app_id, next);
+      setStatus(saved.status);
+      onStatus?.(game.app_id, saved.status);
+    } catch {
+      setError(true);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  const statusControl = (id: string) => (
+    <div className="steam-status">
+      <label htmlFor={id}>Status</label>
+      <select
+        id={id}
+        aria-label={"Status for " + title + ", AppID " + game.app_id}
+        value={onStatus ? game.status : status}
+        disabled={pending}
+        onChange={(event) => {
+          const next = steamStatuses.find(
+            (option) => option === event.target.value,
+          );
+          if (next !== undefined) void changeStatus(next);
+        }}
+      >
+        {steamStatuses.map((option) => (
+          <option key={option} value={option}>
+            {option}
+          </option>
+        ))}
+      </select>
+      {pending && <span role="status">Saving status…</span>}
+      {error && (
+        <span role="alert">Could not confirm the status. Try again.</span>
+      )}
+    </div>
+  );
+
+  return (
+    <li className="media-tile media-tile-poster game">
+      <div className="media-tile-art" aria-hidden="true">
+        <PosterFrame
+          kind="game"
+          title={title}
+          path={details?.cover ?? null}
+          fallbackUrl={game.icon_url}
+        />
+      </div>
+      <div className="media-tile-body">
+        <button
+          type="button"
+          className="steam-detail-trigger"
+          aria-haspopup="dialog"
+          aria-label={"View " + title + ", AppID " + game.app_id}
+          onClick={(event) => openDetail(game.app_id, event.currentTarget)}
+        >
+          <strong>{title}</strong>
+        </button>
+        <span>AppID {game.app_id}</span>
+        <span>
+          {game.total_minutes === null
+            ? "Playtime unavailable"
+            : game.total_minutes.toLocaleString("en") + " min played"}
+        </span>
+        {statusControl("steam-status-" + game.app_id)}
+      </div>
+      {detailOpen && (
+        <ArchiveDialog title={title} close={closeDetail} cinematic>
+          <SteamGameDetail game={game} title={title} details={details}>
+            {statusControl("steam-detail-status-" + game.app_id)}
+          </SteamGameDetail>
+        </ArchiveDialog>
+      )}
+    </li>
+  );
+}

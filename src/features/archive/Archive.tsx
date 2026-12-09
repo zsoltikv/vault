@@ -4,7 +4,7 @@ import {
   SharedArtwork,
   type ArtworkOrigin,
 } from "./SharedArtwork";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   House,
   Film,
@@ -12,7 +12,6 @@ import {
   Gamepad2,
   Settings,
   Search,
-  X,
 } from "lucide-react";
 import type { Entry } from "../../services/database";
 import {
@@ -36,6 +35,8 @@ import { SearchModal } from "./SearchModal";
 import { TmdbAttribution } from "./TmdbAttribution";
 import { TmdbDetailView } from "./TmdbDetailView";
 import { sortManualGames } from "./dashboard";
+import { SteamCollection } from "../steam/SteamCollection";
+import { ArchiveDialog } from "./ArchiveDialog";
 import { Dashboard } from "./Dashboard";
 import "../../styles/archive.css";
 const pages = {
@@ -45,7 +46,7 @@ const pages = {
   game: "Games",
   settings: "Settings",
 } as const;
-type Page = keyof typeof pages;
+type Page = keyof typeof pages | "steam";
 const icons = {
   dashboard: House,
   movie: Film,
@@ -60,55 +61,9 @@ const filters = {
 };
 function route(): Page {
   const hash = location.hash.slice(1);
-  return Object.hasOwn(pages, hash) ? (hash as Page) : "dashboard";
-}
-function Modal({
-  title,
-  close,
-  children,
-  cinematic = false,
-}: {
-  title: string;
-  close: () => void;
-  children: ReactNode;
-  cinematic?: boolean;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = ref.current!;
-    const trigger = document.activeElement;
-    dialog.showModal();
-    return () => {
-      dialog.close();
-      if (trigger instanceof HTMLElement && trigger.isConnected)
-        trigger.focus({ preventScroll: true });
-    };
-  }, []);
-  return (
-    <dialog
-      ref={ref}
-      aria-label={title}
-      className={cinematic ? "cinematic-detail" : undefined}
-      onCancel={close}
-      onKeyDownCapture={(event) => {
-        if (event.key === "Escape") {
-          event.preventDefault();
-          close();
-        }
-      }}
-      onClick={(e) => {
-        if (e.target === ref.current) close();
-      }}
-    >
-      <header>
-        <h2>{title}</h2>
-        <button aria-label="Close dialog" onClick={close}>
-          <X />
-        </button>
-      </header>
-      {children}
-    </dialog>
-  );
+  return hash === "steam" || Object.hasOwn(pages, hash)
+    ? (hash as Page)
+    : "dashboard";
 }
 function MediaGrid({
   items,
@@ -331,13 +286,17 @@ export function Archive({
       history.back();
     } else setDetail((current) => (current?.id === id ? null : current));
   }
-  const nav = (Object.keys(pages) as Page[]).map((key) => {
+  const nav = (Object.keys(pages) as (keyof typeof pages)[]).map((key) => {
     const Icon = icons[key];
     return (
       <a
         key={key}
         href={"#" + key}
-        aria-current={page === key ? "page" : undefined}
+        aria-current={
+          page === key || (page === "steam" && key === "game")
+            ? "page"
+            : undefined
+        }
       >
         <Icon size={21} aria-hidden="true" />
         {pages[key]}
@@ -400,12 +359,19 @@ export function Archive({
               open={open}
               openSearch={openSearch}
             />
+          ) : page === "steam" ? (
+            <SteamCollection />
           ) : collections ? (
             <>
               <p className="archive-label">
                 {page === "game" ? "My Collection" : "Personal collection"}
               </p>
               <h1>{pages[page]}</h1>
+              {page === "game" && (
+                <p>
+                  <a href="#steam">Steam Collection</a>
+                </p>
+              )}
               <div
                 className={
                   page === "game" ? "controls game-controls" : "controls"
@@ -463,8 +429,8 @@ export function Archive({
               <section className="settings-section">
                 <h2>Integrations</h2>
                 <p>
-                  TMDB and IGDB catalogs are connected. Steam and Xbox are not
-                  connected.
+                  TMDB and IGDB catalogs are connected. View the{" "}
+                  <a href="#steam">Steam Collection</a>. Xbox is not connected.
                 </p>
               </section>
               <section className="settings-section">
@@ -490,7 +456,7 @@ export function Archive({
         />
       )}
       {activeDetail && (
-        <Modal
+        <ArchiveDialog
           key={activeDetail.id}
           title={activeDetail.title}
           cinematic
@@ -554,7 +520,7 @@ export function Archive({
               />
             </>
           ) : null}
-        </Modal>
+        </ArchiveDialog>
       )}
     </div>
   );

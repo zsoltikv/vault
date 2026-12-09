@@ -223,3 +223,25 @@ Verification passed: formatting, ESLint, strict TypeScript, production build, an
 The Steam Edge entry-point TypeScript check passed using local declarations. Exact decimal parsing was verified in Supabase Edge Runtime v1.77.8. The implementation patch was manually reviewed.
 
 Phase 6.6B local implementation is complete. Final verification was completed manually after the Codex quota was exhausted. CI, hosted deployment, full Edge Runtime integration, live Steam verification and physical iPhone acceptance remain outstanding. The existing Vite chunk-size warning remains deferred.
+
+### Phase 6.7A–B — Steam frontend data and collection
+
+Added owner-authorized persisted Steam reads and a separate Steam Collection under Games. AppID identity, unmapped games, independent statuses (including Unassigned), nullable telemetry and exact decimal statistics are preserved. The current library sync creates a profile row but never persists the display name or avatar; the UI falls back to a generic profile label. No backend, provider or production changes.
+
+Local verification: 24 targeted synthetic and embedded PostgreSQL tests passed, including authorization, exact decimals, isolation and AppID/status behavior. Formatting, lint and strict typecheck passed. The local browser fixture server could not bind under the sandbox; desktop/iPhone visual and full milestone verification remain for 6.7F. No CI or live checks.
+
+### Phase 6.7C–D — Steam game details and telemetry
+
+Added AppID-specific Steam dialogs with saved IGDB metadata, artwork fallbacks, independent status and separate playtime metrics. Achievements and personal statistics show source availability and retained observations, use verified snapshots for Perfect Game, and preserve exact decimal text. The profile name/avatar limitation is unchanged. No synchronization UI or backend work.
+
+Local verification: 28 targeted synthetic and embedded PostgreSQL tests, formatting, ESLint and strict typecheck passed. Focused Playwright navigation/status isolation passed on desktop Chromium and iPhone-sized Chromium; both fixture renders were inspected. Host iPhone-profile WebKit could not launch (missing libicu74 and libjpeg-turbo8). Full desktop Chromium, iPhone WebKit and milestone verification remain mandatory for 6.7F.
+
+### Phase 6.7E–F — Steam synchronization and shelf controls
+
+Added manual library/activity, achievement and statistics synchronization with serialized batches, Retry-After, stop/resume and refresh from saved data. Added Steam-only search, status filtering and title/playtime/last-played/achievement sorting. No backend, deployment or 6.8 work. The profile name/avatar limitation is unchanged; the backend also does not retain a last-successful-sweep timestamp for achievements or statistics, so the UI reports progress and source availability instead.
+
+Final local 6.7 verification passed: formatting, ESLint, strict typecheck, production build and 91/91 Vitest tests. Full Playwright in the lockfile-matched, network-disabled v1.65.2 Docker image: desktop Chromium 35/35; iPhone-profile WebKit 33 passed, two existing desktop-only skips. Inspected both Steam fixture renders and reviewed the full diff for scope, credentials, personal data and regressions. No physical iPhone, CI or live-provider verification; no commit, push or deployment.
+
+### Phase 6.7 follow-up — Steam profile and sweep history
+
+Implemented local follow-up: the final leased library batch saves optional normalized profile metadata without replacing omitted fields or blocking the import on non-rate-limit profile failures. Achievement and statistics sweeps retain their last completed traversal timestamp separately; source availability still describes data completeness. No production access or deployment. Local verification passed: formatting, ESLint, strict TypeScript and Steam Edge typechecks, 94/94 Vitest tests and production build. An intermittent desktop navigation test was corrected by waiting for the Games view and asserting exactly one matching game. Three consecutive targeted runs passed. Final network-disabled Docker Playwright verification: 35/35 desktop Chromium and 33 iPhone-profile WebKit tests passed, with two existing desktop-only skips. No hosted or physical iPhone acceptance yet. Phase 6.8 remains pending.

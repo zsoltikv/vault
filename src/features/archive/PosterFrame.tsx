@@ -9,12 +9,14 @@ export function PosterFrame({
   kind,
   size = "w500",
   className = "",
+  fallbackUrl = null,
 }: {
   path: string | null;
   title: string;
   kind: Kind | "game";
   size?: "w185" | "w500" | "w780";
   className?: string;
+  fallbackUrl?: string | null;
 }) {
   const [failed, setFailed] = useState(false);
   const url = failed
@@ -22,6 +24,19 @@ export function PosterFrame({
     : kind === "game"
       ? gameImageUrl(path, "cover_big")
       : imageUrl(path, size);
+  const [iconFailed, setIconFailed] = useState(false);
+  if (!url && fallbackUrl && !iconFailed) {
+    return (
+      <img
+        src={fallbackUrl}
+        alt=""
+        className={"poster-icon " + className}
+        loading="lazy"
+        decoding="async"
+        onError={() => setIconFailed(true)}
+      />
+    );
+  }
   const Icon = kind === "movie" ? Film : kind === "game" ? Gamepad2 : TvMinimal;
 
   if (!url) {

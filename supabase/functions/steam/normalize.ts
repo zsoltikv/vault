@@ -220,7 +220,7 @@ export const steamReaders = {
     const row = object(players[0]);
     if (row.steamid !== steamId64) return invalid();
     return {
-      displayName: text(row.personaname),
+      displayName: statLabel(row.personaname),
       avatarUrl: image(row.avatarfull ?? row.avatarmedium ?? row.avatar),
     };
   },

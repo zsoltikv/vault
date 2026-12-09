@@ -1,0 +1,102 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { loadSteamTelemetry } from "../../services/steam";
+import type { GameDetails } from "../../services/igdb";
+import type { SteamLibraryRow } from "../../services/steamRows";
+import { GameArtwork } from "../archive/IgdbDetailView";
+import {
+  SteamTimestamp,
+  SteamTelemetry,
+  type Telemetry,
+} from "./SteamTelemetry";
+
+export function SteamPlaytime({ game }: { game: SteamLibraryRow }) {
+  const times = [
+    ["Total", game.total_minutes],
+    ["Last two weeks", game.recent_minutes],
+    ["Windows", game.windows_minutes],
+    ["Linux", game.linux_minutes],
+    ["macOS", game.macos_minutes],
+    ["Steam Deck", game.deck_minutes],
+  ] as const;
+  return (
+    <section className="steam-detail-section">
+      <h3>Playtime</h3>
+      <dl className="steam-facts">
+        {times.map(([label, minutes]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>
+              {minutes === null
+                ? "Unavailable"
+                : minutes.toLocaleString("en") + " min"}
+            </dd>
+          </div>
+        ))}
+        <div>
+          <dt>Last played</dt>
+          <dd>
+            <SteamTimestamp value={game.last_played_at} />
+          </dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
+export function SteamGameDetail({
+  game,
+  title,
+  details,
+  children,
+}: {
+  game: SteamLibraryRow;
+  title: string;
+  details: GameDetails | undefined;
+  children: ReactNode;
+}) {
+  const [telemetry, setTelemetry] = useState<Telemetry | "error" | null>(null);
+  const [attempt, retry] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    loadSteamTelemetry(game.app_id, controller.signal).then(
+      (data) => {
+        if (!controller.signal.aborted) setTelemetry(data);
+      },
+      () => {
+        if (!controller.signal.aborted) setTelemetry("error");
+      },
+    );
+    return () => controller.abort();
+  }, [game.app_id, attempt]);
+  return (
+    <div className="tmdb-detail igdb-detail steam-detail">
+      <GameArtwork
+        details={details}
+        initialTitle={title}
+        openingArtwork={null}
+        fallbackUrl={game.icon_url}
+      >
+        <p className="archive-label">Steam Collection · AppID {game.app_id}</p>
+        {children}
+        <SteamPlaytime game={game} />
+      </GameArtwork>
+      {telemetry === null ? (
+        <p role="status">Loading Steam achievements and statistics…</p>
+      ) : telemetry === "error" ? (
+        <>
+          <p role="alert">Could not load Steam achievements and statistics.</p>
+          <button
+            onClick={() => {
+              setTelemetry(null);
+              retry(attempt + 1);
+            }}
+          >
+            Try again
+          </button>
+        </>
+      ) : (
+        <SteamTelemetry data={telemetry} />
+      )}
+    </div>
+  );
+}

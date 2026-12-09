@@ -330,6 +330,10 @@ test("adds one manual copy, restores it after reload and fresh sign-in, and mana
     const fresh = await freshContext.newPage();
     await signIn(fresh);
     await gamesNav(fresh).click();
+    await expect(
+      fresh.getByRole("heading", { name: "Games", exact: true }),
+    ).toBeVisible();
+    await expect(gameCard(fresh)).toHaveCount(1);
     await expect(gameCard(fresh)).toContainText("Backlog");
     expect(state.sessions).toBe(2);
   } finally {
@@ -614,4 +618,242 @@ test("sorts My Collection using saved release metadata and restores recent order
     "Bravo fixture",
   ]);
   expect(state.catalogReads).toBe(0);
+});
+
+test("Steam detail navigation and status are isolated by AppID", async ({
+  context,
+  page,
+}) => {
+  const synthetic = fixture([
+    { addedAt: "2026-01-01T00:00:00Z", details: game },
+  ]);
+  await synthetic.connect(context);
+  const telemetryIds: string[] = [];
+  const library = [
+    {
+      app_id: 10,
+      title: game.title,
+      igdb_id: game.id,
+      status: "Playing",
+      total_minutes: 0,
+      recent_minutes: null,
+      windows_minutes: 17,
+      linux_minutes: null,
+      macos_minutes: null,
+      deck_minutes: null,
+      last_played_at: null,
+    },
+    {
+      app_id: 11,
+      title: game.title,
+      igdb_id: game.id,
+      status: "Unassigned",
+      total_minutes: 0,
+      recent_minutes: null,
+      windows_minutes: 0,
+      linux_minutes: null,
+      macos_minutes: null,
+      deck_minutes: null,
+      last_played_at: null,
+    },
+  ];
+  await context.route(
+    "https://fixture.supabase.co/rest/v1/steam_*",
+    async (route) => {
+      const url = new URL(route.request().url());
+      const resource = url.pathname.split("/").at(-1);
+      if (
+        resource === "steam_library" &&
+        route.request().method() === "PATCH"
+      ) {
+        expect(url.searchParams.get("app_id")).toBe("eq.11");
+        expect(route.request().postDataJSON()).toEqual({ status: "Completed" });
+        return route.fulfill({ json: { app_id: 11, status: "Completed" } });
+      }
+      if (resource === "steam_library") return route.fulfill({ json: library });
+      if (resource === "steam_profile")
+        return route.fulfill({ json: [{ display_name: null }] });
+      const app = url.searchParams.get("app_id");
+      if (app) telemetryIds.push(app);
+      return route.fulfill({ json: [] });
+    },
+  );
+  await signIn(page);
+  await gamesNav(page).click();
+  await page.getByRole("link", { name: "Steam Collection" }).click();
+  const trigger = page.getByRole("button", {
+    name: "View " + game.title + ", AppID 11",
+  });
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: game.title });
+  await expect(dialog.getByText("Steam Collection · AppID 11")).toBeVisible();
+  await expect(
+    dialog.getByRole("heading", { name: "Personal statistics" }),
+  ).toBeVisible();
+  expect([...new Set(telemetryIds)]).toEqual(["eq.11"]);
+  await dialog.getByRole("combobox").selectOption("Completed");
+  await expect(dialog.getByRole("combobox")).toHaveValue("Completed");
+  await page.goBack();
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await expect(
+    page.getByRole("combobox", {
+      name: "Status for " + game.title + ", AppID 10",
+    }),
+  ).toHaveValue("Playing");
+  await page.goForward();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("link", { name: "My Collection" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Games", exact: true }),
+  ).toBeVisible();
+  await expect(gameCard(page)).toContainText("Backlog");
+});
+
+test("Steam sync pauses, resumes and refreshes the independent shelf", async ({
+  context,
+  page,
+}) => {
+  await fixture().connect(context);
+  let requests = 0;
+  let processed = 0;
+  const observed = "2026-01-01T00:00:00Z";
+  const acceptedRun = {
+    id: "synthetic-run",
+    state: "running",
+    checkpoint: { processed: 0, total: 15 },
+    finished_at: null as string | null,
+  };
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await context.route(
+    "https://fixture.supabase.co/functions/v1/steam?op=sync",
+    async (route) => {
+      requests++;
+      expect(route.request().method()).toBe("POST");
+      expect(route.request().postData()).toBeNull();
+      if (requests === 1) {
+        await gate;
+        processed = 10;
+      } else {
+        processed = 15;
+        acceptedRun.state = "succeeded";
+        acceptedRun.finished_at = observed;
+      }
+      acceptedRun.checkpoint.processed = processed;
+      return route.fulfill({
+        json: {
+          state: acceptedRun.state,
+          runId: acceptedRun.id,
+          processed,
+          total: 15,
+        },
+      });
+    },
+  );
+  await context.route(
+    "https://fixture.supabase.co/rest/v1/steam_*",
+    async (route) => {
+      const url = new URL(route.request().url());
+      switch (url.pathname.split("/").at(-1)) {
+        case "steam_profile":
+          return route.fulfill({
+            json: processed > 0 ? [{ display_name: null }] : [],
+          });
+        case "steam_sync_runs":
+          return route.fulfill({
+            json:
+              processed === 0 ||
+              (url.searchParams.has("state") && processed < 15)
+                ? []
+                : [acceptedRun],
+          });
+        case "steam_recent_activity":
+          return route.fulfill({
+            json:
+              processed === 15 ? [{ observed_at: observed, games: [] }] : [],
+          });
+        case "steam_library":
+          return route.fulfill({
+            json:
+              processed > 0
+                ? [
+                    {
+                      app_id: 21,
+                      title: "Synthetic low",
+                      igdb_id: null,
+                      status: "Unassigned",
+                      total_minutes: null,
+                    },
+                    {
+                      app_id: 22,
+                      title: "Synthetic high",
+                      igdb_id: null,
+                      status: "Playing",
+                      total_minutes: 0,
+                    },
+                  ]
+                : [],
+          });
+        default:
+          return route.fulfill({ json: [] });
+      }
+    },
+  );
+
+  await signIn(page);
+  await gamesNav(page).click();
+  await page.getByRole("link", { name: "Steam Collection" }).click();
+  await expect(
+    page.getByText("No Steam profile has been imported."),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Sync library and activity" }).click();
+  await expect(
+    page.getByRole("button", { name: "Sync achievements" }),
+  ).toBeDisabled();
+  await page.getByRole("button", { name: "Stop after this batch" }).click();
+  release();
+  await expect(
+    page.getByText(/Paused.*10 \/ 15 games processed/),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Saved library checkpoint: 10 / 15 games processed."),
+  ).toBeVisible();
+  expect(requests).toBe(1);
+
+  await page
+    .getByRole("button", { name: "Resume library and activity" })
+    .click();
+  await expect(
+    page.getByText(/Library and activity synchronization finished.*15 \/ 15/),
+  ).toBeVisible();
+  await expect(page.getByText(/0 recently played/)).toBeVisible();
+  expect(requests).toBe(2);
+
+  const controls = page.getByRole("group", { name: "Find Steam games" });
+  await controls.getByLabel("Sort by").selectOption("Playtime");
+  await expect(
+    page
+      .getByRole("list", { name: "Imported Steam games" })
+      .getByRole("button")
+      .first(),
+  ).toHaveAccessibleName(/Synthetic high/);
+  const search = controls.getByRole("searchbox");
+  await search.fill("21");
+  await expect(
+    page.getByRole("button", { name: /View Synthetic low/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /View Synthetic high/ }),
+  ).toHaveCount(0);
+  await controls
+    .getByRole("combobox", { name: "Status", exact: true })
+    .selectOption("Playing");
+  await expect(
+    page.getByText("No Steam games match these filters."),
+  ).toBeVisible();
 });
