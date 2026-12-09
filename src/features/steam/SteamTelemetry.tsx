@@ -109,31 +109,33 @@ function Achievements({ data }: { data: Telemetry }) {
                     }}
                   />
                 )}
-                <h4>{definition.name ?? definition.achievement_key}</h4>
-                {definition.description && <p>{definition.description}</p>}
-                <p>
-                  {row === undefined
-                    ? "Unlock state unknown"
-                    : row.unlocked
-                      ? "Unlocked"
-                      : "Locked"}
-                  {staleProgress && " · Last known"}
-                </p>
-                {row?.unlocked && (
+                <div className="steam-achievement-copy">
+                  <h4>{definition.name ?? definition.achievement_key}</h4>
+                  {definition.description && <p>{definition.description}</p>}
                   <p>
-                    Unlocked at: <SteamTimestamp value={row.unlocked_at} />
+                    {row === undefined
+                      ? "Unlock state unknown"
+                      : row.unlocked
+                        ? "Unlocked"
+                        : "Locked"}
+                    {staleProgress && " · Last known"}
                   </p>
-                )}
-                <p>
-                  Global rarity:{" "}
-                  {definition.global_percent === null
-                    ? "Unavailable"
-                    : definition.global_percent +
-                      "%" +
-                      (definition.rarity_observed_at !== summary?.attempted_at
-                        ? " · Last known"
-                        : "")}
-                </p>
+                  {row?.unlocked && (
+                    <p>
+                      Unlocked at: <SteamTimestamp value={row.unlocked_at} />
+                    </p>
+                  )}
+                  <p>
+                    Global rarity:{" "}
+                    {definition.global_percent === null
+                      ? "Unavailable"
+                      : definition.global_percent +
+                        "%" +
+                        (definition.rarity_observed_at !== summary?.attempted_at
+                          ? " · Last known"
+                          : "")}
+                  </p>
+                </div>
               </li>
             );
           })}

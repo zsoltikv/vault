@@ -68,6 +68,43 @@
   overflow-wrap: anywhere;
 }
 
+/* Keep achievement rows readable inside the shared archive dialog. */
+.workspace .steam-detail ul.steam-telemetry-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.workspace .steam-detail ul.steam-telemetry-list > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.steam-detail .steam-telemetry-list > li > img {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+
+.steam-achievement-copy {
+  display: block;
+  flex: 1 1 0%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.steam-achievement-copy h4,
+.steam-achievement-copy p {
+  margin: 0;
+}
+
+.steam-achievement-copy > * + * {
+  margin-top: 0.35rem;
+}
+
 .steam-sync-actions,
 .steam-shelf-controls {
   display: flex;

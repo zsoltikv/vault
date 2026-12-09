@@ -675,6 +675,36 @@ test("Steam detail navigation and status are isolated by AppID", async ({
         return route.fulfill({ json: [{ display_name: null }] });
       const app = url.searchParams.get("app_id");
       if (app) telemetryIds.push(app);
+      if (app === "eq.11") {
+        const observed = "2026-01-01T00:00:00Z";
+        if (resource === "steam_achievement_definitions")
+          return route.fulfill({
+            json: ["First", "Second"].map((name) => ({
+              app_id: 11,
+              achievement_key: name,
+              name: name + " synthetic achievement",
+              description: "A readable synthetic achievement description.",
+              hidden: false,
+              icon_url: "https://images.igdb.com/fixture-achievement.svg",
+              locked_icon_url: null,
+              definition_observed_at: observed,
+              global_percent: "2.5",
+              rarity_observed_at: observed,
+            })),
+          });
+        if (resource === "steam_achievement_progress")
+          return route.fulfill({
+            json: [
+              {
+                app_id: 11,
+                achievement_key: "First",
+                unlocked: true,
+                unlocked_at: observed,
+                observed_at: observed,
+              },
+            ],
+          });
+      }
       return route.fulfill({ json: [] });
     },
   );
@@ -690,6 +720,31 @@ test("Steam detail navigation and status are isolated by AppID", async ({
   await expect(
     dialog.getByRole("heading", { name: "Personal statistics" }),
   ).toBeVisible();
+  const achievements = dialog.getByRole("region", { name: "Achievements" });
+  const cards = achievements.locator("ul.steam-telemetry-list > li");
+  await expect(cards).toHaveCount(2);
+  await expect(cards.first().getByRole("heading")).toHaveText(
+    "First synthetic achievement",
+  );
+  await expect(cards.first().getByText("Unlocked at:")).toBeVisible();
+  for (const card of await cards.all()) {
+    await expect(card).toHaveCSS("display", "flex");
+    const readable = await card.evaluate((item) => {
+      const heading = item.querySelector("h4");
+      const copy = item.querySelector<HTMLElement>(".steam-achievement-copy");
+      return (
+        heading !== null &&
+        copy !== null &&
+        heading.getBoundingClientRect().width >= 100 &&
+        copy.scrollWidth <= copy.clientWidth + 1
+      );
+    });
+    expect(readable).toBe(true);
+  }
+  const first = await cards.first().boundingBox();
+  const second = await cards.nth(1).boundingBox();
+  if (!first || !second) throw new Error("Missing achievement row layout");
+  expect(second.y).toBeGreaterThanOrEqual(first.y + first.height - 1);
   expect([...new Set(telemetryIds)]).toEqual(["eq.11"]);
   await dialog.getByRole("combobox").selectOption("Completed");
   await expect(dialog.getByRole("combobox")).toHaveValue("Completed");

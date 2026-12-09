@@ -253,3 +253,18 @@ Implemented local follow-up: the final leased library batch saves optional norma
 - Added six regression tests covering all three synchronization operations.
 - Local verification passed: formatting, lint, strict TypeScript, Steam Edge typecheck, 100/100 Vitest tests and production build.
 - Hosted verification remains pending.
+
+### Phase 6.8 — Hosted Steam synchronization and readability fix
+
+- Production migrations 003–008 applied successfully after backup and isolated restore verification.
+- Restore verification passed: 39 table counts, 40 foreign keys, owner authorization and registration protection.
+- Steam Edge v2 resolved the hosted HTTP 405 synchronization failure. Unauthenticated requests return HTTP 401.
+- Hosted library import completed with 88 games, profile name, avatar and activity data.
+- Achievement sweep processed all 88 games: 75 complete or confirmed empty observations.
+- Statistics sweep processed all 88 games: 4 complete or confirmed empty observations.
+- Horizon Zero Dawn verified at 79/79 achievements; 7 verified Perfect Games recorded overall.
+- CS2 reference counts match: 286 statistic definitions and 178 personal values.
+- Existing collection entry count remains 264.
+- Corrected achievement card text wrapping using Steam-scoped layout rules without redesigning shared detail views.
+- Final local verification passed: formatting, lint, strict TypeScript, production build, 100/100 Vitest tests and 68 Playwright tests, with two existing desktop-only skips.
+- Hosted layout acceptance, repeat synchronization, remaining security checks and physical iPhone acceptance are pending.
