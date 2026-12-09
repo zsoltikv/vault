@@ -245,3 +245,11 @@ Final local 6.7 verification passed: formatting, ESLint, strict typecheck, produ
 ### Phase 6.7 follow-up — Steam profile and sweep history
 
 Implemented local follow-up: the final leased library batch saves optional normalized profile metadata without replacing omitted fields or blocking the import on non-rate-limit profile failures. Achievement and statistics sweeps retain their last completed traversal timestamp separately; source availability still describes data completeness. No production access or deployment. Local verification passed: formatting, ESLint, strict TypeScript and Steam Edge typechecks, 94/94 Vitest tests and production build. An intermittent desktop navigation test was corrected by waiting for the Games view and asserting exactly one matching game. Three consecutive targeted runs passed. Final network-disabled Docker Playwright verification: 35/35 desktop Chromium and 33 iPhone-profile WebKit tests passed, with two existing desktop-only skips. No hosted or physical iPhone acceptance yet. Phase 6.8 remains pending.
+
+### Phase 6.8 — Steam POST body compatibility
+
+- The first hosted library synchronization returned HTTP 405.
+- Accept empty request streams while rejecting nonempty synchronization bodies. Existing authentication and owner authorization remain unchanged.
+- Added six regression tests covering all three synchronization operations.
+- Local verification passed: formatting, lint, strict TypeScript, Steam Edge typecheck, 100/100 Vitest tests and production build.
+- Hosted verification remains pending.

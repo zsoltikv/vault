@@ -25,6 +25,27 @@ const origins = new Set([
   "http://localhost:5173",
 ]);
 
+async function hasEmptyBody(req: Request): Promise<boolean> {
+  if (req.body === null) return true;
+  if (req.body.locked) return false;
+
+  const reader = req.body.getReader();
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) return true;
+      if (value.byteLength > 0) {
+        void reader.cancel().catch(() => undefined);
+        return false;
+      }
+    }
+  } catch {
+    return false;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 export function createHandler(dep: Dependencies) {
   const steam = createSteamClient(dep);
   return async (req: Request) => {
@@ -67,7 +88,7 @@ export function createHandler(dep: Dependencies) {
       req.method === "POST" &&
       req.url.length <= 512 &&
       params.size === 1 &&
-      req.body === null
+      (await hasEmptyBody(req))
         ? params.get("op")
         : null;
     const sync = postOperation === "sync";
