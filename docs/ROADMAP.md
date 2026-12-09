@@ -85,11 +85,19 @@ The owner confirmed both migrations were applied and the IGDB Edge Function is a
 
 ### Phase 6.9.1 — Retire Steam Personal Statistics
 
-Remove game-specific Personal Statistics from the UI, backend and database before future Steam scheduling work. Preserve manual library and achievement synchronization and existing collection data. Hosted rollout is separate.
+Game-specific Personal Statistics have been removed from the UI, backend and production database. Manual library and achievement synchronization, existing collection data and checkpoints are preserved. Hosted retirement is complete.
 
 ### Phase 6.9.2 — Automatic Steam synchronization
 
-Server-side daily library, activity and achievement refreshes use bounded existing batches and a shared persistent gate. Cron installation and hosted acceptance require a separate rollout. See the [hosted checklist](STEAM_SCHEDULER_ROLLOUT.md).
+Server-side daily library, activity and achievement refreshes use bounded existing batches and a shared persistent gate. Implementation is complete and deployed. Cron is active, and initial automatic execution and recovery have been verified. See the [hosted checklist](STEAM_SCHEDULER_ROLLOUT.md).
+
+### Phase 6.9.3 — Hosted rollout and acceptance (in progress)
+
+Production migrations, Edge deployments, HMAC authentication, Cron activation, automatic library completion, achievement checkpoint continuation and cooldown recovery are verified.
+
+Full achievement traversal, idle behavior, final data quality, daily scheduling, usage review and final hosted acceptance remain pending. See [PROGRESS.md](PROGRESS.md#phase-693--production-rollout-and-initial-hosted-acceptance).
+
+Phase 7 Xbox integration follows Phase 6.9 final acceptance.
 
 ### Phase 10 — Outstanding security acceptance
 

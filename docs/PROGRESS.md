@@ -305,3 +305,67 @@ Implemented the disabled-by-default Cron path, signed Edge entry point, shared d
 Local verification passed with 107 Vitest tests and 68 Playwright tests (35 desktop Chromium and 33 iPhone-profile WebKit, plus two existing skips). Typecheck, lint, formatting, build and diff checks passed. PGlite verified the migration, checkpoints, expiry, retry eligibility, authorization and install/disable SQL with extension test doubles and real PostgreSQL HMAC signing. Hosted extension behavior, Edge deployment and live provider usage remain pending.
 
 **6.9.2 hardening.** Provider cooldowns are recorded during the batch, and expired outer leases add a five-minute recovery delay without shortening a saved deadline. Daily scheduling uses traversal starts. Batch replies and accepted finalizations can be retried under their existing fences, and zero-item achievement completion is persisted with the claim. Local verification passed with 111 Vitest tests, including the new recovery, timing and finalization cases.
+
+### Phase 6.9.3 — Production rollout and initial hosted acceptance
+
+Production rollout performed on 2026-12-09.
+
+**Backup and database verification**
+
+- Verified the original backup and restored it in an isolated, network-disabled Supabase PostgreSQL environment.
+- Restored 48 compatible data tables; five incompatible empty managed-schema COPY blocks were excluded from the restore input.
+- Verified 50 foreign-key constraints, owner authorization and registration protection.
+- Applied migrations 009 and 010 in isolation and verified 17 retained table fingerprints.
+- Corrected restore-specific RPC privileges and aligned scheduler ownership with the hosted postgres role.
+- Verified shared lease protection, stale lease rejection, persistent cooldown and idempotent finalization in isolation.
+- Created a fresh pre-migration backup and verified all five file checksums. The fresh backup was not independently restore-tested.
+
+**Personal Statistics retirement**
+
+- Published commit 63b51c9. GitHub verification and Pages deployment passed in workflow 48345175083.
+- Deployed Steam Edge v3 before removing the retired database objects.
+- Owner confirmed hosted collection, details and manual synchronization functionality. The achievement traversal was intentionally left unfinished.
+- Authenticated legacy statistics GET and POST operations returned HTTP 400 and 405 respectively.
+- Applied production migrations 202612090009 and 202612090010. All 12 migration versions match.
+- Verified removal of all three statistics tables, both retired profile columns and the statistics RPC.
+- Post-migration counts matched the immediate pre-migration baseline: 264 collection entries, 88 active Steam games, 80 IGDB mappings, 4148 achievement definitions, 4032 achievement progress rows, 88 achievement observations and one recent-activity row.
+- Preserved one Completed and 87 Unassigned Steam statuses, the achievement checkpoint and completed-sweep history.
+
+**Automatic Steam synchronization**
+
+- Deployed Steam Edge v4 and Steam Scheduler Edge v1 from babd68e. IGDB v4 and TMDB v6 remained unchanged.
+- Both manual synchronization operations and the scheduler rejected unauthenticated requests with HTTP 401.
+- Verified all six synchronization RPCs are restricted to service_role among API roles, with scheduler RLS and registration protection enabled.
+- Hosted owner manual batches succeeded while automatic scheduling was disabled.
+- Manual library progress reached 10/88; achievement progress advanced from 16 to 17.
+- Verified pg_cron, pg_net, pgcrypto and Supabase Vault availability.
+- Configured independent HMAC signing credentials without committing secret values.
+- Hosted signing checks passed: valid signature returned HTTP 200 disabled; tampered and missing signatures returned HTTP 401.
+- Confirmed private scheduler and secret storage are not exposed through the Data API.
+- Activated the vault-steam-scheduler Cron job under postgres with a five-minute cadence.
+- Both automatic refresh intervals are configured for 24 hours.
+
+**Observed automatic execution**
+
+- First automatic batch completed at approximately 17:00 UTC, advancing library progress from 10/88 to 20/88 without an open application.
+- Full library traversal completed at 17:35 UTC with 88/88 games processed.
+- The scheduler automatically transitioned to the saved achievement checkpoint.
+- Hosted HTTP history demonstrated recovery after an earlier connection error.
+- Three consecutive transient failures later produced persistent exponential backoff and HTTP 429 cooldown responses.
+- By 20:21 UTC, automatic achievement progress had advanced from 29 to 31, HTTP 200 was restored and the failure counter returned to zero.
+- Automatic continuation is verified. The exact upstream cause of the repeated failures and whether the bounded fallback was used remain unconfirmed.
+- Implementation commit babd68e was published to main. GitHub verification and Pages deployment passed in workflow 48397109068.
+
+**Remaining hosted acceptance**
+
+- [ ] Complete the full automatic achievement traversal.
+- [ ] Verify a subsequent idle tick when neither traversal is due.
+- [ ] Verify final retained collection data, independent statuses, achievement availability and verified Perfect Games.
+- [ ] Verify manual synchronization remains functional after automatic processing and cooldown recovery.
+- [ ] Confirm hosted daily start-to-start scheduling and review actual provider and Supabase usage.
+- [x] Record the final CI and Pages deployment result for babd68e.
+- [ ] Record final hosted acceptance before closing Phase 6.9.
+
+Hosted expired-token and authenticated non-owner verification remains deferred to Phase 10. Registration protection must remain enabled.
+
+Phase 6.9 implementation is complete and deployed. Initial automatic operation and recovery are verified; final hosted acceptance remains pending. No Xbox implementation has started.

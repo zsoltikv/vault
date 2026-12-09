@@ -2,6 +2,14 @@
 
 Phase 6.9.2 ships with the database switch off and no Cron job. The commands below are for a separately authorized rollout. Supabase Cron uses `pg_net` to invoke the dedicated `steam-scheduler` Edge Function.
 
+## Current production status
+
+The owner-authorized rollout was activated on 2026-12-09. Both Edge Functions are deployed, the named Cron job is active, and the automatic library traversal and achievement checkpoint continuation are verified. Persistent cooldown and automatic recovery have also been observed.
+
+Final hosted acceptance remains pending. See the [production verification record](PROGRESS.md#phase-693--production-rollout-and-initial-hosted-acceptance).
+
+The checklist below is retained for reproducible deployment and recovery. Do not repeat activation or rotate credentials solely to complete documentation.
+
 ## Rollout checklist
 
 1. **Backup and baseline.** Record the currently deployed frontend and Steam Edge versions and migration history. Take a verified backup and test restoration in isolation. Disable any copied Cron jobs and isolate outbound traffic before starting a restored database. Record counts for Steam library, saved statuses, IGDB mappings, recent activity, achievement records and verified Perfect Games, plus My Collection. The Phase 6 acceptance baseline was 88 Steam AppIDs and seven verified Perfect Games. Use current hosted counts for the comparison.
