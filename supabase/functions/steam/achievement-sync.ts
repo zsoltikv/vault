@@ -1,8 +1,11 @@
 import { record } from "../igdb/normalize.ts";
 import {
   type createSteamClient,
+  type PersistCooldown,
   steamCredentials,
   SteamRateLimit,
+  SteamNotConfigured,
+  SteamRequestFailed,
 } from "./client.ts";
 import {
   SteamAchievementsUnsupported,
@@ -25,6 +28,7 @@ export type AchievementRpc = AppRpc<Batch>;
 
 export async function observe(
   request: Promise<unknown[] | null>,
+  retryTransient = false,
 ): Promise<Outcome> {
   try {
     const rows = await request;
@@ -34,7 +38,12 @@ export async function observe(
       return "failed";
     return rows;
   } catch (error) {
-    if (error instanceof SteamRateLimit) throw error;
+    if (
+      error instanceof SteamRateLimit ||
+      error instanceof SteamNotConfigured ||
+      (retryTransient && error instanceof SteamRequestFailed)
+    )
+      throw error;
     if (error instanceof SteamAchievementsUnsupported) return "unsupported";
     if (error instanceof SteamDataUnavailable) return "unknown";
     return "failed";
@@ -48,7 +57,8 @@ export async function syncSavedApp<B>(
 ) {
   const { steamId64: account } = steamCredentials(credentials);
   const claim = record(await rpc({ p_action: "claim", p_steam_id: account }));
-  if (claim.state === "busy") return { state: "busy" } as const;
+  if (claim.state === "busy" || claim.state === "stale")
+    return { state: claim.state };
   if (claim.state === "succeeded") return { state: "succeeded", processed: 0 };
   const { runId, lease, appId, processed } = claim;
   if (
@@ -102,23 +112,28 @@ export const syncSteamAchievements = (
   steam: Client,
   credentials: Parameters<typeof steamCredentials>[0],
   rpc: AchievementRpc,
+  retryTransient = false,
+  persistCooldown?: PersistCooldown,
 ) =>
   syncSavedApp(credentials, rpc, async (appId, fresh) => {
     const values = await settleObservations([
       observe(
         steam
-          .read({ op: "schema", appId }, fresh)
+          .read({ op: "schema", appId }, fresh, persistCooldown)
           .then((data) => data.achievements),
+        retryTransient,
       ),
       observe(
         steam
-          .read({ op: "achievements", appId }, fresh)
+          .read({ op: "achievements", appId }, fresh, persistCooldown)
           .then((data) => data.achievements),
+        retryTransient,
       ),
       observe(
         steam
-          .read({ op: "rarity", appId }, fresh)
+          .read({ op: "rarity", appId }, fresh, persistCooldown)
           .then((data) => data.achievements),
+        retryTransient,
       ),
     ]);
     return { schema: values[0]!, progress: values[1]!, rarity: values[2]! };
@@ -128,7 +143,23 @@ export async function settleObservations(
   requests: readonly Promise<Outcome>[],
 ) {
   // Finish all reads before releasing a rate-limited lease.
-  return (await Promise.allSettled(requests)).map((result) => {
+  const results = await Promise.allSettled(requests);
+  const retryAfter = Math.max(
+    0,
+    ...results.map((result) =>
+      result.status === "rejected" && result.reason instanceof SteamRateLimit
+        ? result.reason.retryAfter
+        : 0,
+    ),
+  );
+  if (retryAfter) throw new SteamRateLimit(retryAfter);
+  const configuration = results.find(
+    (result) =>
+      result.status === "rejected" &&
+      result.reason instanceof SteamNotConfigured,
+  );
+  if (configuration?.status === "rejected") throw configuration.reason;
+  return results.map((result) => {
     if (result.status === "rejected") throw result.reason;
     return result.value;
   });

@@ -315,10 +315,15 @@ it("sanitizes credentials, sensitive URLs and malformed or failed upstream respo
   upstream.mockResolvedValueOnce(
     Response.json({ response: { game_count: 2, games: [{ appid: 42 }] } }),
   );
-  for (const op of [...Array<string>(7).fill("profile"), "library"]) {
+  for (const [index, op] of [
+    ...Array<string>(7).fill("profile"),
+    "library",
+  ].entries()) {
     const result = await run("op=" + op);
-    expect(result.status).toBe(502);
-    expect(await result.json()).toEqual({ error: "Steam service unavailable" });
+    expect(result.status).toBe(index === 1 ? 503 : 502);
+    expect(await result.json()).toEqual({
+      error: index === 1 ? "Steam not configured" : "Steam service unavailable",
+    });
   }
   expect((await run()).status).toBe(200);
 });

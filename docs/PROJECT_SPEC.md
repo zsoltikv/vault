@@ -29,4 +29,4 @@ Using official Steam Web API data where available, display profile/avatar, owned
 
 The gaming dashboard will show total games, aggregate playtime, unlocked achievements, perfect games, most/recently played games, completion progress and rarest unlocked achievements, with individual game pages. A perfect game means all known achievements unlocked with a complete nonempty denominator; it never sets the manual Completed status.
 
-Initial import, manual refresh and a free-tier-budgeted daily sync target must respect privacy, API terms and availability. Batch, cache, incrementally refresh and rate-limit. Preserve last known values on temporary failure. Unknown is not zero. Never ask for a Steam password.
+Initial import, manual refresh and server-side daily synchronization must respect privacy, API terms and availability. Automatic synchronization is disabled until hosted activation and runs independently of the browser and owner session once enabled. Batch, cache, incrementally refresh and rate-limit. Preserve last known values on temporary failure. Unknown is not zero. Never ask for a Steam password.

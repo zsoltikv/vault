@@ -1,13 +1,17 @@
 import { PGlite } from "@electric-sql/pglite";
+import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
+import { createHmac } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type { AchievementRpc } from "../../supabase/functions/steam/achievement-sync";
+import { createScheduler } from "../../supabase/functions/steam-scheduler/handler";
+import type { Gate } from "../../supabase/functions/steam/gate";
 import { createHandler } from "../../supabase/functions/steam/handler";
 import { createSteamMapper } from "../../supabase/functions/steam/mapping";
 import type { SteamSync } from "../../supabase/functions/steam/sync";
 import { ownerAuthorization } from "../../supabase/functions/tmdb/auth";
 
-const db = new PGlite();
+const db = new PGlite({ extensions: { pgcrypto } });
 const steamId = "10000000000000001";
 const owner = "00000000-0000-4000-8000-000000000001";
 const hash = "a".repeat(40);
@@ -93,6 +97,15 @@ beforeAll(async () => {
   expect((await db.query("select * from steam_library")).rows).toEqual(
     libraryBefore.rows,
   );
+  await db.exec(
+    await readFile(
+      "supabase/migrations/202612090010_steam_scheduler.sql",
+      "utf8",
+    ),
+  );
+  expect((await db.query("select * from steam_library")).rows).toEqual(
+    libraryBefore.rows,
+  );
   await db.exec(`insert into vault_private.owner_identity(github_id) values ('101');
     begin; insert into auth.users values ('${owner}');
     insert into auth.identities values ('${owner}','github','101'); commit;`);
@@ -115,7 +128,7 @@ beforeAll(async () => {
 }, 30000);
 beforeEach(async () => {
   await db.exec(
-    "truncate public.steam_profile cascade; delete from public.igdb_metadata",
+    "truncate public.steam_profile cascade; delete from public.igdb_metadata; truncate vault_private.steam_schedule; insert into vault_private.steam_schedule default values",
   );
 });
 afterAll(() => db.close());
@@ -252,7 +265,76 @@ it("rolls back library, catalog and cursor together and preserves statuses and o
   ]);
 });
 
-function setupEdge() {
+const gate: Gate = {
+  cooldown: async ({ p_lease, p_retry_seconds }) =>
+    (
+      await queryRole<{ result: boolean }>(
+        "service_role",
+        "select steam_sync_gate_cooldown($1,$2) as result",
+        [p_lease, p_retry_seconds],
+      )
+    )[0]!.result,
+  batch: async (args) =>
+    (
+      await queryRole<{ result: unknown }>(
+        "service_role",
+        "select steam_sync_gated_batch(p_gate => $1, p_action => $2, p_steam_id => $3, p_run => $4, p_lease => $5, p_cursor => $6, p_snapshot => $7, p_total => $8, p_batch => $9, p_app_id => $10) as result",
+        [
+          args.p_gate,
+          args.p_action,
+          args.p_steam_id,
+          args.p_run ?? null,
+          args.p_lease ?? null,
+          args.p_cursor ?? null,
+          args.p_snapshot ?? null,
+          args.p_total ?? null,
+          args.p_batch === undefined ? null : JSON.stringify(args.p_batch),
+          args.p_app_id ?? null,
+        ],
+      )
+    )[0]!.result,
+  claim: async ({ p_mode, p_steam_id }) =>
+    (
+      await queryRole<{ result: unknown }>(
+        "service_role",
+        "select steam_sync_gate_claim($1,$2) as result",
+        [p_mode, p_steam_id],
+      )
+    )[0]!.result,
+  finish: async ({ p_lease, p_result, p_retry_seconds }) =>
+    (
+      await queryRole<{ result: boolean }>(
+        "service_role",
+        "select steam_sync_gate_finish($1,$2,$3) as result",
+        [p_lease, p_result, p_retry_seconds ?? 0],
+      )
+    )[0]!.result,
+};
+const gateClaim = (mode = "automatic") =>
+  gate.claim({ p_mode: mode, p_steam_id: steamId });
+const gateFinish = (lease: unknown, result: string, retry = 0) =>
+  gate.finish({ p_lease: lease, p_result: result, p_retry_seconds: retry });
+const schedulerSecret = "d".repeat(64);
+const schedulerTime = 1760000000000;
+function schedulerRequest(
+  query = "",
+  body = "{}",
+  timestamp = schedulerTime / 1000,
+  secret = schedulerSecret,
+) {
+  return new Request("https://edge.invalid/steam-scheduler" + query, {
+    method: "POST",
+    body,
+    headers: {
+      "x-steam-scheduler-time": String(timestamp),
+      "x-steam-scheduler-signature": createHmac("sha256", secret)
+        .update("vault-steam-scheduler:" + timestamp)
+        .digest("hex"),
+    },
+  });
+}
+
+function setupEdge(sharedGate?: Gate) {
   let now = 1760000000000;
   let ids = Array.from({ length: 12 }, (_, i) => i + 1);
   let malformedSource = false;
@@ -355,7 +437,7 @@ function setupEdge() {
     return Response.json(token === "Bearer owner");
   });
   const write = vi.fn((args: Args) => rpc(args));
-  const handle = createHandler({
+  const dependencies = {
     authorize: ownerAuthorization(
       "https://fixture.supabase.co",
       "fixture-key",
@@ -372,8 +454,24 @@ function setupEdge() {
       ),
       rpc: write,
     },
+  };
+  const handle = createHandler({
+    ...dependencies,
+    ...(sharedGate ? { gate: sharedGate } : {}),
   });
   return {
+    scheduler: (
+      override: Partial<Parameters<typeof createScheduler>[0]> = {},
+    ) => {
+      now += 301000;
+      return createScheduler({
+        ...dependencies,
+        secret: () => schedulerSecret,
+        now: () => schedulerTime,
+        gate,
+        ...override,
+      });
+    },
     run: (token = "owner", query = "op=sync") => {
       now += 1000;
       return handle(
@@ -502,14 +600,12 @@ it("retains accepted observations across malformed, empty and changed snapshots 
   expect((await snapshot()).rows).toEqual(before);
   edge.badExternal(false);
   edge.setIds([]);
-  expect((await edge.run()).status).toBe(502);
+  expect((await edge.run()).status).toBe(409);
   expect((await snapshot()).rows).toEqual(before);
   edge.setIds([1, 2, 13]);
   const change = await edge.run();
-  expect(change.status).toBe(409);
-  expect(await change.json()).toEqual({ state: "snapshot_changed" });
-  expect((await snapshot()).rows).toEqual(before);
-  expect(await (await edge.run()).json()).toMatchObject({
+  expect(change.status).toBe(200);
+  expect(await change.json()).toMatchObject({
     state: "succeeded",
     total: 3,
   });
@@ -1296,4 +1392,561 @@ it("records completed sweep history atomically and independently of source avail
       "update steam_profile set achievement_sweep_completed_at = now()",
     ),
   ).rejects.toThrow(/permission denied/);
+});
+
+it("authenticates the scheduler before reading dependencies and rejects operation overrides", async () => {
+  const edge = setupEdge();
+  const credentials = vi.fn(() => ({}));
+  const scheduler = edge.scheduler({ credentials });
+  expect(
+    (
+      await scheduler(
+        schedulerRequest("", "{}", schedulerTime / 1000, "e".repeat(64)),
+      )
+    ).status,
+  ).toBe(401);
+  expect(
+    (await scheduler(schedulerRequest("", "{}", schedulerTime / 1000 - 121)))
+      .status,
+  ).toBe(401);
+  expect((await scheduler(schedulerRequest("?op=sync"))).status).toBe(400);
+  expect((await scheduler(schedulerRequest("", '{"appId":1}'))).status).toBe(
+    400,
+  );
+  expect(credentials).not.toHaveBeenCalled();
+  expect(edge.upstream).not.toHaveBeenCalled();
+});
+
+it("resumes batches in fresh scheduler workers and stays idle after both traversals", async () => {
+  const edge = setupEdge();
+  edge.setIds([1]);
+  const tick = async () =>
+    (
+      await edge.scheduler({
+        fetch: async (url, init) => {
+          const path = new URL(String(url)).pathname;
+          if (path.includes("GetSchemaForGame"))
+            return Response.json({
+              game: { availableGameStats: { achievements: [] } },
+            });
+          if (path.includes("GetPlayerAchievements"))
+            return Response.json({
+              playerstats: { success: true, achievements: [] },
+            });
+          if (path.includes("GetGlobalAchievementPercentagesForApp"))
+            return Response.json({
+              achievementpercentages: { achievements: [] },
+            });
+          return edge.upstream(url, init);
+        },
+      })(schedulerRequest())
+    ).json();
+  expect(await tick()).toEqual({ state: "disabled" });
+  await db.exec("update vault_private.steam_schedule set enabled = true");
+  edge.setIds(Array.from({ length: 11 }, (_, i) => i + 1));
+  expect(await tick()).toEqual({ state: "running" });
+  expect(await tick()).toEqual({ state: "succeeded" });
+  expect(await tick()).toEqual({ state: "running" });
+  const readActual = async () =>
+    (
+      await db.query(
+        "select achievement_checkpoint->>'processed' as processed from steam_profile",
+      )
+    ).rows;
+  expect(await readActual()).toEqual([{ processed: "1" }]);
+  // Roll the test's dispatch window forward while leaving the checkpoint untouched.
+  await db.exec(
+    "update vault_private.steam_schedule set batch_started_at = '{}'",
+  );
+  for (let i = 0; i < 9; i++)
+    expect(await tick()).toEqual({ state: "running" });
+  expect(await tick()).toEqual({ state: "succeeded" });
+  expect(await tick()).toEqual({ state: "idle" });
+  await db.exec(
+    "update vault_private.steam_schedule set batch_started_at = '{}', library_interval = interval '1 second'; update steam_sync_runs set started_at = started_at - interval '25 hours', updated_at = updated_at - interval '25 hours', finished_at = finished_at - interval '25 hours' where state = 'succeeded'",
+  );
+  expect(await tick()).toEqual({ state: "running" });
+});
+
+it("records authoritative empty library and achievement traversals without repeatedly restarting them", async () => {
+  const edge = setupEdge();
+  edge.setIds([]);
+  edge.setActivity({ total_count: 0 });
+  await db.exec("update vault_private.steam_schedule set enabled = true");
+  const tick = async () => (await edge.scheduler()(schedulerRequest())).json();
+  expect(await tick()).toEqual({ state: "succeeded" });
+  expect(await tick()).toEqual({ state: "succeeded" });
+  expect(await tick()).toEqual({ state: "idle" });
+  expect(
+    (await db.query("select games from steam_recent_activity")).rows,
+  ).toEqual([{ games: [] }]);
+  expect(
+    edge.upstream.mock.calls.map(([url]) => new URL(String(url)).pathname),
+  ).toEqual([
+    "/IPlayerService/GetOwnedGames/v1/",
+    "/IPlayerService/GetRecentlyPlayedGames/v1/",
+    "/ISteamUser/GetPlayerSummaries/v2/",
+  ]);
+});
+
+it("shares the database fence, Retry-After and persisted cursor with manual sync", async () => {
+  const edge = setupEdge(gate);
+  await db.exec("update vault_private.steam_schedule set enabled = true");
+  const { lease } = (await gateClaim()) as { lease: string };
+  expect(await gateClaim()).toEqual({ state: "busy" });
+  expect((await edge.run("outsider")).status).toBe(403);
+  expect((await edge.run()).status).toBe(409);
+  expect(edge.upstream).not.toHaveBeenCalled();
+  await db.exec(
+    "update vault_private.steam_schedule set lease_until = now() - interval '1 second'",
+  );
+  const tick = () => edge.scheduler()(schedulerRequest());
+  expect((await tick()).status).toBe(429);
+  await db.exec(
+    "update vault_private.steam_schedule set retry_at = now() - interval '1 second'",
+  );
+  expect(await (await tick()).json()).toEqual({ state: "running" });
+  expect(await gateFinish(lease, "rate_limited", 900)).toBe(false);
+  expect(
+    await gate.batch({ p_gate: lease, p_action: "claim", p_steam_id: steamId }),
+  ).toEqual({ state: "stale" });
+  edge.setProfile("rate-limited");
+  expect((await tick()).status).toBe(429);
+  const calls = edge.upstream.mock.calls.length;
+  const manual = await edge.run();
+  expect(manual.status).toBe(429);
+  expect(manual.headers.get("Retry-After")).toBe("60");
+  expect((await tick()).status).toBe(429);
+  expect(edge.upstream).toHaveBeenCalledTimes(calls);
+  expect(
+    (
+      await db.query(
+        "select checkpoint->>'cursor' as cursor from steam_sync_runs",
+      )
+    ).rows,
+  ).toEqual([{ cursor: "10" }]);
+  await db.exec(
+    "update vault_private.steam_schedule set retry_at = now() - interval '1 second'",
+  );
+  edge.setProfile(null);
+  expect(await (await tick()).json()).toEqual({ state: "succeeded" });
+});
+
+it("backs off exponentially, caps transient retries, and pauses invalid configuration", async () => {
+  for (const delay of [300, 600, 1200, 2400, 3600, 3600]) {
+    const { lease } = (await gateClaim("library")) as { lease: string };
+    expect(await gateFinish(lease, "transient")).toBe(true);
+    expect(await gateClaim("achievements")).toMatchObject({
+      state: "cooldown",
+      retryAfter: delay,
+    });
+    await db.exec(
+      "update vault_private.steam_schedule set retry_at = now() - interval '1 second'",
+    );
+  }
+  const { lease } = (await gateClaim("library")) as { lease: string };
+  await gateFinish(lease, "configuration");
+  expect(await gateClaim("library")).toMatchObject({
+    state: "cooldown",
+    retryAfter: 86400,
+  });
+});
+
+it("limits dispatch reservations across manual workers and restricts gate access", async () => {
+  for (const role of ["anon", "authenticated"]) {
+    await expect(
+      queryRole(role, "select steam_sync_gate_claim('automatic',$1)", [
+        steamId,
+      ]),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      queryRole(role, "select steam_sync_gate_finish(null,'succeeded',0)"),
+    ).rejects.toThrow(/permission denied/);
+  }
+  await expect(
+    queryRole("authenticated", "select steam_sync_gate_cooldown(null,300)"),
+  ).rejects.toThrow(/permission denied/);
+  await expect(
+    queryRole(
+      "authenticated",
+      "select steam_sync_gated_batch(null,'claim',$1)",
+      [steamId],
+    ),
+  ).rejects.toThrow(/permission denied/);
+  await expect(
+    queryRole("service_role", "select * from vault_private.steam_schedule"),
+  ).rejects.toThrow(/permission denied/);
+  for (let i = 0; i < 10; i++) {
+    const { lease } = (await gateClaim("library")) as { lease: string };
+    expect(await gateFinish(lease, "running")).toBe(true);
+  }
+  expect(await gateClaim("achievements")).toMatchObject({
+    state: "cooldown",
+    retryAfter: 60,
+  });
+});
+
+it("reconciles an accepted library commit with a lost response using persisted history", async () => {
+  const edge = setupEdge();
+  edge.setIds([1]);
+  await db.exec("update vault_private.steam_schedule set enabled = true");
+  let lost = false;
+  const ambiguousGate: Gate = {
+    ...gate,
+    batch: async (args) => {
+      const result = await gate.batch(args);
+      if (args.p_action === "commit" && !lost) {
+        lost = true;
+        throw new Error("Fixture transport failure");
+      }
+      return result;
+    },
+  };
+  expect(
+    await (
+      await edge.scheduler({ gate: ambiguousGate })(schedulerRequest())
+    ).json(),
+  ).toEqual({ state: "succeeded" });
+  expect(lost).toBe(true);
+  expect(await gateClaim()).toMatchObject({
+    state: "claimed",
+    operation: "achievements",
+  });
+  expect((await db.query("select state from steam_sync_runs")).rows).toEqual([
+    { state: "succeeded" },
+  ]);
+});
+
+it("retries a transient achievement failure without losing the leased AppID", async () => {
+  const edge = setupEdge();
+  edge.setIds([42]);
+  await db.exec("update vault_private.steam_schedule set enabled = true");
+  expect(await (await edge.scheduler()(schedulerRequest())).json()).toEqual({
+    state: "succeeded",
+  });
+  let unavailable = true;
+  const provider = vi.fn<typeof fetch>(async (url) => {
+    const { pathname, searchParams } = new URL(String(url));
+    if (pathname.includes("GetGlobalAchievementPercentagesForApp")) {
+      expect(searchParams.get("gameid")).toBe("42");
+      return Response.json({ achievementpercentages: { achievements: [] } });
+    }
+    expect(searchParams.get("appid")).toBe("42");
+    if (pathname.includes("GetSchemaForGame"))
+      return unavailable
+        ? new Response(null, { status: 503 })
+        : Response.json({ game: { availableGameStats: { achievements: [] } } });
+    return Response.json({ playerstats: { success: true, achievements: [] } });
+  });
+  const tick = () => edge.scheduler({ fetch: provider })(schedulerRequest());
+  expect((await tick()).status).toBe(502);
+  const cooldown = await tick();
+  expect(cooldown.status).toBe(429);
+  expect(cooldown.headers.get("Retry-After")).toBe("300");
+  expect(provider).toHaveBeenCalledTimes(3);
+  expect(
+    (
+      await db.query(
+        "select achievement_checkpoint->>'cursor' as cursor from steam_profile",
+      )
+    ).rows,
+  ).toEqual([{ cursor: "0" }]);
+  await db.exec(
+    "update vault_private.steam_schedule set retry_at = now() - interval '1 second'",
+  );
+  unavailable = false;
+  expect(await (await tick()).json()).toEqual({ state: "succeeded" });
+  expect(await (await tick()).json()).toEqual({ state: "idle" });
+  expect(provider).toHaveBeenCalledTimes(6);
+});
+
+it("rejects late commits even while the inner lease still appears valid", async () => {
+  const { lease } = (await gateClaim("library")) as { lease: string };
+  const batch = (args: Args) => gate.batch({ ...args, p_gate: lease });
+  const inner = (await batch(claim)) as SyncResult;
+  await db.exec(
+    "update vault_private.steam_schedule set lease_until = now() - interval '1 second'",
+  );
+  expect(await batch(commit(inner, [missing(1)]))).toEqual({ state: "stale" });
+  expect((await db.query("select * from steam_library")).rows).toEqual([]);
+  expect(
+    (
+      await db.query(
+        "select checkpoint->>'cursor' as cursor from steam_sync_runs",
+      )
+    ).rows,
+  ).toEqual([{ cursor: "0" }]);
+});
+
+it("installs and disables the named job idempotently and signs the generated request", async () => {
+  // Cron, Vault and pg_net are test doubles. pgcrypto itself generates the HMAC.
+  await db.exec(`
+    create schema extensions;
+    create extension pgcrypto with schema extensions;
+    create schema vault;
+    create table vault.decrypted_secrets(name text primary key, decrypted_secret text);
+    create schema cron;
+    create table cron.job(jobid bigint generated always as identity, jobname text primary key, schedule text, command text);
+    create function cron.schedule(text, text, text) returns bigint language sql as $$
+      insert into cron.job (jobname, schedule, command) values ($1,$2,$3)
+      on conflict (jobname) do update set schedule = excluded.schedule, command = excluded.command
+      returning jobid
+    $$;
+    create function cron.unschedule(bigint) returns boolean language sql as $$
+      delete from cron.job where jobid = $1 returning true
+    $$;
+    create schema net;
+    create table net.requests(id bigint generated always as identity, url text, headers jsonb, body jsonb);
+    create function net.http_post(url text, headers jsonb, body jsonb, timeout_milliseconds integer)
+    returns bigint language sql as $$
+      insert into net.requests (url, headers, body) values ($1,$2,$3) returning id
+    $$;
+  `);
+  await db.query(
+    "insert into vault.decrypted_secrets values ('vault_steam_scheduler_url',$1),('vault_steam_scheduler_secret',$2)",
+    ["https://fixture.supabase.co", schedulerSecret],
+  );
+  const enable = await readFile(
+    "supabase/operations/enable_steam_scheduler.sql",
+    "utf8",
+  );
+  const disable = await readFile(
+    "supabase/operations/disable_steam_scheduler.sql",
+    "utf8",
+  );
+  await db.exec(enable);
+  await db.exec(enable);
+  const { rows } = await db.query<{ command: string; schedule: string }>(
+    "select command, schedule from cron.job",
+  );
+  expect(rows).toHaveLength(1);
+  const job = rows[0]!;
+  expect(job.schedule).toBe("*/5 * * * *");
+  expect(job.command).not.toContain(schedulerSecret);
+  await db.exec(job.command);
+  const [request] = (
+    await db.query<{
+      url: string;
+      headers: Record<string, string>;
+      body: unknown;
+    }>(
+      "select r.url, r.headers, r.body from net.requests r join vault_private.steam_schedule s on s.last_request_id = r.id",
+    )
+  ).rows;
+  expect(request?.url).toBe(
+    "https://fixture.supabase.co/functions/v1/steam-scheduler",
+  );
+  const scheduler = setupEdge().scheduler({
+    now: Date.now,
+    gate: { ...gate, claim: async () => ({ state: "idle" }) },
+  });
+  const response = await scheduler(
+    new Request(request!.url, {
+      method: "POST",
+      headers: request!.headers,
+      body: JSON.stringify(request!.body),
+    }),
+  );
+  expect(await response.json()).toEqual({ state: "idle" });
+  await db.exec(disable);
+  await db.exec(disable);
+  await db.exec(job.command);
+  expect((await db.query("select id from net.requests")).rows).toHaveLength(1);
+  expect((await db.query("select jobid from cron.job")).rows).toEqual([]);
+  expect(await gateClaim()).toEqual({ state: "disabled" });
+});
+
+it("records abandoned-lease recovery once and preserves a longer observed provider cooldown", async () => {
+  await db.exec("update vault_private.steam_schedule set enabled = true");
+  const { lease } = (await gateClaim()) as { lease: string };
+  expect(await gate.cooldown({ p_lease: lease, p_retry_seconds: 900 })).toBe(
+    true,
+  );
+  const readRetry = async () =>
+    (
+      await db.query<{ retry_at: Date; last_result: string | null }>(
+        "select retry_at, last_result from vault_private.steam_schedule",
+      )
+    ).rows;
+  const before = await readRetry();
+  expect(await gate.cooldown({ p_lease: lease, p_retry_seconds: 30 })).toBe(
+    true,
+  );
+  expect(await readRetry()).toEqual(before);
+  await db.exec(
+    "update vault_private.steam_schedule set lease_until = now() - interval '1 second'",
+  );
+  expect(await gateClaim()).toMatchObject({
+    state: "cooldown",
+    retryAfter: 900,
+  });
+  expect(await readRetry()).toEqual([
+    { ...before[0], last_result: "abandoned" },
+  ]);
+  expect(await gateClaim("library")).toMatchObject({ state: "cooldown" });
+  expect(await readRetry()).toEqual([
+    { ...before[0], last_result: "abandoned" },
+  ]);
+  await db.exec(
+    "update vault_private.steam_schedule set retry_at = now() - interval '1 second'",
+  );
+  expect(await gateClaim()).toMatchObject({ state: "claimed" });
+  expect(await gate.cooldown({ p_lease: lease, p_retry_seconds: 3600 })).toBe(
+    false,
+  );
+  expect(await gateFinish(lease, "rate_limited", 3600)).toBe(false);
+});
+
+it("persists an achievement Retry-After before the remaining provider reads finish", async () => {
+  const edge = setupEdge();
+  edge.setIds([42]);
+  await db.exec("update vault_private.steam_schedule set enabled = true");
+  await edge.scheduler()(schedulerRequest());
+  let release!: () => void;
+  let recorded!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const persisted = new Promise<void>((resolve) => {
+    recorded = resolve;
+  });
+  const scheduler = edge.scheduler({
+    gate: {
+      ...gate,
+      cooldown: async (args) => {
+        const result = await gate.cooldown(args);
+        recorded();
+        return result;
+      },
+    },
+    fetch: async (input) => {
+      if (String(input).includes("GetSchemaForGame"))
+        return new Response(null, {
+          status: 429,
+          headers: { "Retry-After": "900" },
+        });
+      await pending;
+      return new Response(null, { status: 500 });
+    },
+  });
+  const request = scheduler(schedulerRequest());
+  try {
+    await persisted;
+    expect(
+      (
+        await db.query(
+          "select retry_at > now() + interval '14 minutes' as recorded, lease is not null as active from vault_private.steam_schedule",
+        )
+      ).rows,
+    ).toEqual([{ recorded: true, active: true }]);
+  } finally {
+    release();
+  }
+  expect((await request).status).toBe(429);
+});
+
+it("uses traversal start timestamps and preserves the achievement anchor across batches", async () => {
+  const edge = setupEdge();
+  edge.setIds([41, 42]);
+  await db.exec("update vault_private.steam_schedule set enabled = true");
+  const libraryTick = () => edge.scheduler()(schedulerRequest());
+  const achievementTick = () =>
+    edge.scheduler({
+      fetch: async (input) => {
+        const path = String(input);
+        if (path.includes("GetSchemaForGame"))
+          return Response.json({
+            game: { availableGameStats: { achievements: [] } },
+          });
+        if (path.includes("GetPlayerAchievements"))
+          return Response.json({
+            playerstats: { success: true, achievements: [] },
+          });
+        return Response.json({ achievementpercentages: { achievements: [] } });
+      },
+    })(schedulerRequest());
+  expect(await (await libraryTick()).json()).toEqual({ state: "succeeded" });
+  expect(await (await achievementTick()).json()).toEqual({ state: "running" });
+  await db.exec(
+    "update vault_private.steam_schedule set achievement_started_at = now() - interval '25 hours'",
+  );
+  const anchor = async () =>
+    (
+      await db.query(
+        "select achievement_started_at from vault_private.steam_schedule",
+      )
+    ).rows;
+  const started = await anchor();
+  expect(await (await achievementTick()).json()).toEqual({
+    state: "succeeded",
+  });
+  expect(await anchor()).toEqual(started);
+  expect(await gateClaim()).toMatchObject({
+    state: "claimed",
+    operation: "achievements",
+  });
+  // Release the test reservation and make both traversals due. A recent finish
+  // with an old start must still be due, with library taking priority.
+  await db.exec(
+    "update vault_private.steam_schedule set lease = null, lease_until = null; update steam_sync_runs set started_at = now() - interval '25 hours'",
+  );
+  expect(await gateClaim()).toMatchObject({
+    state: "claimed",
+    operation: "library",
+  });
+});
+
+it("replays ambiguous finalization and records zero-item completion before finalization", async () => {
+  const edge = setupEdge();
+  edge.setIds([]);
+  await db.exec("update vault_private.steam_schedule set enabled = true");
+  expect(await (await edge.scheduler()(schedulerRequest())).json()).toEqual({
+    state: "succeeded",
+  });
+  const uncertain = vi.fn(async (args: Record<string, unknown>) => {
+    const accepted = await gate.finish(args);
+    expect(accepted).toBe(true);
+    if (uncertain.mock.calls.length === 1)
+      throw new Error("Lost finalization response");
+    return accepted;
+  });
+  expect(
+    await (
+      await edge.scheduler({ gate: { ...gate, finish: uncertain } })(
+        schedulerRequest(),
+      )
+    ).json(),
+  ).toEqual({ state: "succeeded" });
+  expect(uncertain).toHaveBeenCalledTimes(2);
+  expect(await gateClaim()).toEqual({ state: "idle" });
+
+  await db.exec(
+    "update vault_private.steam_schedule set achievement_started_at = now() - interval '25 hours', empty_achievement_completed_at = null",
+  );
+  const expired = vi.fn(async (args: Record<string, unknown>) => {
+    await db.exec(
+      "update vault_private.steam_schedule set lease_until = now() - interval '1 second'",
+    );
+    return gate.finish(args);
+  });
+  const stale = await edge.scheduler({ gate: { ...gate, finish: expired } })(
+    schedulerRequest(),
+  );
+  expect(stale.status).toBe(409);
+  expect(await stale.json()).toEqual({ state: "stale" });
+  expect(
+    (
+      await db.query(
+        "select empty_achievement_completed_at is not null as recorded from vault_private.steam_schedule",
+      )
+    ).rows,
+  ).toEqual([{ recorded: true }]);
+  expect(await gateClaim()).toMatchObject({
+    state: "cooldown",
+    retryAfter: 300,
+  });
+  await db.exec(
+    "update vault_private.steam_schedule set retry_at = now() - interval '1 second'",
+  );
+  expect(await gateClaim()).toEqual({ state: "idle" });
 });

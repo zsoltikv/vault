@@ -87,6 +87,10 @@ The owner confirmed both migrations were applied and the IGDB Edge Function is a
 
 Remove game-specific Personal Statistics from the UI, backend and database before future Steam scheduling work. Preserve manual library and achievement synchronization and existing collection data. Hosted rollout is separate.
 
+### Phase 6.9.2 — Automatic Steam synchronization
+
+Server-side daily library, activity and achievement refreshes use bounded existing batches and a shared persistent gate. Cron installation and hosted acceptance require a separate rollout. See the [hosted checklist](STEAM_SCHEDULER_ROLLOUT.md).
+
 ### Phase 10 — Outstanding security acceptance
 
 - Verify that an expired bearer token gets HTTP 401 from the hosted IGDB Edge Function.

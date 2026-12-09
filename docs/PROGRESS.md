@@ -297,3 +297,11 @@ Implemented local follow-up: the final leased library batch saves optional norma
 Removed the dedicated UI, reads, Edge operations and upstream player-statistics requests. Added a forward-only migration to remove the statistics tables, RPC and profile checkpoint and history. Library and achievement synchronization continue to use their existing checkpoints and leases. Historical migrations and acceptance records are preserved. Hosted rollout is outside this phase.
 
 Local verification passed on synthetic fixtures: strict TypeScript, ESLint, formatting, production build, 97 Vitest tests and 68 Playwright tests (35 desktop Chromium and 33 iPhone-profile WebKit, with two existing desktop-only skips). The PGlite suite applied the removal to a populated pre-removal schema and ran the surviving synchronization tests after migration.
+
+### Phase 6.9.2 — Automatic Steam synchronization
+
+Implemented the disabled-by-default Cron path, signed Edge entry point, shared database fence and persistent retry state. Both synchronization paths use the existing checkpoint RPCs. Empty authoritative library and zero-item achievement traversals are recorded without forcing the next tick to restart. Hosted setup, recovery and rollback are documented separately. No production or live provider access.
+
+Local verification passed with 107 Vitest tests and 68 Playwright tests (35 desktop Chromium and 33 iPhone-profile WebKit, plus two existing skips). Typecheck, lint, formatting, build and diff checks passed. PGlite verified the migration, checkpoints, expiry, retry eligibility, authorization and install/disable SQL with extension test doubles and real PostgreSQL HMAC signing. Hosted extension behavior, Edge deployment and live provider usage remain pending.
+
+**6.9.2 hardening.** Provider cooldowns are recorded during the batch, and expired outer leases add a five-minute recovery delay without shortening a saved deadline. Daily scheduling uses traversal starts. Batch replies and accepted finalizations can be retried under their existing fences, and zero-item achievement completion is persisted with the claim. Local verification passed with 111 Vitest tests, including the new recovery, timing and finalization cases.

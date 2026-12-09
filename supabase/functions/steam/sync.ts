@@ -1,8 +1,10 @@
 import { record } from "../igdb/normalize.ts";
 import {
   createSteamClient,
+  type PersistCooldown,
   steamCredentials,
   SteamRateLimit,
+  SteamNotConfigured,
 } from "./client.ts";
 import type { createSteamMapper } from "./mapping.ts";
 
@@ -39,13 +41,15 @@ export async function syncSteamLibrary(
   steam: Client,
   credentials: Parameters<typeof createSteamClient>[0]["credentials"],
   dep: SteamSync,
+  persistCooldown?: PersistCooldown,
 ) {
   const { steamId64: account } = steamCredentials(credentials);
 
   const claim = record(
     await dep.rpc({ p_action: "claim", p_steam_id: account }),
   );
-  if (claim.state === "busy") return { state: "busy" } as const;
+  if (claim.state === "busy" || claim.state === "stale")
+    return { state: claim.state };
   const { runId, lease, cursor, snapshot, processed } = claim;
   if (
     typeof runId !== "string" ||
@@ -62,8 +66,12 @@ export async function syncSteamLibrary(
     p_cursor: cursor,
   };
   try {
-    const { games, count } = await steam.read({ op: "library" }, true);
-    if (!count || count !== games.length)
+    const { games, count } = await steam.read(
+      { op: "library" },
+      { lease },
+      persistCooldown,
+    );
+    if (count === null || count !== games.length)
       throw new Error("Incomplete Steam library");
     const sorted = [...games].sort((a, b) => a.appId - b.appId);
     const input = new TextEncoder().encode(
@@ -79,11 +87,16 @@ export async function syncSteamLibrary(
     let profile:
       { display_name: string | null; avatar_url: string | null } | undefined;
     if (snapshot === undefined || snapshot === hash) {
-      if (!next.length) throw new Error("Invalid sync cursor");
-      const mappings = await dep.map(next.map(({ appId }) => appId));
+      if (count !== 0 && !next.length) throw new Error("Invalid sync cursor");
+      const mappings = next.length
+        ? await dep.map(
+            next.map(({ appId }) => appId),
+            persistCooldown,
+          )
+        : null;
       for (const game of next) {
         const { appId, title, iconUrl } = game;
-        const mapping = mappings.get(appId);
+        const mapping = mappings?.get(appId);
         if (!mapping) throw new Error("Incomplete IGDB mapping");
         batch.push({
           app_id: appId,
@@ -100,7 +113,11 @@ export async function syncSteamLibrary(
         });
       }
       if (processed + next.length === count) {
-        const activity = await steam.read({ op: "recent" }, true);
+        const activity = await steam.read(
+          { op: "recent" },
+          { lease },
+          persistCooldown,
+        );
         if (activity.count === null || activity.count !== activity.games.length)
           throw new Error("Incomplete Steam activity");
         recent = activity.games.map((game) => ({
@@ -112,13 +129,21 @@ export async function syncSteamLibrary(
         // Profile metadata is optional; a private or failed profile read must
         // not discard a valid library/activity batch or erase saved metadata.
         try {
-          const observed = await steam.read({ op: "profile" }, { lease });
+          const observed = await steam.read(
+            { op: "profile" },
+            { lease },
+            persistCooldown,
+          );
           profile = {
             display_name: observed.displayName,
             avatar_url: observed.avatarUrl,
           };
         } catch (error) {
-          if (error instanceof SteamRateLimit) throw error;
+          if (
+            error instanceof SteamRateLimit ||
+            error instanceof SteamNotConfigured
+          )
+            throw error;
         }
       }
     }

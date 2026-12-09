@@ -51,6 +51,8 @@ export function steamTarget(params: URLSearchParams): Target | null {
   }
 }
 
+export type PersistCooldown = (seconds: number) => Promise<void>;
+
 export class SteamRateLimit extends Error {
   constructor(readonly retryAfter: number) {
     super("Steam rate limit reached");
@@ -89,14 +91,14 @@ export function steamCredentials(credentials: Dependencies["credentials"]) {
 const cacheBudget = 2 * 1024 * 1024; // JSON characters per warm worker.
 const maxResponseBytes = 4 * 1024 * 1024;
 
-function retryDelay(value: string | null, now: number) {
+export function retryDelay(value: string | null, now: number) {
   const delay =
     value && /^\d+$/.test(value)
       ? Number(value)
       : (Date.parse(value ?? "") - now) / 1000;
   return Number.isNaN(delay)
     ? 60
-    : Math.min(3600, Math.max(1, Math.ceil(delay)));
+    : Math.min(2147483647, Math.max(1, Math.ceil(delay)));
 }
 
 // A client is scoped to the one configured account for the worker lifetime.
@@ -108,7 +110,12 @@ export function createSteamClient(dep: Dependencies) {
   let dispatched: number[] = [];
   let resume = 0;
 
-  async function load(target: Target, apiKey: string, steamId64: string) {
+  async function load(
+    target: Target,
+    apiKey: string,
+    steamId64: string,
+    persistCooldown?: PersistCooldown,
+  ) {
     const [path, accountParam] = endpoints[target.op];
     const url = new URL(path, "https://api.steampowered.com/");
     if (accountParam) url.searchParams.set(accountParam, steamId64);
@@ -153,10 +160,13 @@ export function createSteamClient(dep: Dependencies) {
           received +
             retryDelay(response.headers.get("retry-after"), received) * 1000,
         );
-        throw new SteamRateLimit(Math.ceil((resume - received) / 1000));
+        const seconds = Math.ceil((resume - received) / 1000);
+        await persistCooldown?.(seconds);
+        throw new SteamRateLimit(seconds);
       }
       if (response.status === 404 || (accountParam && response.status === 403))
         throw new SteamDataUnavailable();
+      if (response.status === 401) throw new SteamNotConfigured();
       throw new Error("Steam request failed");
     }
 
@@ -170,10 +180,12 @@ export function createSteamClient(dep: Dependencies) {
   function read<T extends Target>(
     target: T,
     refresh?: boolean | { lease: string },
+    persistCooldown?: PersistCooldown,
   ): Promise<ReturnType<(typeof steamReaders)[T["op"]]>>;
   async function read(
     target: Target,
     refresh: boolean | { lease: string } = false,
+    persistCooldown?: PersistCooldown,
   ): Promise<Data> {
     const { apiKey, steamId64 } = steamCredentials(dep.credentials);
 
@@ -201,7 +213,7 @@ export function createSteamClient(dep: Dependencies) {
       );
     dispatched.push(started);
 
-    const request = load(target, apiKey, steamId64)
+    const request = load(target, apiKey, steamId64, persistCooldown)
       .then((data) => {
         const json = JSON.stringify(data);
         if (
@@ -235,6 +247,7 @@ export function createSteamClient(dep: Dependencies) {
       .catch((cause: unknown) => {
         if (
           cause instanceof SteamRateLimit ||
+          cause instanceof SteamNotConfigured ||
           cause instanceof SteamDataUnavailable
         )
           throw cause;

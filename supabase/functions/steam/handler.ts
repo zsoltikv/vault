@@ -4,15 +4,18 @@ import {
 } from "./achievement-sync.ts";
 import {
   createSteamClient,
+  type PersistCooldown,
   SteamNotConfigured,
   SteamRateLimit,
   SteamRequestFailed,
   steamTarget,
 } from "./client.ts";
+import { runGated, type Gate, type Persistence } from "./gate.ts";
 import { SteamDataUnavailable } from "./normalize.ts";
 import { syncSteamLibrary, type SteamSync } from "./sync.ts";
 
 type Dependencies = Parameters<typeof createSteamClient>[0] & {
+  gate?: Gate;
   sync?: SteamSync;
   achievementRpc?: AchievementRpc;
   authorize: (jwt: string) => Promise<200 | 401 | 403 | 503>;
@@ -99,21 +102,44 @@ export function createHandler(dep: Dependencies) {
     if (!target && !sync && !achievements)
       return error(400, "Unsupported request");
     try {
-      if (achievements && dep.achievementRpc) {
-        const result = await syncSteamAchievements(
-          steam,
-          dep.credentials,
-          dep.achievementRpc,
+      if (sync || achievements) {
+        const operation = sync ? "library" : "achievements";
+        const execute = async (
+          rpc?: Persistence,
+          persistCooldown?: PersistCooldown,
+        ) => {
+          if (sync && dep.sync)
+            return syncSteamLibrary(
+              steam,
+              dep.credentials,
+              {
+                ...dep.sync,
+                rpc: rpc ?? dep.sync.rpc,
+              },
+              persistCooldown,
+            );
+          if (achievements && dep.achievementRpc)
+            return syncSteamAchievements(
+              steam,
+              dep.credentials,
+              rpc ?? dep.achievementRpc,
+              false,
+              persistCooldown,
+            );
+          throw new Error("Synchronization unavailable");
+        };
+        const result = dep.gate
+          ? await runGated(
+              dep.gate,
+              operation,
+              dep.credentials().steamId64 ?? "",
+              (_operation, _failures, rpc, persistCooldown) =>
+                execute(rpc, persistCooldown),
+            )
+          : await execute();
+        const conflict = ["busy", "stale", "snapshot_changed"].includes(
+          result.state,
         );
-        const conflict = result.state === "busy" || result.state === "stale";
-        return Response.json(result, { headers, status: conflict ? 409 : 200 });
-      }
-      if (sync && dep.sync) {
-        const result = await syncSteamLibrary(steam, dep.credentials, dep.sync);
-        const conflict =
-          result.state === "busy" ||
-          result.state === "stale" ||
-          result.state === "snapshot_changed";
         return Response.json(result, { headers, status: conflict ? 409 : 200 });
       }
       if (!target) return error(400, "Unsupported request");

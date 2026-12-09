@@ -8,3 +8,6 @@ verify_jwt = false
 
 [functions.steam]
 verify_jwt = false
+
+[functions.steam-scheduler]
+verify_jwt = false

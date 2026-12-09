@@ -1,6 +1,15 @@
 import { record } from "./normalize.ts";
 import { providerJson } from "./provider-json.ts";
 
+export class TwitchTokenRejected extends Error {
+  constructor(
+    readonly status: number,
+    readonly retryAfter: string | null,
+  ) {
+    super("Token unavailable");
+  }
+}
+
 export function twitchTokens(fetcher: typeof fetch, now: () => number) {
   let cached: { token: string; until: number } | undefined;
   let pending: Promise<string> | undefined;
@@ -18,7 +27,13 @@ export function twitchTokens(fetcher: typeof fetch, now: () => number) {
       redirect: "error",
       signal: AbortSignal.timeout(5000),
     });
-    if (!response.ok) throw new Error("Token unavailable");
+    if (!response.ok) {
+      void response.body?.cancel().catch(() => undefined);
+      throw new TwitchTokenRejected(
+        response.status,
+        response.headers.get("Retry-After"),
+      );
+    }
     const {
       access_token: token,
       expires_in: ttl,

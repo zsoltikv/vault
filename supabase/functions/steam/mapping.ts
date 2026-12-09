@@ -1,8 +1,13 @@
 import { details, record } from "../igdb/normalize.ts";
 import { providerJson } from "../igdb/provider-json.ts";
-import { twitchTokens } from "../igdb/token.ts";
+import { twitchTokens, TwitchTokenRejected } from "../igdb/token.ts";
 import type { GameDetails } from "../igdb/contracts.ts";
-import { SteamRateLimit } from "./client.ts";
+import {
+  type PersistCooldown,
+  retryDelay,
+  SteamNotConfigured,
+  SteamRateLimit,
+} from "./client.ts";
 
 const steamSource = 1;
 const detailFields =
@@ -34,12 +39,26 @@ export function createSteamMapper(
     path: "external_game_sources" | "external_games" | "games",
     body: string,
     limit: number,
+    persistCooldown?: PersistCooldown,
   ) {
     if (retryAt > now())
       throw new SteamRateLimit(Math.ceil((retryAt - now()) / 1000));
     const { clientId, secret } = credentials();
-    if (!clientId || !secret) throw new Error("IGDB unavailable");
-    const token = await tokens.get(clientId, secret);
+    if (!clientId || !secret) throw new SteamNotConfigured();
+    const token = await tokens
+      .get(clientId, secret)
+      .catch(async (error: unknown) => {
+        if (error instanceof TwitchTokenRejected) {
+          if (error.status === 429) {
+            const delay = retryDelay(error.retryAfter, now());
+            await persistCooldown?.(delay);
+            throw new SteamRateLimit(delay);
+          }
+          if ([400, 401, 403].includes(error.status))
+            throw new SteamNotConfigured();
+        }
+        throw error;
+      });
     const started = now();
     if (retryAt > started)
       throw new SteamRateLimit(Math.ceil((retryAt - started) / 1000));
@@ -62,14 +81,14 @@ export function createSteamMapper(
     });
     if (!response.ok) {
       void response.body?.cancel().catch(() => undefined);
-      if (response.status === 401) tokens.invalidate(token);
+      if (response.status === 401 || response.status === 403) {
+        tokens.invalidate(token);
+        throw new SteamNotConfigured();
+      }
       if (response.status === 429) {
-        const raw = response.headers.get("Retry-After");
-        const delay =
-          raw && /^\d+$/.test(raw)
-            ? Math.min(3600, Math.max(1, Number(raw)))
-            : 60;
+        const delay = retryDelay(response.headers.get("Retry-After"), now());
         retryAt = Math.max(retryAt, now() + delay * 1000);
+        await persistCooldown?.(delay);
         throw new SteamRateLimit(delay);
       }
       throw new Error("IGDB unavailable");
@@ -80,7 +99,10 @@ export function createSteamMapper(
     return (rows as unknown[]).map(record);
   }
 
-  return async (appIds: readonly number[]): Promise<Map<number, Mapping>> => {
+  return async (
+    appIds: readonly number[],
+    persistCooldown?: PersistCooldown,
+  ): Promise<Map<number, Mapping>> => {
     if (
       !appIds.length ||
       appIds.length > 10 ||
@@ -92,6 +114,7 @@ export function createSteamMapper(
         "external_game_sources",
         `fields id,name; where id = ${steamSource}; limit 2;`,
         1,
+        persistCooldown,
       );
       if (source?.id !== steamSource || source.name !== "Steam")
         throw new Error("Unexpected IGDB source");
@@ -104,6 +127,7 @@ export function createSteamMapper(
       "external_games",
       `fields uid,external_game_source,game; where external_game_source = ${steamSource} & uid = (${appIds.map((id) => '"' + id + '"').join(",")}); limit 500;`,
       499, // An exactly full result might be truncated; do not infer missing/unique matches.
+      persistCooldown,
     );
     for (const row of external) {
       const match =
@@ -127,6 +151,7 @@ export function createSteamMapper(
         "games",
         `fields ${detailFields}; where id = (${[...unique].join(",")}); limit ${unique.size + 1};`,
         unique.size,
+        persistCooldown,
       );
       for (const row of rows) {
         const game = details(row);
