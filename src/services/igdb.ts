@@ -13,7 +13,6 @@ import type {
 
 export { gameImageUrl } from "../../supabase/functions/igdb/contracts";
 export type {
-  ExternalGame,
   GameDetails,
   GameSearchPage,
   GameSummary,

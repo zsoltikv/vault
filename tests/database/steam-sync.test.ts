@@ -106,6 +106,15 @@ beforeAll(async () => {
   expect((await db.query("select * from steam_library")).rows).toEqual(
     libraryBefore.rows,
   );
+  await db.exec(
+    await readFile(
+      "supabase/migrations/202612100012_scheduler_tick_replay.sql",
+      "utf8",
+    ),
+  );
+  expect((await db.query("select * from steam_library")).rows).toEqual(
+    libraryBefore.rows,
+  );
   await db.exec(`insert into vault_private.owner_identity(github_id) values ('101');
     begin; insert into auth.users values ('${owner}');
     insert into auth.identities values ('${owner}','github','101'); commit;`);
@@ -127,6 +136,7 @@ beforeAll(async () => {
   );
 }, 30000);
 beforeEach(async () => {
+  schedulerTime = Math.floor(Date.now() / 1000) * 1000;
   await db.exec(
     "truncate public.steam_profile cascade; delete from public.igdb_metadata; truncate vault_private.steam_schedule; insert into vault_private.steam_schedule default values",
   );
@@ -293,12 +303,14 @@ const gate: Gate = {
         ],
       )
     )[0]!.result,
-  claim: async ({ p_mode, p_steam_id }) =>
+  claim: async ({ p_mode, p_steam_id, p_signed_at }) =>
     (
       await queryRole<{ result: unknown }>(
         "service_role",
-        "select steam_sync_gate_claim($1,$2) as result",
-        [p_mode, p_steam_id],
+        p_signed_at === undefined
+          ? "select steam_sync_gate_claim($1,$2) as result"
+          : "select steam_scheduler_claim_tick($2,$1) as result",
+        [p_signed_at ?? p_mode, p_steam_id],
       )
     )[0]!.result,
   finish: async ({ p_lease, p_result, p_retry_seconds }) =>
@@ -315,11 +327,11 @@ const gateClaim = (mode = "automatic") =>
 const gateFinish = (lease: unknown, result: string, retry = 0) =>
   gate.finish({ p_lease: lease, p_result: result, p_retry_seconds: retry });
 const schedulerSecret = "d".repeat(64);
-const schedulerTime = 1760000000000;
+let schedulerTime: number;
 function schedulerRequest(
   query = "",
   body = "{}",
-  timestamp = schedulerTime / 1000,
+  timestamp = (schedulerTime += 1000) / 1000,
   secret = schedulerSecret,
 ) {
   return new Request("https://edge.invalid/steam-scheduler" + query, {
@@ -1415,6 +1427,33 @@ it("authenticates the scheduler before reading dependencies and rejects operatio
   );
   expect(credentials).not.toHaveBeenCalled();
   expect(edge.upstream).not.toHaveBeenCalled();
+});
+
+it("consumes a signed tick once across workers without opening the RPC to browser callers", async () => {
+  const edge = setupEdge();
+  const tick = schedulerRequest();
+  // Even an idle/disabled result consumes the tick; a replay cannot become work.
+  expect(await (await edge.scheduler()(tick.clone())).json()).toEqual({
+    state: "disabled",
+  });
+  await db.exec("update vault_private.steam_schedule set enabled = true");
+  const replay = await edge.scheduler()(tick);
+  expect(replay.status).toBe(409);
+  expect(await replay.json()).toEqual({ state: "replay" });
+  expect(edge.upstream).not.toHaveBeenCalled();
+  for (const role of ["anon", "authenticated"]) {
+    await expect(
+      queryRole(role, "select public.steam_scheduler_claim_tick($1,$2)", [
+        steamId,
+        schedulerTime / 1000,
+      ]),
+    ).rejects.toThrow(/permission denied/);
+  }
+  const stale = await gate.claim({
+    p_steam_id: steamId,
+    p_signed_at: Math.floor(Date.now() / 1000) - 121,
+  });
+  expect(stale).toEqual({ state: "replay" });
 });
 
 it("resumes batches in fresh scheduler workers and stays idle after both traversals", async () => {

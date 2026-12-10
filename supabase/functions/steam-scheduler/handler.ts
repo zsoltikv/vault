@@ -31,7 +31,7 @@ async function authenticated(
     !/^[a-f0-9]{64}$/.test(signature) ||
     Math.abs(now - Number(timestamp) * 1000) > 120_000
   )
-    return false;
+    return null;
   const bytes = Uint8Array.from(signature.match(/../g)!, (byte) =>
     Number.parseInt(byte, 16),
   );
@@ -42,12 +42,13 @@ async function authenticated(
     false,
     ["verify"],
   );
-  return crypto.subtle.verify(
+  const valid = await crypto.subtle.verify(
     "HMAC",
     key,
     bytes,
     encoder.encode("vault-steam-scheduler:" + timestamp),
   );
+  return valid ? Number(timestamp) : null;
 }
 
 // pg_net sends an empty JSON object. Reject every other payload without buffering it.
@@ -84,14 +85,12 @@ export function createScheduler(dependencies: Dependencies) {
       Response.json({ state }, { status, headers });
 
     if (request.method !== "POST") return reply("method_not_allowed", 405);
-    if (
-      !(await authenticated(
-        dependencies.secret(),
-        request,
-        (dependencies.now ?? Date.now)(),
-      ))
-    )
-      return reply("unauthorized", 401);
+    const signedAt = await authenticated(
+      dependencies.secret(),
+      request,
+      (dependencies.now ?? Date.now)(),
+    );
+    if (signedAt === null) return reply("unauthorized", 401);
     if (new URL(request.url).search || !(await emptyPayload(request)))
       return reply("invalid_request", 400);
 
@@ -118,8 +117,12 @@ export function createScheduler(dependencies: Dependencies) {
                 failures < 3,
                 persistCooldown,
               ),
+        signedAt,
       );
-      return reply(result.state, result.state === "stale" ? 409 : 200);
+      return reply(
+        result.state,
+        result.state === "stale" || result.state === "replay" ? 409 : 200,
+      );
     } catch (error) {
       if (error instanceof SteamRateLimit) {
         headers.set("Retry-After", String(error.retryAfter));

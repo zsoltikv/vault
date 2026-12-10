@@ -1,4 +1,5 @@
-import { providerJson } from "../igdb/provider-json.ts";
+import { providerJson } from "../_shared/provider-json.ts";
+import { retryDelay } from "../_shared/retry-after.ts";
 import {
   SteamAchievementsUnsupported,
   SteamDataUnavailable,
@@ -90,16 +91,6 @@ export function steamCredentials(credentials: Dependencies["credentials"]) {
 
 const cacheBudget = 2 * 1024 * 1024; // JSON characters per warm worker.
 const maxResponseBytes = 4 * 1024 * 1024;
-
-export function retryDelay(value: string | null, now: number) {
-  const delay =
-    value && /^\d+$/.test(value)
-      ? Number(value)
-      : (Date.parse(value ?? "") - now) / 1000;
-  return Number.isNaN(delay)
-    ? 60
-    : Math.min(2147483647, Math.max(1, Math.ceil(delay)));
-}
 
 // A client is scoped to the one configured account for the worker lifetime.
 export function createSteamClient(dep: Dependencies) {

@@ -6,6 +6,9 @@ const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 export const client =
   url && key
     ? createClient<Database>(url, key, {
+        global: {
+          fetch: (input, init) => fetch(input, { ...init, cache: "no-store" }),
+        },
         auth: {
           flowType: "pkce",
           persistSession: true,

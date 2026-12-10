@@ -1,6 +1,6 @@
-# TMDB: deploy and accept Phase 4A
+# TMDB setup and verification
 
-The Pages frontend does not call this integration yet. Deploying a Pages build does not migrate Supabase or publish an Edge Function. These are separate, manual owner operations. Keep the existing OAuth configuration and owner policies.
+VAULT uses TMDB for movie and TV search, details and artwork. The steps below describe the initial Phase 4A setup; do not rerun its migration on an existing deployment. For the pending update, use the [Phase 10B acceptance plan](SECURITY_AUDIT.md#phase-10b--separately-authorized-acceptance-not-executed). Deploying Pages does not migrate Supabase or publish an Edge Function. Keep the existing OAuth configuration and owner policies.
 
 1. In your TMDB account go to **Settings → API**, apply for developer API access for this non-commercial project and accept the current terms. Copy the **API Read Access Token** (not the v3 query-string API key). See [application authentication](https://developer.themoviedb.org/docs/authentication-application).
 2. In the intended Supabase project's **Edge Functions → Secrets**, add **TMDB_READ_ACCESS_TOKEN** and paste the value there. Do not put it in Vite, repository variables, source, logs, commands saved to shell history or chat. The function uses the platform-provided SUPABASE_URL and SUPABASE_ANON_KEY with a verified caller JWT; no service role is needed.
@@ -34,7 +34,7 @@ The Pages frontend does not call this integration yet. Deploying a Pages build d
 
    Check English titles, nullable dates/artwork/runtime, pagination and season counts against TMDB. No write is needed for this smoke test. Caller UI should show loading while awaiting calls, cancel obsolete searches with AbortSignal, show an unavailable/duplicate/error state on rejection, and respect Retry-After on 429. Never retry mutations blindly.
 
-8. Before displaying provider results or artwork in Phase 4B, add a visible About/Credits section with an [approved TMDB logo](https://www.themoviedb.org/about/logos-attribution), linked to TMDB, smaller than the VAULT mark. Include this notice: “This product uses the TMDB API but is not endorsed or certified by TMDB.” Follow [TMDB attribution requirements](https://developer.themoviedb.org/docs/faq). Phase 4A adds no public provider content.
+8. Verify the existing Settings attribution: the [approved TMDB logo](https://www.themoviedb.org/about/logos-attribution) links to TMDB and is smaller than the VAULT mark. Keep the notice: “This product uses the TMDB API but is not endorsed or certified by TMDB.” See [TMDB attribution requirements](https://developer.themoviedb.org/docs/faq).
 
 ## Operational boundaries
 
@@ -42,4 +42,4 @@ Only GET search/details for movie or TV and CORS preflight are supported. Person
 
 The handler/auth tests intercept HTTP (real SDK, synthetic users/provider responses); database integration tests use embedded PostgreSQL with synthetic Auth roles. Neither is a live TMDB or hosted authorization test. To type-check the Edge entry locally with Deno 2 after npm ci: `deno check --config supabase/functions/tmdb/deno.json --node-modules-dir=manual --no-lock supabase/functions/tmdb/index.ts`.
 
-**Acceptance status:** the Phase 4A migration and access policies have been exercised locally, and the Edge entry point type-checked with Deno. The repository checks do not supply a real TMDB token or apply this migration to the hosted project. Steps 4–7 are the outstanding hosted acceptance path, not deployment actions performed by GitHub Pages.
+**Acceptance status:** see [historical rollout and verification records](PROGRESS.md) and the [outstanding Phase 10B checks](SECURITY_AUDIT.md#phase-10b--separately-authorized-acceptance-not-executed). Local tests do not supply a real TMDB token or apply hosted migrations.

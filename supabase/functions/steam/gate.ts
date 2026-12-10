@@ -24,14 +24,22 @@ export async function runGated<T extends { state: string; processed?: number }>(
     rpc: Persistence,
     persistCooldown: PersistCooldown,
   ) => Promise<T>,
+  signedAt?: number,
 ) {
-  const claim = record(await gate.claim({ p_mode: mode, p_steam_id: account }));
+  const claim = record(
+    await gate.claim(
+      signedAt === undefined
+        ? { p_mode: mode, p_steam_id: account }
+        : { p_steam_id: account, p_signed_at: signedAt },
+    ),
+  );
   if (claim.state === "cooldown" && typeof claim.retryAfter === "number")
     throw new SteamRateLimit(claim.retryAfter);
   if (
     claim.state === "disabled" ||
     claim.state === "idle" ||
-    claim.state === "busy"
+    claim.state === "busy" ||
+    claim.state === "replay"
   )
     return { state: claim.state };
   if (

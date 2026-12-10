@@ -30,13 +30,7 @@ beforeAll(async () => {
       select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
     insert into auth.users values ('${outsider}');`);
   for (const migration of (await readdir(migrationDir)).sort()) {
-    // The production scheduler depends on Supabase extensions; Backup has no
-    // dependency on the scheduler or its managed schemas.
-    if (
-      !migration.endsWith(".sql") ||
-      migration.endsWith("_steam_scheduler.sql")
-    )
-      continue;
+    if (!migration.endsWith(".sql")) continue;
     await db.exec(await readFile(`${migrationDir}/${migration}`, "utf8"));
   }
   await db.exec(`
@@ -113,6 +107,26 @@ const apply = (revision: string, value: unknown = backup) =>
     JSON.stringify(value),
     revision,
   ]);
+
+test("validates ownership timestamp order at PostgreSQL precision", async () => {
+  const link = (backup.ownership as Record<string, unknown>[])[0]!;
+  const first_imported_at = "2024-01-02T03:04:05.001002Z";
+  const last_synced_at = "2024-01-02T04:04:05.001001+01:00";
+  const invalid = {
+    ...backup,
+    ownership: [{ ...link, first_imported_at, last_synced_at }],
+  };
+  expect(() => validateBackup(invalid)).toThrow(/relationship/);
+  await expect(preview(invalid)).rejects.toThrow(/relationship/);
+  const valid = {
+    ...invalid,
+    ownership: [
+      { ...link, first_imported_at, last_synced_at: first_imported_at },
+    ],
+  };
+  expect(validateBackup(valid)).toEqual(valid);
+  expect((await preview(valid)).missingSteamAppIds).toEqual([42]);
+});
 
 test("round trips all supported relationships and timestamps into an initialized empty archive", async () => {
   expect(validateBackup(backup)).toEqual(backup);

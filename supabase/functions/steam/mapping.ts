@@ -1,10 +1,10 @@
 import { details, record } from "../igdb/normalize.ts";
-import { providerJson } from "../igdb/provider-json.ts";
+import { providerJson } from "../_shared/provider-json.ts";
+import { retryDelay } from "../_shared/retry-after.ts";
 import { twitchTokens, TwitchTokenRejected } from "../igdb/token.ts";
 import type { GameDetails } from "../igdb/contracts.ts";
 import {
   type PersistCooldown,
-  retryDelay,
   SteamNotConfigured,
   SteamRateLimit,
 } from "./client.ts";
@@ -19,7 +19,7 @@ const validId = (id: unknown): id is number =>
   id > 0 &&
   id <= 999999999999999;
 
-export type Mapping =
+type Mapping =
   | { mapping: "matched"; igdb_id: number; metadata: GameDetails }
   | { mapping: "missing" | "ambiguous"; igdb_id: null; metadata: null };
 

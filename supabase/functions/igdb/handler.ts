@@ -1,7 +1,8 @@
 import type { GameDetails, GameSearchPage } from "./contracts.ts";
 import { details, summary } from "./normalize.ts";
-import { twitchTokens } from "./token.ts";
-import { providerJson } from "./provider-json.ts";
+import { TwitchTokenRejected, twitchTokens } from "./token.ts";
+import { providerJson } from "../_shared/provider-json.ts";
+import { retryDelay } from "../_shared/retry-after.ts";
 
 type Dependencies = {
   authorize: (jwt: string) => Promise<200 | 401 | 403 | 503>;
@@ -153,19 +154,21 @@ export function createHandler(dep: Dependencies) {
         redirect: "error",
         signal: AbortSignal.timeout(6000),
       });
-      if (response.status === 401) tokens.invalidate(token);
-      if (response.status === 429) {
-        const delay = Math.min(
-          3600,
-          Math.max(
-            1,
-            Math.ceil(Number(response.headers.get("retry-after")) || 60),
-          ),
-        );
-        resume = Math.max(resume, now() + delay * 1000);
-        return limited(Math.ceil((resume - now()) / 1000));
+      if (!response.ok) {
+        void response.body?.cancel().catch(() => undefined);
+        if (response.status === 401) tokens.invalidate(token);
+        if (response.status === 429) {
+          const received = now();
+          const delay = retryDelay(
+            response.headers.get("retry-after"),
+            received,
+            3600,
+          );
+          resume = Math.max(resume, received + delay * 1000);
+          return limited(Math.ceil((resume - received) / 1000));
+        }
+        return error(502, "Catalog unavailable");
       }
-      if (!response.ok) return error(502, "Catalog unavailable");
 
       const rows = await providerJson(response, 512 * 1024);
       if (
@@ -190,6 +193,15 @@ export function createHandler(dep: Dependencies) {
       cache.set(target.body, { until: sent + 300000, data });
       return Response.json(data, { headers });
     } catch (cause) {
+      if (cause instanceof TwitchTokenRejected && cause.status === 429) {
+        const received = now();
+        const delay = Math.max(
+          10,
+          retryDelay(cause.retryAfter, received, 3600),
+        );
+        resume = Math.max(resume, received + delay * 1000);
+        return limited(Math.ceil((resume - received) / 1000));
+      }
       return error(
         cause instanceof Error &&
           ["TimeoutError", "AbortError"].includes(cause.name)

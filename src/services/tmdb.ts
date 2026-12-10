@@ -87,7 +87,7 @@ async function save(details: Details, status: string | null) {
   if (error) throw error;
   return data;
 }
-export type ScreenState = Extract<MediaState, { kind: Kind }>;
+type ScreenState = Extract<MediaState, { kind: Kind }>;
 export function addMedia(details: Details, state: ScreenState) {
   if (details.kind !== state.kind) throw new Error("Media kind mismatch");
   return save(details, state.status);

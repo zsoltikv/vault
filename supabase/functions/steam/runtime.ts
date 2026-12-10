@@ -4,7 +4,7 @@ import type { Persistence } from "./gate.ts";
 
 export const url = Deno.env.get("SUPABASE_URL");
 
-function persistence(functionName: string): Persistence {
+export function persistence(functionName: string): Persistence {
   return async (args) => {
     const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!url || !key) throw new Error("Persistence unavailable");

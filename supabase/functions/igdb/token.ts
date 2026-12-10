@@ -1,5 +1,5 @@
 import { record } from "./normalize.ts";
-import { providerJson } from "./provider-json.ts";
+import { providerJson } from "../_shared/provider-json.ts";
 
 export class TwitchTokenRejected extends Error {
   constructor(

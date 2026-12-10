@@ -17,7 +17,7 @@ The [owner's versioned JSON backup](BACKUP_RESTORE.md) is a private, unencrypted
 
 Deliver an installable PWA under `/vault/`. Offline navigation shows a connection notice, not private records. Provide responsive desktop navigation and mobile bottom navigation, clear loading/empty/error/success states, and accessible motion as specified in the design system.
 
-Out of scope: ratings, favorites, personal reviews/notes, completion dates, episode tracking, public registration and multi-user operation. Phase 1 contains tooling, documentation, deployment configuration and a temporary launch screen only.
+Out of scope: ratings, favorites, personal reviews/notes, completion dates, episode tracking, public registration and multi-user operation. The signed-out screen provides owner access without displaying private collection data.
 
 Visual identity: follow the approved [Image Gateway design system](DESIGN_SYSTEM.md) and its independent desktop and iPhone references. This approval changes presentation targets, not collection behavior.
 

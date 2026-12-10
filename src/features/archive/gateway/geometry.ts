@@ -1,7 +1,7 @@
 // Orthographic coordinates on the gate, perspective-divided into the artboard
 // before upload. The fixed camera lets ink prints and GPU filaments share a plate.
 type Vertex = [number, number, number, number]; // x, y, ink opacity, fracture
-export type Plate = { veil: number[]; threads: number[]; grains: number[] };
+type Plate = { veil: number[]; threads: number[]; grains: number[] };
 
 function randomStream(seed: number) {
   return () => {

@@ -12,6 +12,19 @@ test("Pages manifest resolves installation assets inside the repository scope", 
   baseURL,
 }) => {
   await page.goto("./");
+  await expect(page.locator('meta[name="referrer"]')).toHaveAttribute(
+    "content",
+    "no-referrer",
+  );
+  const baseURI = await page.evaluate(() => {
+    const externalBase = document.createElement("base");
+    externalBase.href = "https://fixture.invalid/";
+    document.head.append(externalBase);
+    const uri = document.baseURI;
+    externalBase.remove();
+    return uri;
+  });
+  expect(baseURI).toBe(baseURL);
   const manifestURL = await page
     .locator('link[rel="manifest"]')
     .evaluate((node: HTMLLinkElement) => node.href);

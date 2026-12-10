@@ -108,6 +108,25 @@ it.each([
   expect(fetcher).not.toHaveBeenCalled();
 });
 
+it("honors a Twitch HTTP-date cooldown without sending game requests", async () => {
+  const { run, oauth, games, advance } = setup();
+  oauth.mockResolvedValueOnce(
+    new Response(null, {
+      status: 429,
+      headers: { "Retry-After": new Date(1700000090000).toUTCString() },
+    }),
+  );
+  const first = await run();
+  expect(first.status).toBe(429);
+  expect(first.headers.get("Retry-After")).toBe("90");
+  advance(89_000);
+  expect((await run()).headers.get("Retry-After")).toBe("1");
+  expect(oauth).toHaveBeenCalledTimes(1);
+  expect(games).not.toHaveBeenCalled();
+  advance(1_000);
+  expect((await run()).status).toBe(200);
+});
+
 it("coalesces token acquisition, expires early and reacquires after upstream 401", async () => {
   const { run, oauth, fetcher, games, advance } = setup();
   const results = await Promise.all([run(), run(), run()]);

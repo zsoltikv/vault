@@ -1,5 +1,7 @@
 # Steam scheduler hosted rollout
 
+Phase 10A's replay fence is **not deployed**. For the next rollout, apply migration `202612100012` before updating the scheduler Edge bundle; existing manual synchronization and Cron configuration are unchanged. Use the [Phase 10B acceptance plan](SECURITY_AUDIT.md#phase-10b--separately-authorized-acceptance-not-executed), not the initial activation checklist, for this upgrade.
+
 Phase 6.9.2 ships with the database switch off and no Cron job. The commands below are for a separately authorized rollout. Supabase Cron uses `pg_net` to invoke the dedicated `steam-scheduler` Edge Function.
 
 ## Current production status

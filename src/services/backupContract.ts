@@ -1,6 +1,6 @@
 import schema from "./backupSchema.json";
 
-export const backupMaxBytes = 8 * 1024 * 1024;
+const backupMaxBytes = 8 * 1024 * 1024;
 type Value =
   string | number | boolean | null | Value[] | { [key: string]: Value };
 export type BackupDocument = { [key: string]: Value };
@@ -86,6 +86,7 @@ function shape(value: unknown, rule: Rule, location: string): void {
     rule.type === "string" &&
     typeof value === "string" &&
     !value.includes("\0") &&
+    !/[\uD800-\uDFFF]/u.test(value) &&
     [...value].length <= rule.max! &&
     (!rule.pattern ||
       new RegExp(rule.pattern.replace("[^[:space:]]", "\\S")).test(value))
@@ -94,9 +95,11 @@ function shape(value: unknown, rule: Rule, location: string): void {
     const day = value.slice(0, 10);
     const date = new Date(day);
     if (
+      !day.startsWith("0000-") &&
       !Number.isNaN(date.valueOf()) &&
       date.toISOString().slice(0, 10) === day &&
-      Number.isFinite(Date.parse(value))
+      Number.isFinite(Date.parse(value)) &&
+      !/[+-](?:1[6-9]|2[0-3]):\d{2}$/.test(value)
     )
       return;
   }
@@ -105,6 +108,14 @@ function shape(value: unknown, rule: Rule, location: string): void {
 
 const identity = (item: Row, fields: readonly string[]) =>
   JSON.stringify(fields.map((field) => item[field]));
+
+// Date.parse discards the last three fractional digits that PostgreSQL keeps.
+function timestampMicros(value: string) {
+  const fraction = /\.(\d{1,6})/.exec(value)?.[1] ?? "";
+  return (
+    BigInt(Date.parse(value)) * 1000n + BigInt(fraction.padEnd(6, "0").slice(3))
+  );
+}
 
 export function validateBackup(input: unknown): BackupDocument {
   shape(input, schema as unknown as Rule, "backup");
@@ -203,8 +214,8 @@ export function validateBackup(input: unknown): BackupDocument {
             item.platform_game_id,
           ]),
         ) ||
-        Date.parse(item.last_synced_at as string) <
-          Date.parse(item.first_imported_at as string),
+        timestampMicros(item.last_synced_at as string) <
+          timestampMicros(item.first_imported_at as string),
     )
   )
     throw new Error(

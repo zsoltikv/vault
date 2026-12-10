@@ -5,6 +5,8 @@ import {
   type Details,
   type SearchPage,
 } from "./contracts.ts";
+import { providerJson } from "../_shared/provider-json.ts";
+import { retryDelay } from "../_shared/retry-after.ts";
 type Dependencies = {
   authorize: (jwt: string) => Promise<200 | 401 | 403 | 503>;
   token: () => string | undefined;
@@ -129,6 +131,7 @@ export function createHandler(dep: Dependencies) {
   let windowEnd = 0,
     used = 0;
   let upstreamResume = 0;
+  let inFlight = 0;
   return async (req: Request) => {
     const origin = req.headers.get("origin");
     const headers = new Headers({
@@ -188,11 +191,16 @@ export function createHandler(dep: Dependencies) {
       windowEnd = now + 60000;
       used = 0;
     }
+    if (inFlight >= 4) {
+      headers.set("Retry-After", "1");
+      return reply(429, "Rate limit reached");
+    }
     if (used >= 40) {
       headers.set("Retry-After", String(Math.ceil((windowEnd - now) / 1000)));
       return reply(429, "Rate limit reached");
     }
     used++;
+    inFlight++;
     try {
       const res = await dep.fetch(target.url, {
         headers: {
@@ -202,18 +210,24 @@ export function createHandler(dep: Dependencies) {
         redirect: "error",
         signal: AbortSignal.timeout(6000),
       });
+      if (!res.ok) void res.body?.cancel().catch(() => undefined);
       if (res.status === 429) {
-        const delay = Math.min(
+        const received = Date.now();
+        const delay = retryDelay(
+          res.headers.get("retry-after"),
+          received,
           3600,
-          Math.max(1, Number(res.headers.get("retry-after")) || 60),
         );
-        upstreamResume = Date.now() + 1000 * delay;
-        headers.set("Retry-After", String(delay));
+        upstreamResume = Math.max(upstreamResume, received + 1000 * delay);
+        headers.set(
+          "Retry-After",
+          String(Math.ceil((upstreamResume - received) / 1000)),
+        );
         return reply(429, "TMDB rate limit reached");
       }
       if (res.status === 404) return reply(404, "Title unavailable");
       if (!res.ok) return reply(502, "Catalog unavailable");
-      const r = obj(await res.json());
+      const r = obj(await providerJson(res, 512 * 1024));
       let data: Details | SearchPage;
       if (target.op === "details") {
         data = details(r, target.kind);
@@ -222,6 +236,7 @@ export function createHandler(dep: Dependencies) {
       } else {
         if (
           !Array.isArray(r.results) ||
+          r.results.length > 20 ||
           !number(r.page) ||
           number(r.total_pages) === null
         )
@@ -242,6 +257,8 @@ export function createHandler(dep: Dependencies) {
           : 502,
         "Catalog unavailable",
       );
+    } finally {
+      inFlight--;
     }
   };
 }

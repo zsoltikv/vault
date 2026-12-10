@@ -19,6 +19,15 @@ export default defineConfig(({ mode }) => {
   }
   return {
     base: "/vault/",
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [{ name: "supabase", test: /node_modules\/@supabase\// }],
+          },
+        },
+      },
+    },
     envPrefix: [],
     define: {
       "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(url),

@@ -189,7 +189,7 @@ export async function removeManualGame(db: Client, id: string) {
   if (error) throw { ...error, status };
 }
 
-export async function addEntry(
+async function addEntry(
   db: Client,
   entry: MediaState & { title: string; provider: string; externalId: string },
 ) {

@@ -23,10 +23,10 @@ type RpcArgs<B> = {
   p_app_id?: number;
   p_batch?: B;
 };
-export type AppRpc<B> = (args: RpcArgs<B>) => Promise<unknown>;
+type AppRpc<B> = (args: RpcArgs<B>) => Promise<unknown>;
 export type AchievementRpc = AppRpc<Batch>;
 
-export async function observe(
+async function observe(
   request: Promise<unknown[] | null>,
   retryTransient = false,
 ): Promise<Outcome> {
@@ -50,7 +50,7 @@ export async function observe(
   }
 }
 
-export async function syncSavedApp<B>(
+async function syncSavedApp<B>(
   credentials: Parameters<typeof steamCredentials>[0],
   rpc: AppRpc<B>,
   load: (appId: number, fresh: { lease: string }) => Promise<B>,
@@ -139,9 +139,7 @@ export const syncSteamAchievements = (
     return { schema: values[0]!, progress: values[1]!, rarity: values[2]! };
   });
 
-export async function settleObservations(
-  requests: readonly Promise<Outcome>[],
-) {
+async function settleObservations(requests: readonly Promise<Outcome>[]) {
   // Finish all reads before releasing a rate-limited lease.
   const results = await Promise.allSettled(requests);
   const retryAfter = Math.max(

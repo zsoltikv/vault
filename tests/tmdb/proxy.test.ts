@@ -130,6 +130,44 @@ it("bounds upstream calls per warm worker", async () => {
   expect((await run()).status).toBe(429);
   expect(api).toHaveBeenCalledTimes(40);
 });
+it("reports the effective cooldown when a shorter concurrent 429 arrives later", async () => {
+  const { api, run } = setup();
+  const clock = vi.spyOn(Date, "now").mockReturnValue(10_000);
+  const complete: Array<(response: Response) => void> = [];
+  api.mockImplementation(
+    () => new Promise((resolve) => complete.push(resolve)),
+  );
+  const first = run();
+  try {
+    await vi.waitFor(() => expect(complete).toHaveLength(1));
+    const second = run();
+    await vi.waitFor(() => expect(complete).toHaveLength(2));
+    complete[0]!(
+      new Response(null, {
+        status: 429,
+        headers: { "Retry-After": "30" },
+      }),
+    );
+    const initial = await first;
+    expect(initial.status).toBe(429);
+    expect(initial.headers.get("Retry-After")).toBe("30");
+    clock.mockReturnValue(12_000);
+    complete[1]!(
+      new Response(null, {
+        status: 429,
+        headers: { "Retry-After": "3" },
+      }),
+    );
+    for (const response of [await second, await run()]) {
+      expect(response.status).toBe(429);
+      expect(response.headers.get("Retry-After")).toBe("28");
+    }
+    expect(api).toHaveBeenCalledTimes(2);
+  } finally {
+    for (const finish of complete) finish(new Response(null, { status: 404 }));
+    clock.mockRestore();
+  }
+});
 it("restricts preflight origins", async () => {
   const { handle, auth } = setup();
   for (const [origin, status] of [
@@ -142,6 +180,34 @@ it("restricts preflight origins", async () => {
     expect(r.status).toBe(status);
   }
   expect(auth).not.toHaveBeenCalled();
+});
+it("rejects oversized upstream bodies and allows a subsequent healthy response", async () => {
+  const { api, run } = setup();
+  api.mockResolvedValueOnce(
+    Response.json({ overview: "x".repeat(512 * 1024) }),
+  );
+  expect((await run()).status).toBe(502);
+  expect((await run()).status).toBe(200);
+});
+it("limits concurrent upstream responses and releases slots", async () => {
+  const { api, run } = setup();
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  api.mockImplementation(async () => {
+    await pending;
+    return new Response(null, { status: 404 });
+  });
+  const batch = Array.from({ length: 5 }, () => run());
+  try {
+    await vi.waitFor(() => expect(api).toHaveBeenCalledTimes(4));
+    expect((await Promise.race(batch)).status).toBe(429);
+  } finally {
+    release();
+  }
+  expect((await run()).status).toBe(404);
+  await Promise.all(batch);
 });
 it("fails closed when the provider secret is absent", async () => {
   const api = vi.fn<typeof fetch>();

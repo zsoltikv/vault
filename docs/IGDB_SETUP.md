@@ -2,6 +2,8 @@
 
 Az alábbi lépéseket csak külön éles jóváhagyás után végezd el. A GitHub Pages telepítése nem állít be Supabase-titkokat, nem futtat migrációt, és nem telepíti az Edge Functiont.
 
+Ez az útmutató az első Phase 5A telepítést dokumentálja; meglévő környezetben ne futtasd újra a korábbi migrációkat. Az aktív IGDB-katalógust a My Collection és a Steam-leképezés használja. A függő frissítéshez [a Phase 10B elfogadási terv](SECURITY_AUDIT.md#phase-10b--separately-authorized-acceptance-not-executed) az irányadó.
+
 ## 1. Twitch-alkalmazás és Supabase-titkok
 
 1. Kapcsold be a kétlépcsős azonosítást a Twitch-fiókodban. A [Twitch Developer Console](https://dev.twitch.tv/console/apps) **Applications → Register Your Application** oldalán adj egyedi nevet az alkalmazásnak. Az **OAuth Redirect URLs** mezőbe add hozzá a `http://localhost` címet: az IGDB nem használja ezt a visszahívást. Válassz kategóriát (például **Application Integration**) és **Confidential** kliensfajtát, majd hozd létre az alkalmazást.
@@ -66,8 +68,8 @@ Az alábbi lépéseket csak külön éles jóváhagyás után végezd el. A GitH
 
   Ellenőrizd a kanonikus azonosítót, dátumot, borítót, grafikát és a hiányzó mezők jelölését. Külön jóváhagyott íráspróbán futtasd az `await igdb.refreshGameMetadata(game.id)`, majd az `await igdb.savedGameMetadata(game.id)` hívást. Csak az IGDB katalógussor változhat; nem jöhet létre gyűjteményi rekord, tulajdonlás vagy platformstátusz.
 
-## Korlátok és későbbi Steam-leképezés
+## Korlátok és Steam-leképezés
 
 A keresés 20 találatot ad, legfeljebb 25 oldallal; az idézőjel, pontosvessző, fordított perjel és vezérlőkarakter nem elfogadott. A worker legfeljebb 100 sikeres keresést tárol öt percig, 4 függő kérést kezel, valamint gördülő ablakban legfeljebb 4 IGDB-kérést indít másodpercenként és 40-et percenként. A 429-es válasz rövid szünetet kapcsol be; a korlát példányonkénti, nem globális. Tokenkérés és adatbázisírás legfeljebb 5, IGDB-kérés legfeljebb 6 másodpercig futhat. A kép URL-je kizárólag az [IGDB CDN](https://api-docs.igdb.com/#images) engedélyezett sablonjából és ellenőrzött képazonosítóból épül.
 
-Az [External Game](https://api-docs.igdb.com/#external-game) mezőiből a válasz `{ sourceId, uid }` katalógusjelölteket ad; az ismétlődő párokat kiszűri. A későbbi Steam-import az [External Game Source](https://api-docs.igdb.com/#external-game-source) élő katalógusából ellenőrizze a Steam forrásazonosítót; ne hagyatkozzon az elavult `category` mezőre, URL-re vagy címre. Csak az ellenőrzött Steam-forrás és pozitív numerikus AppID pontos egyezése legyen leképezési jelölt. Hiányzó vagy többértelmű egyezésnél maradjon meg az önálló Steam-rekord; Xbox- vagy kézi rekordot tilos módosítani. A közös IGDB-azonosító kizárólag a katalógusadat megosztására szolgál.
+Az [External Game](https://api-docs.igdb.com/#external-game) mezőiből a válasz `{ sourceId, uid }` katalógusjelölteket ad; az ismétlődő párokat kiszűri. A Steam-import az [External Game Source](https://api-docs.igdb.com/#external-game-source) katalógusában ellenőrzi a Steam forrásazonosítót, nem az elavult `category` mezőre, URL-re vagy címre hagyatkozik. Csak az ellenőrzött Steam-forrás és a pozitív numerikus AppID pontos egyezése lehet leképezési jelölt. Hiányzó vagy többértelmű egyezésnél megmarad az önálló Steam-rekord; a kézi vagy a történeti Xbox-rekord nem változik. A közös IGDB-azonosító kizárólag a katalógusadat megosztására szolgál.

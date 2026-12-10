@@ -497,3 +497,18 @@ Completed on 2026-12-10.
 - Phase 6.9 daily library recurrence and the next achievement traversal start have been observed. Remaining recovery, manual synchronization and usage acceptance are tracked separately.
 
 Phase 9 is complete. Phase 10 — Security Audit and Cleanup is the next implementation phase.
+
+### Phase 10A — Security audit and cleanup
+
+- Audited the browser, Auth, PostgREST, schema/ACLs, Edge providers, Steam Scheduler, backup, PWA and build/supply-chain boundaries. Added a private scheduler replay fence, bounded TMDB responses and parallelism, catalog backoff handling, and precise backup client validation. See [findings and evidence](SECURITY_AUDIT.md).
+- Hardened browser HTTP caching, referrers, base URI/plugin policy and CI checkout credentials without changing UI, deployment, account provisioning or provider scope. Removed unused frontend legacy declarations and reused provider helpers.
+- Measured the configured largest chunk at 321.29 kB, down from 540.35 kB; combined entry bytes are essentially unchanged. No chunk-size threshold or dependency changes.
+- Local verification passed: Prettier, ESLint, strict TypeScript, build, 124/124 Vitest, 40 desktop Chromium and 38 iPhone-profile WebKit tests (two pre-existing desktop-only WebGL skips in the iPhone profile), isolated PostgreSQL 17.11 concurrency, and diff review.
+- Production remains at the owner-recorded 13 migrations; migration `202612100012` is local only. No production query, provider request, deployment, commit or push. Phase 10B, Phase 6.9 remaining acceptance and physical iPhone regression remain separately open.
+
+### Phase 10A.1 — Repository cleanup and review follow-up
+
+- Reviewed 155 files and removed one unreachable pointer-motion prototype; narrowed unused exports and corrected active deployment documentation. No dependencies, active assets, stored data, historical migrations or design references removed.
+- TMDB reports the effective shared cooldown. The pending scheduler migration now checks freshness after taking its lock; isolated PostgreSQL verifies true same-tick contention, lock-wait expiry, rollback and compatible manual sync.
+- Final local checks passed: Prettier, ESLint, strict TypeScript, production build, 125/125 Vitest, 40 desktop Chromium and 38 iPhone-profile WebKit tests with two existing WebGL skips on iPhone, isolated PostgreSQL 17.11, and diff review.
+- See the [cleanup inventory and verification](SECURITY_AUDIT.md#phase-10a1--repository-cleanup-and-review-follow-up). No production access, deployment, commit or push; Phase 10B and Phase 6.9 hosted acceptance remain open. No Creative Rebirth work started.

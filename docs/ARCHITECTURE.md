@@ -2,7 +2,7 @@
 
 ## Implemented foundation
 
-Vite bundles a strict TypeScript React client. Tailwind v4 integrates through its Vite plugin. Entry → app composition → launch feature; shared CSS owns tokens, layout and original artwork. Without public Supabase configuration the shell makes no backend requests. Configured builds use the private core below. Browser requests for the shell use the repository base path. Use hash routes when navigation arrives so refreshes resolve to the static entry. Vitest checks rendered content; Playwright exercises the production preview. CI separates the read-only verification job from the Pages deployment identity.
+Vite bundles a strict TypeScript React client. Tailwind v4 integrates through its Vite plugin. The app entry renders owner access; signed-out and unavailable states use the public launch shell, while verified owners reach the archive. Shared CSS owns tokens, layout and original artwork. Without public Supabase configuration the shell makes no backend requests. Configured builds use the private core below. Browser requests use the repository base path and hash routes so refreshes resolve to the static entry. Vitest checks rendered content; Playwright exercises the production preview. CI separates the read-only verification job from the Pages deployment identity.
 
 ## Private data path
 
@@ -119,6 +119,8 @@ The Steam client and UI use library, activity and achievement data. Migration `2
 ## Phase 6.9.2: Automatic Steam synchronization
 
 A named Supabase Cron job posts every five minutes via pg_net once explicitly enabled. The dedicated Edge handler verifies a timestamped HMAC-SHA256 signature before reading Steam credentials or using persistence. Vault and an Edge secret hold the signing key. pg_net queues a short-lived signature. Requests accept an empty body or the empty JSON object used by Cron. The manual Steam endpoint still authenticates the owner JWT and checks ownership.
+
+Phase 10A adds a migration-first replay fence for the next scheduler deployment: an authenticated timestamp is consumed atomically with the automatic database claim, even when a tick has no work. The previous RPC remains for manual Steam and deployment compatibility. See the [security audit](SECURITY_AUDIT.md) for role inventory and hosted acceptance.
 
 The private scheduler row stores the enable switch, 24-hour defaults, shared lease, budget, retry deadline, and last outcome. Automatic claims resume unfinished work before starting another traversal, with library work first when both are eligible to start. The next refresh is due about 24 hours after the prior traversal started. Library runs use their persisted start time, and achievements keep one start anchor for the entire sweep, including manual and zero-item sweeps. Earlier achievement history provides a fallback until the first new anchor is recorded. An explicit zero-game library snapshot refreshes recent activity and records a completed traversal while retaining saved library rows and statuses. Idle claims do no provider work.
 

@@ -152,18 +152,7 @@ export function OwnerAccess() {
             </button>
           )}
           {view.state !== "signed-out" && view.state !== "loading" && (
-            <button
-              onClick={() =>
-                void act(async () => {
-                  const { error } = await client!.auth.signOut({
-                    scope: "local",
-                  });
-                  if (error) throw error;
-                })
-              }
-            >
-              Sign out
-            </button>
+            <button onClick={() => void signOut()}>Sign out</button>
           )}
           {actionError && (
             <p role="alert">
