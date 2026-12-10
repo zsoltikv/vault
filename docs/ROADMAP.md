@@ -99,10 +99,10 @@ The first full achievement traversal, idle behavior, retained counts, seven Perf
 
 Phase 7 is skipped. Existing Xbox schema and fixture history are retained; any cleanup requires its own scope.
 
-### Phase 8 — PWA and iPhone
+### Phase 8 — PWA and iPhone (complete)
 
 - **8A — Local implementation:** provisional VAULT install identity, versioned public-only shell cache, offline connection notice, and iPhone viewport, safe-area and dialog fixes. Supported game contexts are My Collection (IGDB) and Steam Collection.
-- **8B — Pending owner authorization:** deploy and verify the hosted `/vault/` installation/update path and OAuth lifecycle. On a physical iPhone test Safari and Add to Home Screen, portrait/landscape, keyboard/dialog interaction, offline recovery, sign-in return, session restoration, sign-out and website-data deletion followed by fresh sign-in and archive restoration. Verify a compatible desktop browser installation and update separately. Do not equate browser emulation with hosted or physical-device acceptance.
+- **8B — Complete:** hosted deployment, desktop installation and release update, physical iPhone installation, OAuth, session recovery, offline behavior and functional acceptance passed. See PROGRESS.md for evidence and remaining limitations.
 
 ### Phase 10 — Outstanding security acceptance
 

@@ -379,3 +379,50 @@ Phase 7 is cancelled; PlayStation is excluded. Deferred Xbox cleanup: the histor
 Hosted and physical-iPhone acceptance remain pending. WebKit mocks Auth transport with workers blocked because its intercepted cross-origin fetches from controlled documents bypass the fixture; the dedicated WebKit PWA tests enable real workers. Hosted Safari and the installed app must verify that OAuth returns to the same storage context that started PKCE; the worker does not transfer a verifier or session between contexts. Separate approval is required for 8B. Phase 6.9 still awaits recurring daily scheduling and post-automation manual synchronization verification.
 
 Final local verification at the `84f19ee` baseline plus the uncommitted 8A diff: Prettier, ESLint, strict TypeScript, production build and diff checks passed; Vitest 114/114. In lockfile-matched Playwright v1.65.2 Docker with networking disabled: desktop Chromium 39/39; iPhone-profile WebKit 37 passed, two existing desktop-only Gateway/WebGL skips. Reviewed dashboard, search and detail screenshots; verified worker scope, offline recovery and update activation in both engines, along with synthetic Auth recovery (with the worker active in Chromium). The configured fixture build retains the existing Vite chunk-size warning. No commit, push, CI run, deployment or production access.
+
+### Phase 8B — Hosted acceptance and closure
+
+Completed on 2026-12-10.
+
+**Deployment and verification**
+
+- Published Phase 8A implementation commit 50f7f9c.
+- GitHub verification and Pages deployment passed in workflow 48592016068.
+- Local implementation verification: 114 Vitest tests passed; 76 Playwright tests passed with two existing desktop-only WebGL skips.
+- Verified hosted service worker activation, client control and correct /vault/ scope.
+- Inspected the hosted shell cache: three public JavaScript/CSS assets, no private API responses.
+
+**Desktop and physical iPhone acceptance**
+
+- Installed and launched VAULT in standalone mode on Fedora using Brave.
+- Resolved the Brave Flatpak desktop shortcut permission issue locally without application code changes.
+- Verified physical iPhone Home Screen installation, standalone operation, GitHub OAuth return and session persistence.
+- Initial GitHub HTTP 500 errors also affected direct GitHub login over Wi-Fi. Login succeeded over mobile data and the installed application subsequently worked over Wi-Fi. The exact network-related cause was not established.
+- The owner reported PASS for all ten final functional acceptance checks: desktop and iPhone offline recovery, safe areas and orientation, keyboard and search, detail interactions, Movies and TV, My Collection and IGDB, Steam and Perfect Games, sign-out and fresh login, and archive restoration after local website-data deletion.
+
+**Hosted application update**
+
+- Published compatibility and release-versioning fix e709959.
+- Added mobile-web-app-capable metadata while preserving Apple installation metadata.
+- Included HTML and manifest source in the service worker release hash.
+- Formatting, lint, typecheck, three focused worker tests and production build passed.
+- GitHub verification and Pages deployment passed in workflow 48605834516.
+- Verified the new hosted worker installed and waited while the old client remained open.
+- Verified natural activation after desktop VAULT windows were closed.
+- Verified automatic removal of the previous shell cache without manual cache clearing or forced activation.
+- Previous shell version: 747d2e2a03953c16e654.
+- New shell version: a3533bf14d07d80e63ea.
+- Verified the new metadata and retained authenticated archive access after reopening.
+- The hosted release-to-release transition was verified on desktop Brave; local worker update tests also passed in Chromium and WebKit.
+
+**Scope and remaining considerations**
+
+- No production database, provider credentials, authorization policies or Steam scheduler changes.
+- Xbox and PlayStation integrations remain excluded.
+- Deferred Xbox schema and fixture cleanup remains assigned to Phase 10.
+- The existing Vite chunk-size warning remains non-blocking.
+- The provisional visual identity remains until Phase 11.
+- Comprehensive hosted security acceptance remains assigned to Phase 10.
+- Phase 6.9 recurring scheduling and post-automation manual synchronization acceptance remain separately pending.
+
+Phase 8 is complete. Phase 9 — Backup and Restore is the next implementation phase.
