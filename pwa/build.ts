@@ -15,8 +15,13 @@ export function pwaWorker(): Plugin {
         new URL("./worker.js", import.meta.url),
         "utf8",
       );
+      const metadata = await Promise.all(
+        ["../index.html", "../public/manifest.webmanifest"].map((path) =>
+          readFile(new URL(path, import.meta.url), "utf8"),
+        ),
+      );
       const version = createHash("sha256")
-        .update(JSON.stringify([assets, worker]))
+        .update(JSON.stringify([assets, worker, metadata]))
         .digest("hex")
         .slice(0, 20);
       this.emitFile({
