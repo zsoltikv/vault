@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 const base = "http://127.0.0.1:4174/vault/";
@@ -459,4 +460,148 @@ test("editorial navigation preserves focus, active route and browser history", a
   await expect(page.getByRole("searchbox")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(search).toBeFocused();
+});
+
+test("downloads a private backup and confirms a validated restore in Settings", async ({
+  page,
+  context,
+  browserName,
+}, info) => {
+  const reads = await providerFixture(context, true);
+  const document = {
+    format: "vault-archive",
+    version: 1,
+    exported_at: "2026-01-02T03:04:05Z",
+    entries: [],
+    identifiers: [],
+    seasons: [],
+    tmdb: [],
+    tmdb_seasons: [],
+    igdb: [],
+    ownership: [],
+    steam_statuses: [{ app_id: 42, status: "Playing" }],
+  };
+  const blank = { add: 0, match: 0, keep: 0, update: 0 };
+  const preview = {
+    revision: "fixture-revision",
+    blocked: 0,
+    missingSteamAppIds: [],
+    counts: {
+      entries: blank,
+      identifiers: blank,
+      seasons: blank,
+      tmdb: blank,
+      tmdb_seasons: blank,
+      igdb: blank,
+      ownership: blank,
+      steam_statuses: { ...blank, update: 1 },
+    },
+  };
+  let applied = 0;
+  let previewed = 0;
+  await context.route(
+    "https://fixture.supabase.co/rest/v1/rpc/*vault_*",
+    async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path.endsWith("export_vault_backup"))
+        return route.fulfill({ json: document });
+      if (path.endsWith("preview_vault_restore")) {
+        expect(route.request().postDataJSON()).toEqual({ p_backup: document });
+        previewed++;
+        return route.fulfill({
+          json:
+            previewed === 1
+              ? {
+                  ...preview,
+                  counts: { ...preview.counts, steam_statuses: blank },
+                  missingSteamAppIds: [42],
+                }
+              : preview,
+        });
+      }
+      if (path.endsWith("apply_vault_restore")) {
+        expect(route.request().postDataJSON()).toEqual({
+          p_backup: document,
+          p_revision: preview.revision,
+        });
+        applied++;
+        return route.fulfill({ json: preview });
+      }
+      return route.fallback();
+    },
+  );
+  await login(page);
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  if (browserName === "chromium") {
+    await expect
+      .poll(() =>
+        page.evaluate(() => navigator.serviceWorker.controller?.scriptURL),
+      )
+      .toBe(base + "sw.js");
+  }
+  const section = page.getByRole("region", { name: "Backup & Restore" });
+  await expect(section.getByText(/not encrypted/)).toBeVisible();
+  await section.getByRole("button", { name: "Export backup" }).click();
+  const downloadEvent = page.waitForEvent("download");
+  await section.getByRole("link", { name: "Download JSON" }).click();
+  const download = await downloadEvent;
+  expect(download.suggestedFilename()).toBe(
+    "vault-backup-2026-01-02T03-04-05Z.json",
+  );
+  const file = (await download.path())!;
+  expect(JSON.parse(await readFile(file, "utf8"))).toEqual(document);
+
+  const input = section.getByLabel("Choose a VAULT JSON backup");
+  await input.setInputFiles({
+    name: "broken.json",
+    mimeType: "application/json",
+    buffer: Buffer.from("{"),
+  });
+  await expect(section.getByRole("alert")).toContainText(
+    "not valid UTF-8 JSON",
+  );
+  expect(previewed).toBe(0);
+  await input.setInputFiles(file);
+  await expect(
+    section.getByRole("heading", { name: "Restore preview" }),
+  ).toBeVisible();
+  await expect(section.getByRole("alert")).toContainText(
+    "Steam AppIDs before restoring: 42",
+  );
+  await expect(
+    section.getByRole("button", { name: "Confirm restore" }),
+  ).toBeDisabled();
+  await section.getByRole("button", { name: "Cancel" }).click();
+  await expect(input).toBeFocused();
+  expect(applied).toBe(0);
+  await input.setInputFiles(file);
+  await expect(
+    section.getByRole("listitem").filter({ hasText: "Steam statuses:" }),
+  ).toContainText("1 to update");
+  await page.screenshot({
+    path: info.outputPath("backup-preview.png"),
+    fullPage: true,
+  });
+  const previous = reads();
+  await section.getByRole("button", { name: "Confirm restore" }).click();
+  await expect(section.getByRole("status")).toContainText(
+    "Restored Steam statuses: 1",
+  );
+  expect(applied).toBe(1);
+  await expect.poll(reads).toBeGreaterThan(previous);
+
+  const stored = await page.evaluate(async () =>
+    (
+      await Promise.all(
+        (await caches.keys()).map(async (name) =>
+          (await (await caches.open(name)).keys()).map(
+            (request) => request.url,
+          ),
+        ),
+      )
+    ).flat(),
+  );
+  if (browserName === "chromium") expect(stored.length).toBeGreaterThan(0);
+  for (const url of stored)
+    expect(url).toMatch(/\/vault\/assets\/[\w-]+\.(js|css)$/);
 });

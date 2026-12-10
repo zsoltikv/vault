@@ -2069,3 +2069,37 @@
 .igdb-detail .movie-confirm-actions button {
   min-height: 44px;
 }
+
+.workspace .backup-settings label {
+  display: block;
+  margin-top: 16px;
+}
+.workspace .backup-settings input {
+  max-width: 100%;
+  min-height: 44px;
+}
+.workspace .backup-settings button,
+.workspace .backup-settings a[download] {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 4px 8px 4px 0;
+}
+.backup-settings p {
+  overflow-wrap: anywhere;
+}
+.backup-settings .backup-summary {
+  display: block;
+  margin: 12px 0;
+  padding-inline-start: 20px;
+}
+.backup-settings .backup-summary li {
+  display: list-item;
+  padding: 3px 0;
+  border: 0;
+}
+@media (min-width: 851px) {
+  .workspace .backup-settings > :not(h2) {
+    grid-column: 2;
+  }
+}

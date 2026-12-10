@@ -1,0 +1,283 @@
+import { PGlite } from "@electric-sql/pglite";
+import { readFile, readdir } from "node:fs/promises";
+import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
+import schema from "../../src/services/backupSchema.json";
+import {
+  readBackup,
+  validateBackup,
+  type BackupDocument,
+  type RestorePreview,
+} from "../../src/services/backupContract";
+
+const db = new PGlite();
+const owner = "10000000-0000-4000-8000-000000000001";
+const outsider = "10000000-0000-4000-8000-000000000002";
+const movie = "10000000-0000-4000-8000-000000000003";
+const tv = "10000000-0000-4000-8000-000000000004";
+const game = "10000000-0000-4000-8000-000000000005";
+const legacy = "10000000-0000-4000-8000-000000000006";
+const targetMovie = "10000000-0000-4000-8000-000000000007";
+const unsupported = "10000000-0000-4000-8000-000000000008";
+const stamp = "2024-01-02T03:04:05.001+00:00";
+const migrationDir = "supabase/migrations";
+let backup: BackupDocument;
+
+beforeAll(async () => {
+  await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
+    create schema auth; create table auth.users(id uuid primary key);
+    create table auth.identities(user_id uuid references auth.users, provider text, provider_id text);
+    create function auth.uid() returns uuid language sql stable as $$
+      select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+    insert into auth.users values ('${outsider}');`);
+  for (const migration of (await readdir(migrationDir)).sort()) {
+    // The production scheduler depends on Supabase extensions; Backup has no
+    // dependency on the scheduler or its managed schemas.
+    if (
+      !migration.endsWith(".sql") ||
+      migration.endsWith("_steam_scheduler.sql")
+    )
+      continue;
+    await db.exec(await readFile(`${migrationDir}/${migration}`, "utf8"));
+  }
+  await db.exec(`
+    insert into vault_private.owner_identity(github_id) values ('101');
+    insert into auth.users values ('${owner}');
+    insert into auth.identities values ('${owner}','github','101');`);
+  await seed();
+  backup = await rpc("export_vault_backup()");
+}, 30_000);
+
+afterAll(() => db.close());
+
+beforeEach(async () => {
+  await db.exec(`delete from public.collection_entries;
+    update public.steam_library set igdb_id=null,igdb_mapping='unresolved';
+    delete from public.igdb_metadata;
+    delete from public.steam_library;
+    delete from public.steam_profile;`);
+});
+
+async function seed() {
+  await db.exec(`
+    insert into public.collection_entries values
+      ('${movie}','movie','Fixture Movie','Watched','tmdb','123','${stamp}','manual'),
+      ('${tv}','tv','Fixture Show','Watching','tmdb','124','${stamp}','manual'),
+      ('${game}','game','Fixture Game','Wishlist','igdb','15','${stamp}','manual'),
+      ('${legacy}','game','Legacy Game','Playing','steam','42','${stamp}','steam'),
+      ('${unsupported}','game','Excluded Game','Playing','xbox','77','${stamp}','xbox');
+    insert into public.external_identifiers values
+      ('movie','tmdb','123','${movie}','manual'),('movie','imdb','tt123','${movie}','manual'),
+      ('tv','tmdb','124','${tv}','manual'),('game','igdb','15','${game}','manual'),
+      ('game','steam','42','${legacy}','steam'),('game','igdb','15','${legacy}','steam'),
+      ('game','xbox','77','${unsupported}','xbox');
+    insert into public.season_progress(entry_id,season_number,watched) values ('${tv}',0,true),('${tv}',1,false);
+    insert into public.tmdb_metadata(entry_id,kind,external_id,genres)
+      values ('${movie}','movie','123','[{"id":1,"name":"Fixture","discard":"not in export"}]'),('${tv}','tv','124','[]');
+    insert into public.tmdb_seasons(entry_id,season_number,name,episode_count) values ('${tv}',0,'Specials',3);
+    insert into public.igdb_metadata values (15,'{"id":15,"title":"Fixture Game","releasedAt":null,"cover":null,
+      "overview":null,"artwork":null,"genres":[],"platforms":[],"externalGames":[],"discard":"not in export"}','${stamp}');
+    insert into public.platform_ownership(entry_id,platform,platform_game_id,first_imported_at,last_synced_at)
+      values ('${legacy}','steam','42','${stamp}','${stamp}');
+    insert into public.steam_profile(steam_id,observed_at) values ('10000000000000001','${stamp}');
+    insert into public.steam_library(app_id,steam_id,igdb_id,igdb_mapping,status,total_minutes)
+      values (42,'10000000000000001',15,'matched','Completed',432);
+  `);
+}
+
+async function steamPrerequisite() {
+  await db.exec(`insert into public.steam_profile(steam_id,observed_at) values ('10000000000000001','${stamp}');
+    insert into public.steam_library(app_id,steam_id,total_minutes) values (42,'10000000000000001',999);`);
+}
+
+const rpc = <T>(
+  call: string,
+  args: unknown[] = [],
+  role = "authenticated",
+  subject = owner,
+) =>
+  db.transaction(async (tx) => {
+    await tx.exec("set local role " + role);
+    await tx.query("select set_config('request.jwt.claim.sub',$1,true)", [
+      subject,
+    ]);
+    const result = await tx.query<{ value: T }>(
+      "select public." + call + " as value",
+      args,
+    );
+    return result.rows[0]!.value;
+  });
+const preview = (value: unknown = backup) =>
+  rpc<RestorePreview>("preview_vault_restore($1)", [JSON.stringify(value)]);
+const apply = (revision: string, value: unknown = backup) =>
+  rpc<RestorePreview>("apply_vault_restore($1,$2)", [
+    JSON.stringify(value),
+    revision,
+  ]);
+
+test("round trips all supported relationships and timestamps into an initialized empty archive", async () => {
+  expect(validateBackup(backup)).toEqual(backup);
+  expect(JSON.stringify(backup)).not.toMatch(
+    /discard|Excluded Game|total_minutes|10000000000000001|"access_token"|"lease"|"checkpoint"/,
+  );
+  const missing = await preview();
+  expect(missing.missingSteamAppIds).toEqual([42]);
+  await expect(apply(missing.revision)).rejects.toThrow("blockers");
+  expect(
+    (await db.query("select id from public.collection_entries")).rows,
+  ).toHaveLength(0);
+  await steamPrerequisite();
+  const ready = await preview();
+  expect(ready.counts.entries.add).toBe(4);
+  expect(ready.counts.steam_statuses.update).toBe(1);
+  expect(await apply(ready.revision)).toEqual(ready);
+  const second = await rpc<BackupDocument>("export_vault_backup()");
+  expect({ ...second, exported_at: backup.exported_at }).toEqual(backup);
+  expect(
+    (await db.query("select status,total_minutes from public.steam_library"))
+      .rows,
+  ).toEqual([{ status: "Completed", total_minutes: 999 }]);
+  const repeat = await preview();
+  expect(repeat.counts.entries).toEqual({
+    add: 0,
+    match: 4,
+    keep: 0,
+    update: 0,
+  });
+  await apply(repeat.revision);
+});
+
+test("remaps canonical matches, preserves edits and unrelated rows, and rejects stale previews", async () => {
+  await steamPrerequisite();
+  await db.exec(`
+    insert into public.collection_entries values ('${targetMovie}','movie','Edited','Watchlist','tmdb','123','${stamp}','manual');
+    insert into public.external_identifiers values ('movie','tmdb','123','${targetMovie}','manual');
+    select public.add_collection_entry('movie','Unrelated','Watchlist','tmdb','777');`);
+  const first = await preview();
+  expect(first.counts.entries.keep).toBe(1);
+  await db.exec("update public.steam_library set status='Playing'");
+  await expect(apply(first.revision)).rejects.toThrow("stale");
+  await apply((await preview()).revision);
+  expect(
+    (
+      await db.query(
+        "select title,status from public.collection_entries where kind='movie' order by title",
+      )
+    ).rows,
+  ).toEqual([
+    { title: "Edited", status: "Watchlist" },
+    { title: "Unrelated", status: "Watchlist" },
+  ]);
+  expect(
+    (
+      await db.query(
+        "select entry_id from public.external_identifiers where provider='imdb'",
+      )
+    ).rows,
+  ).toEqual([{ entry_id: targetMovie }]);
+  expect(
+    (await db.query("select status from public.steam_library")).rows,
+  ).toEqual([{ status: "Playing" }]);
+});
+
+test("rolls back earlier writes if a later restore step fails", async () => {
+  await steamPrerequisite();
+  await db.exec(`create function public.reject_fixture() returns trigger language plpgsql as $$
+    begin raise exception 'Fixture failure'; end $$;
+    create trigger reject_fixture before insert on public.tmdb_seasons for each row execute function public.reject_fixture();`);
+  try {
+    await expect(apply((await preview()).revision)).rejects.toThrow(
+      "Fixture failure",
+    );
+    expect(
+      (await db.query("select id from public.collection_entries")).rows,
+    ).toHaveLength(0);
+    expect(
+      (await db.query("select status from public.steam_library")).rows,
+    ).toEqual([{ status: "Unassigned" }]);
+  } finally {
+    await db.exec(
+      "drop trigger reject_fixture on public.tmdb_seasons; drop function public.reject_fixture()",
+    );
+  }
+});
+
+test("validates the allowlist on both sides and denies direct unauthorized calls", async () => {
+  expect(
+    (await db.query("select vault_private.backup_schema() as value")).rows,
+  ).toEqual([{ value: schema }]);
+  const invalid = [
+    { ...backup, version: 2 },
+    { ...backup, access_token: "fixture" },
+    {
+      ...backup,
+      entries: [
+        { ...(backup.entries as object[])[0], status: "Playing" },
+        ...(backup.entries as object[]).slice(1),
+      ],
+    },
+    { ...backup, identifiers: [] },
+    {
+      ...backup,
+      entries: [
+        ...(backup.entries as object[]),
+        ...(backup.entries as object[]).slice(0, 1),
+      ],
+    },
+    {
+      ...backup,
+      igdb: [
+        {
+          ...(backup.igdb as { metadata: object }[])[0],
+          metadata: {
+            ...(backup.igdb as { metadata: object }[])[0]!.metadata,
+            secret: "fixture",
+          },
+        },
+      ],
+    },
+  ];
+  for (const value of invalid) {
+    expect(() => validateBackup(value)).toThrow();
+    await expect(preview(value)).rejects.toThrow(/Invalid|Duplicate/);
+    await expect(apply("fake", value)).rejects.toThrow(/Invalid|Duplicate/);
+  }
+  await expect(
+    preview({ ...backup, unknown: "x".repeat(8 * 1024 * 1024) }),
+  ).rejects.toThrow("8 MiB");
+  await expect(readBackup(new File(["{"], "broken.json"))).rejects.toThrow(
+    "not valid",
+  );
+  await expect(
+    readBackup(new File([new Uint8Array(8 * 1024 * 1024 + 1)], "large.json")),
+  ).rejects.toThrow("8 MiB");
+  for (const [call, args] of [
+    ["export_vault_backup()", []],
+    ["preview_vault_restore($1)", [JSON.stringify(backup)]],
+    ["apply_vault_restore($1,$2)", [JSON.stringify(backup), "fake"]],
+  ] as const) {
+    await expect(rpc(call, [...args], "anon", "")).rejects.toThrow(
+      "permission denied",
+    );
+    await expect(
+      rpc(call, [...args], "authenticated", outsider),
+    ).rejects.toThrow("Owner access required");
+  }
+});
+
+test("exports beyond default API row limits and reports alias collisions", async () => {
+  await db.exec(`with entries as (
+    insert into public.collection_entries(kind,title,status,primary_provider,primary_external_id)
+      select 'movie','Fixture ' || n,'Watched','tmdb',n::text from generate_series(2000,3100) n
+      returning id,kind,primary_external_id
+    ) insert into public.external_identifiers(entry_id,kind,provider,external_id)
+      select id,kind,'tmdb',primary_external_id from entries;`);
+  const wide = await rpc<BackupDocument>("export_vault_backup()");
+  expect(wide.entries).toHaveLength(1101);
+  expect(wide.identifiers).toHaveLength(1101);
+  await steamPrerequisite();
+  await db.exec(`insert into public.external_identifiers(entry_id,kind,provider,external_id)
+    select id,kind,'imdb','tt123' from public.collection_entries where primary_external_id='2000';`);
+  const conflict = await preview();
+  expect(conflict.blocked).toBe(1);
+  await expect(apply(conflict.revision)).rejects.toThrow("blockers");
+});

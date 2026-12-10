@@ -1,3 +1,4 @@
+import { BackupSettings } from "../backup/BackupSettings";
 import { flushSync } from "react-dom";
 import {
   captureArtwork,
@@ -433,6 +434,7 @@ export function Archive({
                   <a href="#steam">Steam Collection</a>.
                 </p>
               </section>
+              <BackupSettings refreshArchive={refreshArchive} />
               <section className="settings-section">
                 <h2>About &amp; Credits</h2>
                 <TmdbAttribution />

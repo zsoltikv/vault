@@ -426,3 +426,11 @@ Completed on 2026-12-10.
 - Phase 6.9 recurring scheduling and post-automation manual synchronization acceptance remain separately pending.
 
 Phase 8 is complete. Phase 9 — Backup and Restore is the next implementation phase.
+
+### Phase 9A — Backup and restore
+
+Implemented [version 1 archive backup and restore](BACKUP_RESTORE.md) from the `4fbdf2a` baseline. The forward-only migration adds owner-only snapshot, preview and atomic restore RPCs; Settings prepares a private JSON download and requires explicit confirmation after validation and preview. Restore preserves existing conflicting values, remaps matching entry IDs, and requires active library rows for referenced Steam AppIDs without restoring Steam telemetry or operational state.
+
+No production database access, migration application, deployment, commit or push. Hosted and physical iPhone file acceptance are pending 9B authorization. Phase 6.9 recurring scheduling and post-automation manual synchronization acceptance remain open.
+
+Final local verification: Prettier, ESLint, strict TypeScript, production build and diff checks passed; Vitest 119/119. Lockfile-matched, network-disabled Playwright v1.65.2: desktop Chromium 40/40; iPhone-profile WebKit 38 passed with two existing desktop-only Gateway/WebGL skips. Both profiles exercised the Settings download and restore using synthetic transport fixtures; Cache Storage was checked with the worker active in Chromium. Reviewed the desktop and iPhone-profile Settings renders. A separate disposable, network-disabled PostgreSQL 17 run passed the two-connection Steam writer contention test. The configured browser fixture retains the existing Vite chunk-size warning.

@@ -1,0 +1,230 @@
+import schema from "./backupSchema.json";
+
+export const backupMaxBytes = 8 * 1024 * 1024;
+type Value =
+  string | number | boolean | null | Value[] | { [key: string]: Value };
+export type BackupDocument = { [key: string]: Value };
+type Row = Record<string, Value>;
+
+interface Rule {
+  type?: string;
+  nullable?: boolean;
+  format?: string;
+  pattern?: string;
+  min?: number;
+  max?: number;
+  values?: unknown[];
+  items?: Rule;
+}
+
+const keys = {
+  entries: [
+    "kind",
+    "collection_context",
+    "primary_provider",
+    "primary_external_id",
+  ],
+  identifiers: ["kind", "collection_context", "provider", "external_id"],
+  seasons: ["entry_id", "season_number"],
+  tmdb: ["entry_id"],
+  tmdb_seasons: ["entry_id", "season_number"],
+  igdb: ["igdb_id"],
+  ownership: ["platform", "platform_game_id"],
+  steam_statuses: ["app_id"],
+} as const;
+
+export type BackupBucket = keyof typeof keys;
+export type RestorePreview = {
+  counts: Record<
+    BackupBucket,
+    { add: number; match: number; keep: number; update: number }
+  >;
+  blocked: number;
+  missingSteamAppIds: number[];
+  revision: string;
+};
+
+function shape(value: unknown, rule: Rule, location: string): void {
+  if (value === null && rule.nullable) return;
+  if (
+    !rule.type &&
+    value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value)
+  ) {
+    const expected = Object.entries(rule);
+    if (
+      expected.length === Object.keys(value).length &&
+      expected.every(([key]) => Object.hasOwn(value, key))
+    ) {
+      for (const [key, next] of expected)
+        shape((value as Row)[key], next, location + "." + key);
+      return;
+    }
+  } else if (
+    rule.type === "array" &&
+    Array.isArray(value) &&
+    value.length <= rule.max!
+  ) {
+    value.forEach((item, index) =>
+      shape(item, rule.items!, `${location}[${index + 1}]`),
+    );
+    return;
+  } else if (rule.type === "enum" && rule.values?.includes(value)) {
+    return;
+  } else if (rule.type === "boolean" && typeof value === "boolean") {
+    return;
+  } else if (
+    rule.type === "number" &&
+    typeof value === "number" &&
+    Number.isSafeInteger(value) &&
+    value >= rule.min! &&
+    value <= rule.max!
+  ) {
+    return;
+  } else if (
+    rule.type === "string" &&
+    typeof value === "string" &&
+    !value.includes("\0") &&
+    [...value].length <= rule.max! &&
+    (!rule.pattern ||
+      new RegExp(rule.pattern.replace("[^[:space:]]", "\\S")).test(value))
+  ) {
+    if (!rule.format) return;
+    const day = value.slice(0, 10);
+    const date = new Date(day);
+    if (
+      !Number.isNaN(date.valueOf()) &&
+      date.toISOString().slice(0, 10) === day &&
+      Number.isFinite(Date.parse(value))
+    )
+      return;
+  }
+  throw new Error(`Invalid backup field: ${location}.`);
+}
+
+const identity = (item: Row, fields: readonly string[]) =>
+  JSON.stringify(fields.map((field) => item[field]));
+
+export function validateBackup(input: unknown): BackupDocument {
+  shape(input, schema as unknown as Rule, "backup");
+  const document = input as BackupDocument;
+  const rows = document as Record<BackupBucket, Row[]>;
+  for (const bucket of Object.keys(keys) as BackupBucket[]) {
+    const identities = new Set(
+      rows[bucket].map((item) => identity(item, keys[bucket])),
+    );
+    if (identities.size !== rows[bucket].length)
+      throw new Error(`Duplicate identity in ${bucket}.`);
+  }
+  const entries = new Map(rows.entries.map((item) => [item.id, item]));
+  if (entries.size !== rows.entries.length)
+    throw new Error("Duplicate entry ID.");
+  const aliases = new Set(
+    rows.identifiers.map((item) =>
+      identity(item, ["entry_id", ...keys.identifiers]),
+    ),
+  );
+  const tmdb = new Map(rows.tmdb.map((item) => [item.entry_id, item]));
+  const igdbIds = new Set(
+    rows.identifiers
+      .filter((item) => item.provider === "igdb")
+      .map((item) => item.external_id),
+  );
+  const status = {
+    movie: ["Watchlist", "Watched"],
+    tv: ["Watchlist", "Watching", "Completed"],
+    game: ["Wishlist", "Backlog", "Playing", "Completed"],
+  };
+  if (
+    rows.entries.some(
+      (item) =>
+        !status[item.kind as keyof typeof status].includes(
+          item.status as string,
+        ) ||
+        (item.kind !== "game" && item.collection_context !== "manual") ||
+        !aliases.has(
+          JSON.stringify([
+            item.id,
+            item.kind,
+            item.collection_context,
+            item.primary_provider,
+            item.primary_external_id,
+          ]),
+        ),
+    ) ||
+    rows.identifiers.some((item) => {
+      const entry = entries.get(item.entry_id);
+      const id = item.external_id as string;
+      return (
+        entry?.kind !== item.kind ||
+        entry?.collection_context !== item.collection_context ||
+        ["xbox", "xbl", "playstation", "psn"].includes(
+          item.provider as string,
+        ) ||
+        (item.provider === "steam" &&
+          (item.kind !== "game" ||
+            item.collection_context !== "steam" ||
+            !/^[1-9][0-9]{0,9}$/.test(id) ||
+            Number(id) > 4294967295)) ||
+        (item.provider === "igdb" &&
+          (item.kind !== "game" || !/^[1-9][0-9]{0,14}$/.test(id))) ||
+        (item.provider === "tmdb" &&
+          (item.kind === "game" || !/^[1-9][0-9]{0,8}$/.test(id)))
+      );
+    }) ||
+    rows.seasons.some((item) => entries.get(item.entry_id)?.kind !== "tv") ||
+    rows.tmdb.some(
+      (item) =>
+        !aliases.has(
+          JSON.stringify([
+            item.entry_id,
+            item.kind,
+            "manual",
+            "tmdb",
+            item.external_id,
+          ]),
+        ),
+    ) ||
+    rows.tmdb_seasons.some((item) => tmdb.get(item.entry_id)?.kind !== "tv") ||
+    rows.igdb.some(
+      (item) =>
+        (item.metadata as Row).id !== item.igdb_id ||
+        !igdbIds.has(String(item.igdb_id)),
+    ) ||
+    rows.ownership.some(
+      (item) =>
+        !aliases.has(
+          JSON.stringify([
+            item.entry_id,
+            "game",
+            "steam",
+            "steam",
+            item.platform_game_id,
+          ]),
+        ) ||
+        Date.parse(item.last_synced_at as string) <
+          Date.parse(item.first_imported_at as string),
+    )
+  )
+    throw new Error(
+      "Invalid backup status, collection context or relationship.",
+    );
+  return document;
+}
+
+export async function readBackup(file: File) {
+  if (!file.size || file.size > backupMaxBytes)
+    throw new Error("Choose a JSON backup no larger than 8 MiB.");
+  let data: unknown;
+  try {
+    data = JSON.parse(
+      new TextDecoder("utf-8", { fatal: true }).decode(
+        await file.arrayBuffer(),
+      ),
+    );
+  } catch {
+    throw new Error("The file is not valid UTF-8 JSON.");
+  }
+  return validateBackup(data);
+}

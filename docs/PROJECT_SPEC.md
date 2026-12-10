@@ -13,6 +13,8 @@ VAULT — Your media. Your universe. One explicitly authorized owner tracks movi
 
 Supabase Auth (GitHub OAuth), backend owner authorization, PostgreSQL and RLS guard every personal collection. Restore synced records after Safari website-data deletion and reauthentication. Browser storage must not be authoritative. Privileged API credentials stay server-side only. Private collection data must never enter the public repository.
 
+The [owner's versioned JSON backup](BACKUP_RESTORE.md) is a private, unencrypted archive snapshot. Restore requires a read-only preview and explicit confirmation, preserves existing conflicting values, and does not restore provider telemetry or infrastructure state.
+
 Deliver an installable PWA under `/vault/`. Offline navigation shows a connection notice, not private records. Provide responsive desktop navigation and mobile bottom navigation, clear loading/empty/error/success states, and accessible motion as specified in the design system.
 
 Out of scope: ratings, favorites, personal reviews/notes, completion dates, episode tracking, public registration and multi-user operation. Phase 1 contains tooling, documentation, deployment configuration and a temporary launch screen only.

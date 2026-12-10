@@ -1,3 +1,4 @@
+import type { BackupDocument, RestorePreview } from "./backupContract";
 import type { SteamAchievementSummary, SteamRows } from "./steamRows";
 import type { Details } from "../../supabase/functions/tmdb/contracts";
 import type { GameDetails } from "../../supabase/functions/igdb/contracts";
@@ -82,6 +83,18 @@ export type Database = {
       };
     };
     Functions: {
+      export_vault_backup: {
+        Args: Record<never, never>;
+        Returns: BackupDocument;
+      };
+      preview_vault_restore: {
+        Args: { p_backup: BackupDocument };
+        Returns: RestorePreview;
+      };
+      apply_vault_restore: {
+        Args: { p_backup: BackupDocument; p_revision: string };
+        Returns: RestorePreview;
+      };
       save_tmdb_details: {
         Args: { p_details: Details; p_status: string | null };
         Returns: string;

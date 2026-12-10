@@ -1,0 +1,354 @@
+{
+  "format": {
+    "type": "enum",
+    "values": ["vault-archive"]
+  },
+  "version": {
+    "type": "enum",
+    "values": [1]
+  },
+  "exported_at": {
+    "type": "string",
+    "max": 40,
+    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,6})?(Z|[+-][0-9]{2}:[0-9]{2})$",
+    "format": "timestamp"
+  },
+  "entries": {
+    "type": "array",
+    "max": 20000,
+    "items": {
+      "id": {
+        "type": "string",
+        "max": 36,
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+      },
+      "kind": {
+        "type": "enum",
+        "values": ["movie", "tv", "game"]
+      },
+      "collection_context": {
+        "type": "enum",
+        "values": ["manual", "steam"]
+      },
+      "title": {
+        "type": "string",
+        "max": 4096,
+        "pattern": "[^[:space:]]"
+      },
+      "status": {
+        "type": "enum",
+        "values": [
+          "Wishlist",
+          "Backlog",
+          "Playing",
+          "Completed",
+          "Watchlist",
+          "Watched",
+          "Watching"
+        ]
+      },
+      "primary_provider": {
+        "type": "string",
+        "max": 64,
+        "pattern": "^[a-z0-9][a-z0-9_-]*$"
+      },
+      "primary_external_id": {
+        "type": "string",
+        "max": 256,
+        "pattern": "[^[:space:]]"
+      },
+      "added_at": {
+        "type": "string",
+        "max": 40,
+        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,6})?(Z|[+-][0-9]{2}:[0-9]{2})$",
+        "format": "timestamp"
+      }
+    }
+  },
+  "identifiers": {
+    "type": "array",
+    "max": 20000,
+    "items": {
+      "entry_id": {
+        "type": "string",
+        "max": 36,
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+      },
+      "kind": {
+        "type": "enum",
+        "values": ["movie", "tv", "game"]
+      },
+      "collection_context": {
+        "type": "enum",
+        "values": ["manual", "steam"]
+      },
+      "provider": {
+        "type": "string",
+        "max": 64,
+        "pattern": "^[a-z0-9][a-z0-9_-]*$"
+      },
+      "external_id": {
+        "type": "string",
+        "max": 256,
+        "pattern": "[^[:space:]]"
+      }
+    }
+  },
+  "seasons": {
+    "type": "array",
+    "max": 20000,
+    "items": {
+      "entry_id": {
+        "type": "string",
+        "max": 36,
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+      },
+      "season_number": {
+        "type": "number",
+        "min": 0,
+        "max": 2147483647
+      },
+      "watched": {
+        "type": "boolean"
+      }
+    }
+  },
+  "tmdb": {
+    "type": "array",
+    "max": 20000,
+    "items": {
+      "entry_id": {
+        "type": "string",
+        "max": 36,
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+      },
+      "kind": {
+        "type": "enum",
+        "values": ["movie", "tv"]
+      },
+      "external_id": {
+        "type": "string",
+        "max": 9,
+        "pattern": "^[1-9][0-9]{0,8}$"
+      },
+      "original_title": {
+        "type": "string",
+        "max": 4096,
+        "nullable": true
+      },
+      "release_date": {
+        "type": "string",
+        "max": 10,
+        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+        "format": "date",
+        "nullable": true
+      },
+      "overview": {
+        "type": "string",
+        "max": 16000,
+        "nullable": true
+      },
+      "runtime": {
+        "type": "number",
+        "min": 1,
+        "max": 2147483647,
+        "nullable": true
+      },
+      "poster_path": {
+        "type": "string",
+        "max": 256,
+        "pattern": "^/[A-Za-z0-9_.-]+$",
+        "nullable": true
+      },
+      "backdrop_path": {
+        "type": "string",
+        "max": 256,
+        "pattern": "^/[A-Za-z0-9_.-]+$",
+        "nullable": true
+      },
+      "genres": {
+        "type": "array",
+        "max": 128,
+        "items": {
+          "id": {
+            "type": "number",
+            "min": 1,
+            "max": 2147483647
+          },
+          "name": {
+            "type": "string",
+            "max": 256,
+            "pattern": "[^[:space:]]"
+          }
+        }
+      }
+    }
+  },
+  "tmdb_seasons": {
+    "type": "array",
+    "max": 20000,
+    "items": {
+      "entry_id": {
+        "type": "string",
+        "max": 36,
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+      },
+      "season_number": {
+        "type": "number",
+        "min": 0,
+        "max": 2147483647
+      },
+      "name": {
+        "type": "string",
+        "max": 4096,
+        "nullable": true
+      },
+      "poster_path": {
+        "type": "string",
+        "max": 256,
+        "pattern": "^/[A-Za-z0-9_.-]+$",
+        "nullable": true
+      },
+      "episode_count": {
+        "type": "number",
+        "min": 0,
+        "max": 2147483647,
+        "nullable": true
+      }
+    }
+  },
+  "igdb": {
+    "type": "array",
+    "max": 20000,
+    "items": {
+      "igdb_id": {
+        "type": "number",
+        "min": 1,
+        "max": 999999999999999
+      },
+      "observed_at": {
+        "type": "string",
+        "max": 40,
+        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,6})?(Z|[+-][0-9]{2}:[0-9]{2})$",
+        "format": "timestamp"
+      },
+      "metadata": {
+        "id": {
+          "type": "number",
+          "min": 1,
+          "max": 999999999999999
+        },
+        "title": {
+          "type": "string",
+          "max": 300,
+          "pattern": "[^[:space:]]"
+        },
+        "releasedAt": {
+          "type": "string",
+          "max": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "format": "date",
+          "nullable": true
+        },
+        "cover": {
+          "type": "string",
+          "max": 64,
+          "pattern": "^[A-Za-z0-9_]+$",
+          "nullable": true
+        },
+        "artwork": {
+          "type": "string",
+          "max": 64,
+          "pattern": "^[A-Za-z0-9_]+$",
+          "nullable": true
+        },
+        "overview": {
+          "type": "string",
+          "max": 8000,
+          "nullable": true
+        },
+        "genres": {
+          "type": "array",
+          "max": 64,
+          "items": {
+            "type": "string",
+            "max": 120,
+            "pattern": "[^[:space:]]"
+          }
+        },
+        "platforms": {
+          "type": "array",
+          "max": 64,
+          "items": {
+            "type": "string",
+            "max": 120,
+            "pattern": "[^[:space:]]"
+          }
+        },
+        "externalGames": {
+          "type": "array",
+          "max": 256,
+          "items": {
+            "sourceId": {
+              "type": "number",
+              "min": 1,
+              "max": 9007199254740991
+            },
+            "uid": {
+              "type": "string",
+              "max": 160,
+              "pattern": "[^[:space:]]"
+            }
+          }
+        }
+      }
+    }
+  },
+  "ownership": {
+    "type": "array",
+    "max": 20000,
+    "items": {
+      "entry_id": {
+        "type": "string",
+        "max": 36,
+        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+      },
+      "platform": {
+        "type": "enum",
+        "values": ["steam"]
+      },
+      "platform_game_id": {
+        "type": "string",
+        "max": 10,
+        "pattern": "^[1-9][0-9]{0,9}$"
+      },
+      "first_imported_at": {
+        "type": "string",
+        "max": 40,
+        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,6})?(Z|[+-][0-9]{2}:[0-9]{2})$",
+        "format": "timestamp"
+      },
+      "last_synced_at": {
+        "type": "string",
+        "max": 40,
+        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,6})?(Z|[+-][0-9]{2}:[0-9]{2})$",
+        "format": "timestamp"
+      }
+    }
+  },
+  "steam_statuses": {
+    "type": "array",
+    "max": 20000,
+    "items": {
+      "app_id": {
+        "type": "number",
+        "min": 1,
+        "max": 4294967295
+      },
+      "status": {
+        "type": "enum",
+        "values": ["Wishlist", "Backlog", "Playing", "Completed"]
+      }
+    }
+  }
+}
