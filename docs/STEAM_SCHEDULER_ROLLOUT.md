@@ -1,6 +1,6 @@
 # Steam scheduler hosted rollout
 
-Phase 10A's replay fence is **not deployed**. For the next rollout, apply migration `202612100012` before updating the scheduler Edge bundle; existing manual synchronization and Cron configuration are unchanged. Use the [Phase 10B acceptance plan](SECURITY_AUDIT.md#phase-10b--separately-authorized-acceptance-not-executed), not the initial activation checklist, for this upgrade.
+Phase 10's replay fence was deployed on 2026-12-10 using migration `202612100012` before Steam Scheduler v4. Natural signed ticks and cooldown recovery passed. See the [production verification record](PROGRESS.md#phase-10b--production-rollout-and-acceptance). Existing manual synchronization and Cron configuration were preserved.
 
 Phase 6.9.2 ships with the database switch off and no Cron job. The commands below are for a separately authorized rollout. Supabase Cron uses `pg_net` to invoke the dedicated `steam-scheduler` Edge Function.
 
@@ -62,3 +62,9 @@ where singleton and last_result = 'configuration' and lease is null;
 3. Preserve post-backup writes. If pre-6.9.1 compatibility is genuinely required, restore and validate the backup separately and plan an explicit forward recovery of the dropped statistics schema and data. A pre-6.9.1 frontend or Edge version expects objects removed by 009. Verify the manual flows, saved data and access protections after rollback before considering a new activation.
 
 Supabase references: [Scheduling Edge Functions](https://supabase.com/docs/guides/functions/schedule-functions), [pg_net](https://supabase.com/docs/guides/database/extensions/pg_net), [Cron quickstart](https://supabase.com/docs/guides/cron/quickstart).
+
+## Phase 10B scheduler update
+
+Migration `202612100012` and Steam Scheduler v4 are deployed. The 21:00 natural tick initialized the replay marker; the 21:10 tick recovered from cooldown, advanced the achievement checkpoint from six to seven and reset failures to zero.
+
+Phase 6.9 remains open for its remaining operational acceptance, including usage review and post-automation manual synchronization. No additional production scheduler configuration change was made during Phase 10.

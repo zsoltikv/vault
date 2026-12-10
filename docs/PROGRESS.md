@@ -512,3 +512,26 @@ Phase 9 is complete. Phase 10 — Security Audit and Cleanup is the next impleme
 - TMDB reports the effective shared cooldown. The pending scheduler migration now checks freshness after taking its lock; isolated PostgreSQL verifies true same-tick contention, lock-wait expiry, rollback and compatible manual sync.
 - Final local checks passed: Prettier, ESLint, strict TypeScript, production build, 125/125 Vitest, 40 desktop Chromium and 38 iPhone-profile WebKit tests with two existing WebGL skips on iPhone, isolated PostgreSQL 17.11, and diff review.
 - See the [cleanup inventory and verification](SECURITY_AUDIT.md#phase-10a1--repository-cleanup-and-review-follow-up). No production access, deployment, commit or push; Phase 10B and Phase 6.9 hosted acceptance remain open. No Creative Rebirth work started.
+
+### Phase 10B — Production rollout and acceptance
+
+Completed on 2026-12-10 with owner-approved deferred verification.
+
+- Implementation commit: `b57bca6` (`feat(security): harden VAULT and clean up repository`).
+- Final local verification: Prettier, ESLint, strict TypeScript, build, 125/125 Vitest, 40 Chromium and 38 iPhone-profile WebKit passes, two existing desktop-only WebGL skips, and isolated PostgreSQL 17.11 concurrency tests.
+- A fresh private infrastructure backup passed all five SHA256 checks. Its compatible data blocks and 13 migration-history entries were restored into a separate network-isolated database. Five empty incompatible managed-schema COPY blocks were excluded. Foreign-key and owner identity checks passed. This was a data restore on an initialized schema, not a complete infrastructure rebuild.
+- Migration `202612100012` passed rehearsals on both isolated database copies with retained application fingerprints unchanged. Production migration completed with 14/14 matching versions and a clean post-migration dry run.
+- Production counts remained 264 collection entries, 264 identifiers, 77 season progress records, 88 active Steam games, 4148 achievement definitions and 4032 achievement progress rows. Steam statuses remained one Completed and 87 Unassigned.
+- Edge deployments completed: TMDB v9, IGDB v7, Steam v7 and Steam Scheduler v4. Existing Cron configuration was preserved.
+- At 21:00 Europe/Budapest, the natural scheduler tick initialized the new replay marker during cooldown. At 21:10 it advanced the achievement checkpoint from six to seven, returned HTTP 200 and reset consecutive failures to zero.
+- Hosted HTTP checks passed 19/19: anonymous and malformed bearer denial, unsigned scheduler denial, valid owner Edge reads, backup export and preview with no-store, and safe invalid-apply rejection. No successful production restore was executed.
+- Production checks confirmed 10 RPC privilege configurations, RLS on all 16 application/private tables, owner-based policies, status-only Steam column UPDATE, private schema restrictions, enabled deferred registration protection and the security-invoker achievement view.
+- Controlled non-owner SQL checks passed 19/19 on the isolated restored database: owner predicate denial, zero visible rows across 14 tables and one view, and denial of all three backup RPCs. This is not a real non-owner JWT HTTP test.
+- GitHub Actions run `48635793758` passed both verify and deploy jobs. Desktop release `2622c051ab3c9e6a4aff` activated with four matching precached assets, one current cache and the new partial CSP meta policy. The previous cache was removed without manual deletion.
+- Earlier desktop and physical iPhone functional checks passed, but the desktop was still using an older release. After the release update and reopening, the owner reported 24/24 final functional checks passed across desktop, physical iPhone Safari and installed iPhone PWA. The exact iPhone release hash was not independently inspected.
+
+The owner approved closing Phase 10 with documented verification limits. Phase 11 Creative Rebirth is the next development phase.
+
+Actual expired-token HTTP tests and valid non-owner HTTP tests remain unverified and are carried forward to Phase 12. Do not weaken production registration or forge production tokens. Other outstanding acceptance-plan details remain subject to final verification.
+
+Phase 6.9 remains independently open for usage review, remaining automatic traversal observation and post-automation manual synchronization acceptance. These do not block Phase 11.

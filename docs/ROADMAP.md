@@ -107,10 +107,22 @@ Phase 7 is skipped. Existing Xbox schema and fixture history are retained; any c
 ### Phase 9 — Backup and restore (complete)
 
 - **9A — Local implementation:** owner-authorized archive export, validated preview, non-destructive transactional restore. See the [backup contract](BACKUP_RESTORE.md).
-- **9B — Complete:** isolated migration and archive round trip, production deployment, hosted anonymous RPC denial, desktop and physical iPhone functional acceptance passed. Hosted authenticated non-owner HTTP acceptance remains assigned to Phase 10. See PROGRESS.md for verification evidence and limitations.
+- **9B — Complete:** isolated migration and archive round trip, production deployment, hosted anonymous RPC denial, desktop and physical iPhone functional acceptance passed. Hosted authenticated non-owner HTTP acceptance is deferred to Phase 12. See PROGRESS.md for verification evidence and limitations.
 
 ### Phase 10 — Security audit and cleanup
 
-- **10A — Local audit and hardening:** see the [security audit](SECURITY_AUDIT.md) and [verification record](PROGRESS.md#phase-10a--security-audit-and-cleanup). The scheduler replay migration and updated Edge/Pages builds have not been rolled out.
+- **10A — Local audit and hardening:** see the [security audit](SECURITY_AUDIT.md) and [verification record](PROGRESS.md#phase-10a--security-audit-and-cleanup). The reviewed changes were deployed during Phase 10B.
 - **10A.1 — Local cleanup and review follow-up:** see the [repository cleanup inventory](SECURITY_AUDIT.md#phase-10a1--repository-cleanup-and-review-follow-up). Confirmed dead code is removed; the existing owner-access shell and Image Gateway remain active. TMDB now reports its effective shared cooldown, and isolated PostgreSQL checks cover scheduler replay and expiry under concurrent claims.
-- **10B — Hosted acceptance pending separate authorization:** rehearse and deploy the reviewed changes; verify real Auth, direct Edge/REST denial, scheduler operation, desktop and physical iPhone regression without relaxing production registration. Follow the [acceptance plan](SECURITY_AUDIT.md#phase-10b--separately-authorized-acceptance-not-executed). Phase 6.9 remaining acceptance is separate.
+- **10B — Closed with documented verification limits:** production migration, Edge/Pages rollout, scheduler recovery, direct HTTP authorization checks, isolated non-owner SQL checks and final desktop/physical iPhone functional checks passed. See the [production verification record](PROGRESS.md#phase-10b--production-rollout-and-acceptance). Remaining security acceptance is deferred to Phase 12; Phase 6.9 operational acceptance remains separate.
+
+### Phase 11 — Creative Rebirth: next development phase
+
+Phase 10 is closed with documented verification limits. Begin by exploring distinct creative concepts and working interactive prototypes using the seven owner-approved references. Choose the visual direction with the owner before implementing the full frontend overhaul.
+
+Preserve established application behavior, owner-only security, independent My Collection and Steam Collection identities, backup compatibility and PWA support. Xbox and PlayStation integrations remain excluded.
+
+### Phase 12 — Deferred security acceptance
+
+Complete the outstanding checks listed in the [security audit closure](SECURITY_AUDIT.md#phase-10b--executed-acceptance-and-deferred-checks), including actual expired-token rejection and controlled valid non-owner HTTP denial. Do not weaken production registration protection.
+
+Phase 6.9 usage review and post-automation manual synchronization acceptance remain separately tracked until verified.

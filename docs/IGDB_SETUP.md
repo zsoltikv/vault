@@ -2,7 +2,7 @@
 
 Az alábbi lépéseket csak külön éles jóváhagyás után végezd el. A GitHub Pages telepítése nem állít be Supabase-titkokat, nem futtat migrációt, és nem telepíti az Edge Functiont.
 
-Ez az útmutató az első Phase 5A telepítést dokumentálja; meglévő környezetben ne futtasd újra a korábbi migrációkat. Az aktív IGDB-katalógust a My Collection és a Steam-leképezés használja. A függő frissítéshez [a Phase 10B elfogadási terv](SECURITY_AUDIT.md#phase-10b--separately-authorized-acceptance-not-executed) az irányadó.
+Ez az útmutató az első Phase 5A telepítést dokumentálja; meglévő környezetben ne futtasd újra a korábbi migrációkat. Az aktív IGDB-katalógust a My Collection és a Steam-leképezés használja. A Phase 10 frissítése IGDB v7 verzióként élesítve lett; lásd az [éles ellenőrzési eredményeket](PROGRESS.md#phase-10b--production-rollout-and-acceptance).
 
 ## 1. Twitch-alkalmazás és Supabase-titkok
 

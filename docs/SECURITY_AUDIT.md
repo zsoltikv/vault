@@ -88,3 +88,23 @@ Static, dynamic and re-export imports were traversed from the application, Edge 
 4. **Controlled outsider and privileges.** On a separately authorized staging clone with synthetic provider/DB data and an existing legitimate non-owner fixture, repeat all three Edge reads and all three backup RPCs with a valid non-owner JWT. Expect 403 before provider access or payload validation. Check owner/outsider direct SELECT and write isolation, invoker/view isolation, denial of all service RPCs to anon/authenticated, private schema exclusion, Cron/Vault/pg_net ACLs, hardened definer ownership/search paths, and deferred registration rejection. Confirm production grants/configuration read-only; do not simulate browser authorization with an admin role. If no approved production outsider exists, record the production HTTP requirement as **not verified** even if staging passes. Never create an outsider in production or mint/forge a production token or signature.
 5. **Desktop and physical iPhone.** In desktop browser and actual iPhone Safari/Home Screen verify GitHub sign-in, callback cleanup, reload/session restoration, sign-out, no private data offline, online recovery, update waiting then activation on closed/reopened clients, and independent Movies, TV, My Collection and Steam views. Verify catalog read, safe backup download/preview/cancel and malformed-file rejection. Run actual mutations only with separately authorized test data or in staging. Provider response fixtures and iPhone-profile WebKit do not count as hosted or physical acceptance.
 6. **Recovery.** On Pages regression, redeploy the last verified Pages artifact and verify worker update/activation. On Edge regression, redeploy the previously verified function bundle and verify access boundaries; reverting the scheduler would remove replay enforcement until the fix is reapplied, so record the regression and keep the additive migration in place. Do not drop the column/function or restore over live data as routine rollback. For integrity issues stop rollout, preserve evidence and test restoration in isolation before any separately authorized production recovery. Phase 6.9 final recovery, post-automation manual sync and usage acceptance remain open independently.
+
+## Phase 10B — Executed acceptance and deferred checks
+
+The reviewed implementation `b57bca6` was deployed on 2026-12-10. See the [production verification record](PROGRESS.md#phase-10b--production-rollout-and-acceptance).
+
+Production migration, isolated data restoration, all four Edge deployments, GitHub CI/CD, scheduler replay-marker activation and cooldown recovery, 19 hosted HTTP checks, RPC privileges, RLS inspection, 19 isolated non-owner SQL checks and 24 final functional checks passed.
+
+Desktop release identity and its four precached assets were verified. Physical iPhone Safari and installed PWA functional checks passed after reopening; their exact release hashes were not independently inspected.
+
+The acceptance plan above is retained as historical procedure. Phase 10 is closed for development with the following owner-approved deferrals to Phase 12:
+
+- [ ] Verify HTTP 401 using an actually expired, originally valid access token against all three catalog/Steam Edge reads and all three backup RPCs.
+- [ ] Verify valid non-owner JWT HTTP denial in a separately authorized controlled environment. Actual production non-owner HTTP behavior remains unverified unless legitimately testable without weakening registration.
+- [ ] Complete remaining acceptance-plan details not explicitly evidenced in the production verification record, including outstanding privilege/configuration checks and exact physical-device release verification where practical.
+
+Successful production restore, destructive recovery and intentionally replayed signed production scheduler requests were not performed. The fresh backup restore was performed on an initialized isolated schema, not a full infrastructure reconstruction.
+
+No claim of exhaustive security or supply-chain verification is made. The partial CSP is not a complete script-source policy. Existing audit limitations and recovery guidance remain applicable.
+
+Phase 6.9 operational acceptance remains separately open. No additional feature development is required for Phase 10 closure.
