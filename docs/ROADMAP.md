@@ -104,10 +104,10 @@ Phase 7 is skipped. Existing Xbox schema and fixture history are retained; any c
 - **8A — Local implementation:** provisional VAULT install identity, versioned public-only shell cache, offline connection notice, and iPhone viewport, safe-area and dialog fixes. Supported game contexts are My Collection (IGDB) and Steam Collection.
 - **8B — Complete:** hosted deployment, desktop installation and release update, physical iPhone installation, OAuth, session recovery, offline behavior and functional acceptance passed. See PROGRESS.md for evidence and remaining limitations.
 
-### Phase 9 — Backup and restore
+### Phase 9 — Backup and restore (complete)
 
 - **9A — Local implementation:** owner-authorized archive export, validated preview, non-destructive transactional restore. See the [backup contract](BACKUP_RESTORE.md).
-- **9B — Pending owner authorization:** rehearse and deploy the forward-only migration and frontend; verify hosted RPC controls and physical iPhone Safari/Home Screen file handling.
+- **9B — Complete:** isolated migration and archive round trip, production deployment, hosted anonymous RPC denial, desktop and physical iPhone functional acceptance passed. Hosted authenticated non-owner HTTP acceptance remains assigned to Phase 10. See PROGRESS.md for verification evidence and limitations.
 
 ### Phase 10 — Outstanding security acceptance
 

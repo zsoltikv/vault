@@ -434,3 +434,66 @@ Implemented [version 1 archive backup and restore](BACKUP_RESTORE.md) from the `
 No production database access, migration application, deployment, commit or push. Hosted and physical iPhone file acceptance are pending 9B authorization. Phase 6.9 recurring scheduling and post-automation manual synchronization acceptance remain open.
 
 Final local verification: Prettier, ESLint, strict TypeScript, production build and diff checks passed; Vitest 119/119. Lockfile-matched, network-disabled Playwright v1.65.2: desktop Chromium 40/40; iPhone-profile WebKit 38 passed with two existing desktop-only Gateway/WebGL skips. Both profiles exercised the Settings download and restore using synthetic transport fixtures; Cache Storage was checked with the worker active in Chromium. Reviewed the desktop and iPhone-profile Settings renders. A separate disposable, network-disabled PostgreSQL 17 run passed the two-connection Steam writer contention test. The configured browser fixture retains the existing Vite chunk-size warning.
+
+### Phase 9B — Hosted acceptance and closure
+
+Completed on 2026-12-10.
+
+**Implementation and local verification**
+
+- Implementation commit: ff75f40.
+- Reviewed the complete Phase 9A diff.
+- Prettier, ESLint, strict TypeScript, production build and diff checks passed.
+- Vitest: 119/119 passed.
+- Playwright: 40 desktop Chromium and 38 iPhone-profile WebKit tests passed, with two existing desktop-only WebGL skips.
+- Disposable PostgreSQL 17 concurrency verification passed.
+
+**Isolated database acceptance**
+
+- Applied migration 202612100011 in the existing network-isolated Supabase PostgreSQL 17.11 database.
+- Verified three owner-checked RPCs and seven private helpers with restricted execution privileges.
+- Exported a valid version 1 JSON archive containing 967 records and assigned statuses, totaling 298445 bytes in PostgreSQL JSON representation.
+- Verified all 264 collection entries were included.
+- Deleted the isolated archive entries and reset the assigned Steam status inside a rollback-only transaction.
+- Restored 264 collection entries, 264 identifiers, 264 TMDB metadata rows, 97 TMDB season rows, 77 season progress rows and one Steam status.
+- Verified exact export-restore-export equality excluding the export timestamp.
+- Verified preservation of Steam telemetry, IGDB cache and scheduler operational state using fingerprints.
+- Verified repeated restore idempotence.
+- All three RPCs denied the simulated authenticated non-owner.
+- Rolled back the test and verified retained counts and Steam fingerprints.
+- Manual IGDB and legacy ownership round trips were covered by synthetic tests; the restored production copy contained no eligible records in those buckets.
+
+**Production rollout**
+
+- Created a fresh private pre-migration infrastructure backup.
+- Verified all five SQL dump file checksums.
+- The fresh dump was not independently restore-tested and separate dumps do not guarantee a shared snapshot.
+- The existing circular collection-entry and identifier foreign-key warning remains documented.
+- Applied migration 202612100011_archive_backup.sql.
+- All 13 local and remote migration versions matched; no pending migrations remained.
+- Verified production RPC grants and private helper restrictions.
+- Production counts remained at 264 collection entries, 88 active Steam games, one assigned Steam status, 77 season progress rows and 4032 achievement progress rows.
+- Published ff75f40; verification and Pages deployment passed in workflow 48616457146.
+
+**Hosted functional and security acceptance**
+
+- Owner reported PASS for all 12 hosted functional acceptance checks.
+- Verified desktop JSON export, download, file opening, restore preview, cancellation and malformed JSON rejection.
+- Verified physical iPhone Safari and installed Home Screen export, download, preview and cancellation.
+- Existing Movies, TV Shows, My Collection and Steam Collection remained functional.
+- All three anonymous hosted RPC POST requests returned HTTP 401.
+- Owner confirmed successful export and preview HTTP responses and expected no-store headers.
+- No production restore was executed; mutation acceptance was performed in isolation.
+- Hosted authenticated non-owner HTTP acceptance remains assigned to Phase 10.
+
+**Scope and limitations**
+
+- Format 1 is an unencrypted, unsigned application-level JSON backup, not a Supabase disaster-recovery backup.
+- Restore preserves existing conflicting values and adds missing records; it does not delete records or replace the entire database.
+- Steam provider telemetry and operational synchronization state are excluded.
+- Referenced Steam AppIDs require active destination library rows.
+- The existing Vite chunk-size warning remains non-blocking.
+- No Xbox or PlayStation integration, provider configuration or Steam scheduler changes.
+- Phase 6.9 daily library recurrence and the next achievement traversal start have been observed. Remaining recovery, manual synchronization and usage acceptance are tracked separately.
+
+Phase 9 is complete. Phase 10 — Security Audit and Cleanup is the next implementation phase.
