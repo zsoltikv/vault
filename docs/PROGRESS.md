@@ -369,3 +369,13 @@ Production rollout performed on 2026-12-09.
 Hosted expired-token and authenticated non-owner verification remains deferred to Phase 10. Registration protection must remain enabled.
 
 Phase 6.9 implementation is complete and deployed. Initial automatic operation and recovery are verified; final hosted acceptance remains pending. No Xbox implementation has started.
+
+### Phase 8A — PWA and iPhone integration
+
+Added install metadata and icons for the provisional identity, a versioned public JavaScript/CSS-only shell cache, network-first document navigation with a connection notice, and safe-area/dynamic viewport adjustments. Tapping inside detail-dialog padding no longer dismisses it. The Supabase SDK session, owner checks, RLS and provider flows are unchanged; private content is not available offline.
+
+Phase 7 is cancelled; PlayStation is excluded. Deferred Xbox cleanup: the historic collection-context migration and its platform constraints, the frontend database context union, context-isolation fixtures, and the historical roadmap/architecture references. The obsolete Settings message was removed; no stored data or schema was changed.
+
+Hosted and physical-iPhone acceptance remain pending. WebKit mocks Auth transport with workers blocked because its intercepted cross-origin fetches from controlled documents bypass the fixture; the dedicated WebKit PWA tests enable real workers. Hosted Safari and the installed app must verify that OAuth returns to the same storage context that started PKCE; the worker does not transfer a verifier or session between contexts. Separate approval is required for 8B. Phase 6.9 still awaits recurring daily scheduling and post-automation manual synchronization verification.
+
+Final local verification at the `84f19ee` baseline plus the uncommitted 8A diff: Prettier, ESLint, strict TypeScript, production build and diff checks passed; Vitest 114/114. In lockfile-matched Playwright v1.65.2 Docker with networking disabled: desktop Chromium 39/39; iPhone-profile WebKit 37 passed, two existing desktop-only Gateway/WebGL skips. Reviewed dashboard, search and detail screenshots; verified worker scope, offline recovery and update activation in both engines, along with synthetic Auth recovery (with the worker active in Chromium). The configured fixture build retains the existing Vite chunk-size warning. No commit, push, CI run, deployment or production access.

@@ -6,8 +6,8 @@
 4. **Film and TV:** TMDB adapter, attribution, global search foundation, movie statuses and season-level TV progress.
 5. **Games:** 5A establishes independent collection identities and the IGDB backend. 5B completes the IGDB frontend and manual game collection management.
 6. **Steam:** Independent integration and synchronization.
-7. **Xbox:** Independent integration, subject to technical feasibility.
-8. **PWA and iPhone:** Installation and native Safari experience.
+7. **Xbox — cancelled:** Xbox and PlayStation integrations are excluded. Phase numbering remains unchanged.
+8. **PWA and iPhone:** 8A local implementation and verification; 8B separately authorized deployment and hosted/physical iPhone acceptance.
 9. **Backup and restore:** Validated archive round trips.
 10. **Audit:** Security and functional acceptance, plus pre-overhaul codebase cleanup.
 11. **Creative Rebirth:** Explore distinct concepts and working interactive prototypes from the owner's seven saved references before choosing the final visual identity and frontend overhaul.
@@ -51,7 +51,7 @@ Phases 4C.1–4C.7 are complete: the owner approved the [Image Gateway reference
 
 Prepare the owner-only database for independent My Collection, Steam and Xbox game entries, deduplicated within each context. Shared IGDB catalog metadata may be added without merging records, statuses, ownership, playtime, achievements, activity or statistics. Keep provider authentication, synchronization, caching, errors and refresh independent. Preserve the existing film and TV paths. Phase 5A does not implement Steam or Xbox; do not apply the production migration without owner approval.
 
-Later slices: add the IGDB catalog and manual Games flows, implement Steam separately, and investigate Xbox API feasibility before committing to Xbox import.
+The original Phase 5A follow-ups were the IGDB catalog and manual Games flows, independent Steam integration, and Xbox feasibility. The Xbox follow-up was later cancelled.
 
 Phase 5A also delivers the owner-authorized IGDB search, canonical details, typed service and provider-only catalog refresh. The [IGDB deployment guide](IGDB_SETUP.md) describes the separately authorized production migration and hosted verification. Phase 5B connects manual Games interactions to the backend; neither Steam nor Xbox is implemented here.
 
@@ -95,9 +95,14 @@ Server-side daily library, activity and achievement refreshes use bounded existi
 
 Production migrations, Edge deployments, HMAC authentication, Cron activation, automatic library completion, achievement checkpoint continuation and cooldown recovery are verified.
 
-Full achievement traversal, idle behavior, final data quality, daily scheduling, usage review and final hosted acceptance remain pending. See [PROGRESS.md](PROGRESS.md#phase-693--production-rollout-and-initial-hosted-acceptance).
+The first full achievement traversal, idle behavior, retained counts, seven Perfect Games and all ten hosted frontend checks passed. Recurring daily scheduling and post-automation manual synchronization verification remain pending; final hosted acceptance is not complete. See [PROGRESS.md](PROGRESS.md#phase-693--production-rollout-and-initial-hosted-acceptance).
 
-Phase 7 Xbox integration follows Phase 6.9 final acceptance.
+Phase 7 is skipped. Existing Xbox schema and fixture history are retained; any cleanup requires its own scope.
+
+### Phase 8 — PWA and iPhone
+
+- **8A — Local implementation:** provisional VAULT install identity, versioned public-only shell cache, offline connection notice, and iPhone viewport, safe-area and dialog fixes. Supported game contexts are My Collection (IGDB) and Steam Collection.
+- **8B — Pending owner authorization:** deploy and verify the hosted `/vault/` installation/update path and OAuth lifecycle. On a physical iPhone test Safari and Add to Home Screen, portrait/landscape, keyboard/dialog interaction, offline recovery, sign-in return, session restoration, sign-out and website-data deletion followed by fresh sign-in and archive restoration. Verify a compatible desktop browser installation and update separately. Do not equate browser emulation with hosted or physical-device acceptance.
 
 ### Phase 10 — Outstanding security acceptance
 

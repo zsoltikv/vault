@@ -13,6 +13,7 @@ async function providerFixture(
   context: BrowserContext,
   authorized: boolean,
   expired = false,
+  archiveUnavailable = () => false,
 ) {
   const claims = {
     sub: user.id,
@@ -47,6 +48,8 @@ async function providerFixture(
       }
     } else if (path.endsWith("/collection_entries")) {
       reads++;
+      if (archiveUnavailable())
+        return route.fulfill({ status: 502, json: { message: "Unavailable" } });
       body = [
         {
           id: "fixture",
@@ -79,15 +82,40 @@ async function login(page: Page) {
 test("owner restoration reads from the server after reload and fresh login after deletion (mock transport)", async ({
   page,
   context,
+  browserName,
 }) => {
   const reads = await providerFixture(context, true);
+  if (browserName === "chromium") {
+    await page.goto(base);
+    await expect
+      .poll(() =>
+        page.evaluate(() => navigator.serviceWorker.controller?.scriptURL),
+      )
+      .toBe(base + "sw.js");
+  }
   await login(page);
+  await expect(page).toHaveURL(base);
   await expect(page.getByText("Synthetic archive title")).toBeVisible();
   await page.reload();
   await expect(page.getByText("Synthetic archive title")).toBeVisible();
-  await page.evaluate(() => {
+  const cached = await page.evaluate(async () =>
+    (
+      await Promise.all(
+        (await caches.keys()).map(async (name) =>
+          (await (await caches.open(name)).keys()).map(
+            (request) => request.url,
+          ),
+        ),
+      )
+    ).flat(),
+  );
+  if (browserName === "chromium") expect(cached.length).toBeGreaterThan(0);
+  for (const url of cached)
+    expect(url).toMatch(/\/vault\/assets\/[\w-]+\.(js|css)$/);
+  await page.evaluate(async () => {
     localStorage.clear();
     sessionStorage.clear();
+    await Promise.all((await caches.keys()).map((name) => caches.delete(name)));
   });
   await context.clearCookies();
   await page.reload();
@@ -103,6 +131,27 @@ test("owner restoration reads from the server after reload and fresh login after
   await expect(
     page.getByRole("button", { name: "Continue with GitHub" }),
   ).toBeVisible();
+});
+
+test("OAuth cancellation and archive connectivity failure can recover without a stored archive", async ({
+  page,
+  context,
+}) => {
+  let unavailable = true;
+  await providerFixture(context, true, false, () => unavailable);
+  await page.goto(base + "?error=access_denied");
+  await expect(page.getByRole("alert")).toContainText(
+    "account request did not finish",
+  );
+  await expect(page).toHaveURL(base);
+  await login(page);
+  await expect(page.getByRole("alert")).toContainText(
+    "archive could not be loaded",
+  );
+  await expect(page.getByText("Synthetic archive title")).toHaveCount(0);
+  unavailable = false;
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByText("Synthetic archive title")).toBeVisible();
 });
 for (const expired of [false, true]) {
   test(
@@ -153,6 +202,14 @@ test("archive navigation, filters, keyboard detail and search", async ({
   await card.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog")).toBeVisible();
+  const dialog = page.getByRole("dialog");
+  const box = (await dialog.boundingBox())!;
+  // Padding is part of the dialog, not the backdrop.
+  const point = { x: box.x + 5, y: box.y + 5 };
+  if (info.project.name === "iphone")
+    await page.touchscreen.tap(point.x, point.y);
+  else await page.mouse.click(point.x, point.y);
+  await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(card).toBeFocused();
   await page

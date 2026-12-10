@@ -35,3 +35,7 @@ The desktop print and live foreground respond in opposite directions, with depth
 The portrait Gateway moves its two independent engraved plates in opposite directions with scroll and briefly offsets them under touch. It settles on touch release or cancellation without capturing gestures, using WebGL or running a continuous mobile animation. Both enhancements suspend when hidden, offscreen or behind a dialog. Reduced motion uses the unshifted prints; WebGL failure or context loss exposes the desktop print.
 
 An entry point never sets the settled media detail artwork. Use the canonical portrait poster and, when available, a separate landscape backdrop with its original colors. A missing or failed backdrop leaves the portrait-led detail. Move only matching assets between like roles; fade the canonical destination instead of enlarging a cropped dashboard thumbnail. Keep media status separate from refresh/removal, and keep the close control available without overlaying season actions.
+
+## Phase 8A installation
+
+The Home Screen and installed browser app use the provisional VAULT mark with Obsidian chrome. The launch shell, archive and archive dialogs account for safe-area insets; fullscreen search continues to track the visible viewport when the keyboard opens. Test physical Safari and Home Screen behavior separately from the browser profiles. This is not the Phase 11 identity.

@@ -7,6 +7,7 @@ export default defineConfig({
       "tests/tmdb/*.test.ts",
       "tests/igdb/*.test.ts",
       "tests/steam/*.test.ts",
+      "tests/pwa/*.test.ts",
     ],
   },
 });

@@ -9,6 +9,7 @@
   --color-platinum: #f5f5f5;
 }
 :root {
+  --side-inset: max(env(safe-area-inset-left), env(safe-area-inset-right));
   --line: #36363b;
   --muted: #b7b7bd;
   --focus: var(--color-platinum);
@@ -28,10 +29,13 @@
 body {
   margin: 0;
   min-height: 100vh;
+  min-height: 100dvh;
   background: var(--color-obsidian);
 }
 .shell {
-  width: min(1200px, 89%);
+  width: min(1200px, 89%, calc(100% - var(--side-inset) - var(--side-inset)));
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
   margin: auto;
 }
 .mast {

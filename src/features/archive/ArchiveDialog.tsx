@@ -36,7 +36,16 @@ export function ArchiveDialog({
         }
       }}
       onClick={(e) => {
-        if (e.target === ref.current) close();
+        if (e.target !== e.currentTarget) return;
+        const { left, right, top, bottom } =
+          e.currentTarget.getBoundingClientRect();
+        if (
+          e.clientX < left ||
+          e.clientX > right ||
+          e.clientY < top ||
+          e.clientY > bottom
+        )
+          close();
       }}
     >
       <header>

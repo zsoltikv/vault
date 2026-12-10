@@ -4,7 +4,12 @@ export default defineConfig({
   use: { baseURL: "http://127.0.0.1:4173/vault/" },
   projects: [
     { name: "desktop", use: devices["Desktop Chrome"] },
-    { name: "iphone", use: devices["iPhone 13"] },
+    {
+      name: "iphone",
+      // WebKit's intercepted Auth fixtures cannot route cross-origin fetches
+      // from SW-controlled pages. The PWA suite opts back into real workers.
+      use: { ...devices["iPhone 13"], serviceWorkers: "block" },
+    },
   ],
   webServer: [
     {
@@ -13,7 +18,8 @@ export default defineConfig({
     },
     // Isolated fixture server; never part of the production artifact.
     {
-      command: "npm run dev -- --host 127.0.0.1 --port 4174 --strictPort",
+      command:
+        "npm run build -- --outDir node_modules/.cache/vault-e2e --emptyOutDir && npm run preview -- --outDir node_modules/.cache/vault-e2e --bypass-lock --host 127.0.0.1 --port 4174 --strictPort",
       url: "http://127.0.0.1:4174/vault/",
       env: {
         VITE_SUPABASE_URL: "https://fixture.supabase.co",

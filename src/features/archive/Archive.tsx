@@ -430,7 +430,7 @@ export function Archive({
                 <h2>Integrations</h2>
                 <p>
                   TMDB and IGDB catalogs are connected. View the{" "}
-                  <a href="#steam">Steam Collection</a>. Xbox is not connected.
+                  <a href="#steam">Steam Collection</a>.
                 </p>
               </section>
               <section className="settings-section">
