@@ -77,13 +77,29 @@ async function mockArchive(context: BrowserContext, large = false) {
       overview:
         "A story from the synthetic archive, used for local testing only.",
       runtime: entry.kind === "movie" ? 114 : null,
-      poster_path: large ? null : "/fixture-" + ((index % 12) + 1) + ".webp",
-      backdrop_path: large
-        ? null
-        : "/fixture-" + (((index + 3) % 12) + 1) + ".webp",
+      poster_path:
+        large && index % 7 === 4
+          ? null
+          : "/fixture-" + ((index % 12) + 1) + ".webp",
+      backdrop_path:
+        large && index % 7 === 4
+          ? null
+          : "/fixture-" + (((index + 3) % 12) + 1) + ".webp",
       genres: [{ id: 1, name: "Drama" }],
     }));
   const detail = media[0]!;
+  const catalogMovie = {
+    kind: "movie",
+    id: 700,
+    title: "A Distant Light",
+    originalTitle: null,
+    date: "2025-01-01",
+    year: 2025,
+    overview: detail.overview,
+    poster: "/fixture-2.webp",
+    backdrop: "/fixture-5.webp",
+    genreIds: [1],
+  };
   const game = {
     id: 61,
     title: "Lunar Station",
@@ -256,6 +272,15 @@ async function mockArchive(context: BrowserContext, large = false) {
             ],
           });
         case "tmdb":
+          if (url.searchParams.get("id") === String(catalogMovie.id))
+            return route.fulfill({
+              json: {
+                ...catalogMovie,
+                runtime: detail.runtime,
+                genres: detail.genres,
+                seasons: [],
+              },
+            });
           if (url.searchParams.has("id")) {
             const item =
               media.find(
@@ -295,7 +320,15 @@ async function mockArchive(context: BrowserContext, large = false) {
             });
           }
           return route.fulfill({
-            json: { page: 1, hasMore: false, results: [] },
+            json: {
+              page: 1,
+              totalPages: 1,
+              results:
+                url.searchParams.get("query") === "distant light" &&
+                url.searchParams.get("kind") === "movie"
+                  ? [catalogMovie]
+                  : [],
+            },
           });
         case "igdb":
           return route.fulfill({
@@ -315,6 +348,65 @@ async function signIn(page: Page, base = fixtureBase) {
   await page.goto(base + "?code=fixture-code");
 }
 
+test("collection headings and toolbar controls fit at the layout breakpoints", async ({
+  page,
+  context,
+}) => {
+  const unexpected = await mockArchive(context);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(fixtureBase);
+  await signIn(page);
+  await expect(page.locator(".overview-hero .core-print")).toBeVisible();
+  for (const width of [390, 700, 701, 900, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const [route, title] of [
+      ["movie", "Cinematic memories."],
+      ["tv", "Continuing stories."],
+      ["game", "Digital memories."],
+      ["steam", "Steam Collection."],
+      ["perfect", "Perfect Games."],
+      ["settings", "Archive Control."],
+    ] as const) {
+      await page.evaluate((hash) => {
+        location.hash = hash;
+      }, route);
+      await expect(
+        page.getByRole("heading", { name: title, level: 1 }),
+      ).toBeVisible();
+      await expect(
+        page.locator("main .collection-heading .core-print"),
+      ).toBeVisible();
+      const layout = await page.locator("main .collection").evaluate((root) => {
+        const heading = root.querySelector("h1")!.getBoundingClientRect();
+        const art = root
+          .querySelector(".core-surface")!
+          .getBoundingClientRect();
+        const tools = Array.from(
+          root.querySelectorAll(
+            ".collection-tools > :is(label, select, button)",
+          ),
+          (el) => el.getBoundingClientRect(),
+        );
+        return {
+          separate: heading.right <= art.left || heading.bottom <= art.top,
+          fits: [heading, art, ...tools].every(
+            ({ left, right }) => left >= 0 && right <= innerWidth,
+          ),
+          heights: tools.map(({ height }) => height),
+          overflow: document.documentElement.scrollWidth - innerWidth,
+        };
+      });
+      expect(layout, `${route} at ${width}px`).toMatchObject({
+        separate: true,
+        fits: true,
+        overflow: 0,
+      });
+      expect(layout.heights.every((height) => height === 44)).toBe(true);
+    }
+  }
+  expect(unexpected).toEqual([]);
+});
+
 test("archive density, full-archive filtering and keyboard-ready batches", async ({
   page,
   context,
@@ -324,6 +416,10 @@ test("archive density, full-archive filtering and keyboard-ready batches", async
   await page.goto(fixtureBase);
   await signIn(page);
   await expect(page.locator(".metrics b")).toHaveText(["264", "3", "2", "1"]);
+  const overview = page.locator(".dashboard-index");
+  await expect(overview.locator(".queue-recent button")).toHaveCount(6);
+  await expect(overview.locator(".queue-watchlist button")).toHaveCount(132);
+  await expect(overview.locator(".queue-backlog button")).toHaveCount(1);
   await page
     .getByRole("navigation", { name: "Archive" })
     .getByRole("link", { name: "Movies" })
@@ -375,6 +471,7 @@ test("safe mocked preview and visual capture", async ({
   test.setTimeout(interactive ? 0 : 120_000);
   const unexpected = await mockArchive(context);
   const capture = process.env.VAULT_11E_CAPTURE === "1";
+  const polishCapture = process.env.VAULT_11F_CAPTURE;
   const sizes =
     browserName === "webkit"
       ? [
@@ -413,12 +510,12 @@ test("safe mocked preview and visual capture", async ({
     ).toBe(width);
     await target.screenshot({
       scale: "css",
-      path:
-        "test-results/phase-11e/" + width + "x" + height + "/" + tag + ".png",
+      fullPage: !!polishCapture && tag === "after-overview",
+      path: `test-results/${polishCapture ? "phase-11f-" + polishCapture : "phase-11e"}/${width}x${height}/${tag}.png`,
     });
   };
   const snap = async (target: Page, tag: string) => {
-    if (!capture) return;
+    if (!capture && !polishCapture) return;
     for (const [width, height] of sizes) {
       await target.setViewportSize({ width: width!, height: height! });
       await snapAt(target, tag, width!, height!);
@@ -431,6 +528,12 @@ test("safe mocked preview and visual capture", async ({
     page.getByText("Watching · 1 / 2 tracked seasons watched").first(),
   ).toBeVisible();
   await snap(page, "after-overview");
+  if (polishCapture) {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await expect(page.locator(".workspace .core-live")).toBeVisible();
+    await snap(page, "after-overview-live");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+  }
   if (interactive) await page.pause();
   const perfect = page
     .locator(".metrics")
@@ -438,11 +541,16 @@ test("safe mocked preview and visual capture", async ({
   await perfect.click();
   const perfectList = page.getByRole("list", { name: "Perfect Games" });
   await expect(perfectList.getByRole("listitem")).toHaveCount(1);
+  if (polishCapture) await snap(page, "after-perfect");
   await perfectList.getByRole("button", { name: /Lunar Station/ }).click();
-  await expect(
-    page.getByRole("dialog").getByText("First signal"),
-  ).toBeVisible();
+  const achievement = page.getByRole("dialog").getByText("First signal");
+  await expect(achievement).toBeVisible();
   await snap(page, "after-steam-detail");
+  if (polishCapture) {
+    await achievement.scrollIntoViewIfNeeded();
+    await expect(achievement).toBeInViewport();
+    await snap(page, "after-steam-achievement");
+  }
   await page.keyboard.press("Escape");
   await expect(
     perfectList.getByRole("button", { name: /Lunar Station/ }),
@@ -457,7 +565,7 @@ test("safe mocked preview and visual capture", async ({
   await page.getByRole("link", { name: "My Collection" }).click();
   await expect(page.locator(".gallery-grid")).toContainText("Backlog");
   await snap(page, "after-manual");
-  if (capture) {
+  if (capture || polishCapture) {
     await page.locator(".gallery-grid .media-tile").first().click();
     await expect(
       page
@@ -471,7 +579,7 @@ test("safe mocked preview and visual capture", async ({
   await nav.getByRole("link", { name: "TV Shows" }).click();
   await expect(page.locator(".series-gallery .media-tile")).toHaveCount(3);
   await snap(page, "after-tv");
-  if (capture) {
+  if (capture || polishCapture) {
     await page.locator(".series-gallery .media-tile").first().click();
     await expect(
       page
@@ -480,6 +588,12 @@ test("safe mocked preview and visual capture", async ({
     ).toBeVisible();
     await snap(page, "after-tv-detail");
     await page.keyboard.press("Escape");
+    if (polishCapture) {
+      const density = page.getByRole("combobox", { name: "Collection view" });
+      await density.selectOption("compact");
+      await snap(page, "after-tv-compact");
+      await density.selectOption("gallery");
+    }
   }
   await nav.getByRole("link", { name: "Movies" }).click();
   await expect(page.locator(".gallery-grid .media-tile")).toHaveCount(8);
@@ -494,8 +608,20 @@ test("safe mocked preview and visual capture", async ({
   await page.keyboard.press("Escape");
 
   await page.keyboard.press("Control+k");
-  await expect(page.getByRole("dialog").getByRole("searchbox")).toBeFocused();
+  const search = page.getByRole("dialog").getByRole("searchbox");
+  await expect(search).toBeFocused();
   await snap(page, "after-search");
+  if (polishCapture) {
+    await search.fill("distant light");
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /A Distant Light/ })
+      .click();
+    await expect(page.getByRole("dialog").getByText("114 min")).toBeVisible();
+    await snap(page, "after-catalog-detail");
+    await page.keyboard.press("Escape");
+    await search.fill("");
+  }
   await page.getByRole("link", { name: "Browse TV Shows" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("main")).toBeFocused();
@@ -513,9 +639,14 @@ test("safe mocked preview and visual capture", async ({
     page.locator('[data-core-variant="settings"] .core-print'),
   ).toBeVisible();
   await snap(page, "after-settings");
-  await page
-    .getByRole("checkbox", { name: "Animate the Memory Core" })
-    .uncheck();
+  const motion = page.getByRole("checkbox", {
+    name: "Animate the Memory Core",
+  });
+  await expect(motion).toBeChecked();
+  await motion.press("Space");
+  await expect(motion).not.toBeChecked();
+  await expect(motion).toBeFocused();
+  if (polishCapture) await snap(page, "after-settings-motion-off");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await nav.getByRole("link", { name: "Overview" }).click();
   await expect(
@@ -545,7 +676,9 @@ test("safe mocked preview and visual capture", async ({
     await expect(baseline.getByText("8 Movies")).toBeVisible();
     await snap(baseline, "before-overview");
     await baseline.close();
+  }
 
+  if (capture || process.env.VAULT_11F_REFERENCE === "1") {
     // Set each prototype viewport before opening the document. Its demo login is
     // held in React state; visit hashes without a navigation that can reload it.
     for (const [width, height] of sizes) {

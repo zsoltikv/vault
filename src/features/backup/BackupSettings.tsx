@@ -89,6 +89,12 @@ export function BackupSettings({
     input.current?.focus();
   }
 
+  const cancelButton = (
+    <button type="button" disabled={!!busy} onClick={cancel}>
+      Cancel
+    </button>
+  );
+
   return (
     <section
       className="settings-section backup-settings"
@@ -150,7 +156,7 @@ export function BackupSettings({
         }}
       />
       {preview && (
-        <div>
+        <div className="restore-review">
           <h3>Restore preview</h3>
           <p>
             Keep existing values where they differ. Add missing records and
@@ -209,6 +215,7 @@ export function BackupSettings({
           >
             Confirm restore
           </button>
+          {cancelButton}
         </div>
       )}
       {backup && !preview && (
@@ -224,11 +231,7 @@ export function BackupSettings({
           Preview again
         </button>
       )}
-      {(backup || error) && (
-        <button type="button" disabled={!!busy} onClick={cancel}>
-          Cancel
-        </button>
-      )}
+      {!preview && (backup || error) && cancelButton}
       <p role="status">{busy || feedback}</p>
       {error && <p role="alert">{error}</p>}
     </section>

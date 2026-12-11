@@ -482,6 +482,8 @@ test("add identical-title movie with different TMDB ID, change status, remove wi
   page,
   context,
 }, info) => {
+  // This long CRUD flow tests media state, not the route or Core animations.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await setupMovieFixture(context);
   await login(page);
   await expect(page.locator(".metrics b")).toHaveText(["1", "0", "0", "0"]);
@@ -538,9 +540,10 @@ test("add identical-title movie with different TMDB ID, change status, remove wi
     "No titles in this queue.",
   );
   const watchlist = page.locator(".queue-watchlist");
-  await expect(
-    watchlist.getByRole("img", { name: "Solaris poster" }),
-  ).toBeVisible();
+  await expectLoadedArtwork(
+    watchlist.getByRole("button", { name: /Solaris Watchlist/ }),
+    "solaris2002.jpg",
+  );
   await watchlist.getByRole("button", { name: /Solaris Watchlist/ }).click();
   const dashboardDetail = page.getByRole("dialog");
   await expect(dashboardDetail.getByText("99 min")).toBeVisible();
@@ -647,11 +650,12 @@ test("dashboard uses saved watching-show art and opens its detail without a cata
     /severance-bg\.jpg/,
   );
   const queue = page.locator(".queue-watching");
-  await expect(
+  await expectLoadedArtwork(
     page
       .locator(".queue-recent")
-      .getByRole("img", { name: "Severance poster" }),
-  ).toBeVisible();
+      .getByRole("button", { name: /Severance Watching/ }),
+    "severance.jpg",
+  );
   expect(catalogCalls()).toBe(0);
 
   for (const [width, height] of [
@@ -993,13 +997,31 @@ test("desktop Core suspends, restores its context and reuses it across routes", 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.addInitScript(() => {
     const original = WebGLRenderingContext.prototype.drawArrays;
+    const observe = IntersectionObserver.prototype.observe;
     const draws: { time: number; count: number }[] = [];
     const contexts = new Set<WebGLRenderingContext>();
-    Object.assign(window, { coreDraws: draws, coreContexts: contexts });
+    const settings = { attached: [] as string[], draws: [] as string[] };
+    Object.assign(window, {
+      coreDraws: draws,
+      coreContexts: contexts,
+      coreSettings: settings,
+    });
+    IntersectionObserver.prototype.observe = function (target) {
+      if (target.matches('[data-core-variant="settings"] .core-surface'))
+        settings.attached.push(target.getAttribute("data-renderer") ?? "");
+      observe.call(this, target);
+    };
     WebGLRenderingContext.prototype.drawArrays = function (mode, first, count) {
       if (mode === this.POINTS) {
         draws.push({ time: performance.now(), count });
         contexts.add(this);
+        if (this.canvas instanceof HTMLCanvasElement) {
+          const slot = this.canvas.closest(
+            '[data-core-variant="settings"] .core-surface',
+          );
+          if (slot)
+            settings.draws.push(slot.getAttribute("data-renderer") ?? "");
+        }
       }
       original.call(this, mode, first, count);
     };
@@ -1026,10 +1048,18 @@ test("desktop Core suspends, restores its context and reuses it across routes", 
   expect(steady.length).toBeGreaterThan(4);
   expect(steady.length).toBeLessThanOrEqual(55);
   expect(new Set(steady.map(({ count }) => count))).toEqual(new Set([10260]));
+  const dimensions = await canvas.evaluate((el: HTMLCanvasElement) => {
+    const { width, height } = el.getBoundingClientRect();
+    return {
+      css: [Math.round(width), Math.round(height)],
+      buffer: [el.width, el.height],
+    };
+  });
   console.log(
-    "11E Overview / 1.75 s:",
+    "Overview / 1.75 s:",
     steady.length,
     "draws; 10260 points/draw",
+    dimensions,
   );
 
   const assertSuspended = async () => {
@@ -1102,16 +1132,41 @@ test("desktop Core suspends, restores its context and reuses it across routes", 
   ).toBe(1);
 
   await page.getByRole("link", { name: "Settings" }).click();
+  await expect(page.locator('[data-core-variant="settings"]')).toBeVisible();
+  const settingsTrace = () =>
+    page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            coreSettings: { attached: string[]; draws: string[] };
+          }
+        ).coreSettings,
+    );
+  // Sample synchronously at registration, before asynchronous intersection
+  // delivery. This catches false settlement even on a run that polls late.
+  expect((await settingsTrace()).attached).toEqual(["pending"]);
   await expect(surface).toHaveAttribute("data-renderer", "still");
+  await expect(page.locator(".core-print")).toBeVisible();
+  expect(new Set((await settingsTrace()).draws)).toEqual(new Set(["morphing"]));
+  const settledDraws = (await samples()).length;
+  await page.setViewportSize({ width: 1400, height: 900 });
   await assertSuspended();
+  expect((await samples()).length).toBe(settledDraws);
   await page.goBack();
   await expect(
     page.locator('[data-core-variant="movies"] canvas.core-live'),
   ).toBeVisible();
+  await expect
+    .poll(async () => (await samples()).length)
+    .toBeGreaterThan(settledDraws);
   await page.goForward();
-  await expect(
-    page.locator('[data-core-variant="settings"] .core-print'),
-  ).toBeVisible();
+  const settings = page.locator('[data-core-variant="settings"]');
+  await expect(settings.locator(".core-surface")).toHaveAttribute(
+    "data-renderer",
+    "still",
+  );
+  await expect(settings.locator(".core-print")).toBeVisible();
+  await assertSuspended();
 });
 
 async function expectLoadedArtwork(tile: Locator, filename: string) {

@@ -103,9 +103,12 @@ test("owner restoration reads from the server after reload and fresh login after
   }
   await login(page);
   await expect(page).toHaveURL(base);
-  await expect(page.getByText("Synthetic archive title")).toBeVisible();
+  const recentTitle = page
+    .locator(".queue-recent")
+    .getByRole("button", { name: /Synthetic archive title/ });
+  await expect(recentTitle).toBeVisible();
   await page.reload();
-  await expect(page.getByText("Synthetic archive title")).toBeVisible();
+  await expect(recentTitle).toBeVisible();
   const cached = await page.evaluate(async () =>
     (
       await Promise.all(
@@ -132,7 +135,7 @@ test("owner restoration reads from the server after reload and fresh login after
   ).toBeVisible();
   await expect(page.getByText("Synthetic archive title")).toHaveCount(0);
   await login(page);
-  await expect(page.getByText("Synthetic archive title")).toBeVisible();
+  await expect(recentTitle).toBeVisible();
   expect(reads()).toBeGreaterThanOrEqual(3);
   await page.getByRole("link", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
@@ -159,7 +162,11 @@ test("OAuth cancellation and archive connectivity failure can recover without a 
   await expect(page.getByText("Synthetic archive title")).toHaveCount(0);
   unavailable = false;
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByText("Synthetic archive title")).toBeVisible();
+  await expect(
+    page
+      .locator(".queue-recent")
+      .getByRole("button", { name: /Synthetic archive title/ }),
+  ).toBeVisible();
 });
 for (const expired of [false, true]) {
   test(
@@ -315,7 +322,7 @@ test("Memory Core responds to pointer or touch and suspends behind search", asyn
       el.height,
     ]);
     console.log(
-      "11E WebKit 390 × 844 Overview / 1.75 s:",
+      "WebKit 390 × 844 Overview / 1.75 s:",
       draws,
       "draws; backing buffer",
       buffer,
@@ -523,6 +530,30 @@ test("downloads a private backup and confirms a validated restore in Settings", 
   const section = page.getByRole("region", { name: "Backup & Restore" });
   await expect(section.getByText(/not encrypted/)).toBeVisible();
   await section.getByRole("button", { name: "Export backup" }).click();
+  const captureBackup = async (label: string) => {
+    if (process.env.VAULT_11F_CAPTURE !== "after") return;
+    const sizes =
+      browserName === "webkit"
+        ? [
+            [390, 844],
+            [430, 932],
+          ]
+        : [
+            [1440, 900],
+            [1920, 1080],
+          ];
+    for (const [width, height] of sizes as [number, number][]) {
+      await page.setViewportSize({ width, height });
+      await section.screenshot({
+        path: `test-results/phase-11f-after/${width}x${height}/${label}.png`,
+        scale: "css",
+      });
+    }
+  };
+  await expect(
+    section.getByRole("link", { name: "Download JSON" }),
+  ).toBeVisible();
+  await captureBackup("backup-export");
   const downloadEvent = page.waitForEvent("download");
   await section.getByRole("link", { name: "Download JSON" }).click();
   const download = await downloadEvent;
@@ -559,6 +590,7 @@ test("downloads a private backup and confirms a validated restore in Settings", 
   await expect(
     section.getByRole("listitem").filter({ hasText: "Steam statuses:" }),
   ).toContainText("1 to update");
+  await captureBackup("backup-preview");
   await page.screenshot({
     path: info.outputPath("backup-preview.png"),
     fullPage: true,

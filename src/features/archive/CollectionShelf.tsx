@@ -91,12 +91,7 @@ export function CollectionShelf({
       <header className="collection-heading core-heading">
         <MemoryCore variant={core} />
         <p className="archive-label">{label}</p>
-        <div className="heading-row">
-          <h1>{heading}</h1>
-          <button type="button" onClick={(event) => find(event.currentTarget)}>
-            <Plus size={19} aria-hidden="true" /> Find a title
-          </button>
-        </div>
+        <h1>{heading}</h1>
       </header>
       {kind === "game" && <GameCollections current="game" />}
       <div
@@ -156,6 +151,9 @@ export function CollectionShelf({
           {matches.length > limit ? `${limit} of ` : ""}
           {matches.length} {matches.length === 1 ? "title" : "titles"}
         </span>
+        <button type="button" onClick={(event) => find(event.currentTarget)}>
+          <Plus size={17} aria-hidden="true" /> Find a title
+        </button>
       </div>
       {kind === "game" && gameMetadataUnavailable && (
         <p className="tmdb-state error" role="alert">

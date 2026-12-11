@@ -76,7 +76,7 @@ export function MemoryCore({ variant }: { variant: CoreVariant }) {
       <div
         className="core-surface"
         ref={surface}
-        data-renderer="still"
+        data-renderer="pending"
         aria-hidden="true"
       />
       {hasControls && (

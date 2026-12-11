@@ -77,41 +77,16 @@ export function Dashboard({
     movie: entries.filter((entry) => entry.kind === "movie").length,
     tv: entries.filter((entry) => entry.kind === "tv").length,
   };
-  const queues = [
-    {
-      id: "recent",
-      title: "Recently added",
-      items: entries.slice(0, 6),
-      href: "#movie",
-    },
-    {
-      id: "watchlist",
-      title: "Watchlist",
-      items: entries.filter(
-        (entry) => entry.kind !== "game" && entry.status === "Watchlist",
-      ),
-      href: "#movie",
-    },
-    {
-      id: "playing",
-      title: "Currently playing",
-      items: gamesByStatus("Playing"),
-      href: "#game",
-    },
-    {
-      id: "wishlist",
-      title: "Game wishlist",
-      items: gamesByStatus("Wishlist"),
-      href: "#game",
-    },
-    {
-      id: "backlog",
-      title: "Game backlog",
-      items: gamesByStatus("Backlog"),
-      href: "#game",
-    },
-  ];
-  function row(entry: Entry, showArtwork: boolean) {
+  const recent = entries.slice(0, 6);
+  const watchlist = entries.filter(
+    (entry) => entry.kind !== "game" && entry.status === "Watchlist",
+  );
+  const gameQueues = [
+    ["playing", "Currently playing", "Playing"],
+    ["wishlist", "Game wishlist", "Wishlist"],
+    ["backlog", "Game backlog", "Backlog"],
+  ] as const;
+  function row(entry: Entry, showArtwork = true) {
     const record = records.get(entry.id);
     const game = gamesByEntry.get(entry.id);
     const path = game?.cover ?? record?.poster_path ?? null;
@@ -249,33 +224,55 @@ export function Dashboard({
           )}
         </section>
         <div className="dashboard-index">
-          {queues.map(({ id, title, items, href }) => (
-            <section key={id} className={`queue-${id}`}>
-              <h2>{id === "recent" ? title : <a href={href}>{title}</a>}</h2>
-              <div>
-                {items.map((entry) => row(entry, id !== "backlog"))}
-                {!items.length && (
-                  <p className="quiet">
-                    {id === "recent"
-                      ? "Your archive is empty. Saved titles will appear here."
-                      : "No titles in this queue."}
-                  </p>
-                )}
+          <section className="queue-recent">
+            <h2>Recently added</h2>
+            {recent.length ? (
+              <div className="recent-index">
+                {recent.map((entry) => row(entry))}
               </div>
-            </section>
-          ))}
-          <section aria-labelledby="game-status-summary">
-            <h2 id="game-status-summary">Game statuses</h2>
-            <a className="manual-total" href="#game">
-              {games.length} {games.length === 1 ? "Game" : "Games"} · My
-              Collection
-            </a>
-            <p className="quiet">
-              {gameStatuses
-                .map((status) => `${status}: ${gamesByStatus(status).length}`)
-                .join(" · ")}
-            </p>
+            ) : (
+              <p className="quiet">
+                Your archive is empty. Saved titles will appear here.
+              </p>
+            )}
           </section>
+          <section className="queue-watchlist">
+            <h2>
+              <a href="#movie">Watchlist</a>
+            </h2>
+            {watchlist.map((entry) => row(entry))}
+            {!watchlist.length && (
+              <p className="quiet">No titles in this queue.</p>
+            )}
+          </section>
+          <div className="dashboard-games">
+            {gameQueues.map(([id, title, status]) => {
+              const items = gamesByStatus(status);
+              return (
+                <section key={id} className={`queue-${id}`}>
+                  <h2>
+                    <a href="#game">{title}</a>
+                  </h2>
+                  {items.map((entry) => row(entry, id !== "backlog"))}
+                  {!items.length && (
+                    <p className="quiet">No titles in this queue.</p>
+                  )}
+                </section>
+              );
+            })}
+            <section aria-labelledby="game-status-summary">
+              <h2 id="game-status-summary">Game statuses</h2>
+              <a className="manual-total" href="#game">
+                {games.length} {games.length === 1 ? "Game" : "Games"} · My
+                Collection
+              </a>
+              <p className="quiet">
+                {gameStatuses
+                  .map((status) => `${status}: ${gamesByStatus(status).length}`)
+                  .join(" · ")}
+              </p>
+            </section>
+          </div>
         </div>
       </div>
     </div>

@@ -8,6 +8,8 @@ The Origin contains no archive data. Overview leads with “Everything leaves a 
 
 The approved particle geometry provides origin, overview, movie, TV, games and quiet settings forms. Settings ends in a projected still. Pausing motion, system reduced motion or a WebGL failure also exposes the paint from the same deterministic geometry. Dialogs suspend the stage; artwork is not a dependency of any action or route. Gallery/Compact and the motion preference are in memory, scoped to the current workspace.
 
+Phase 11F keeps the Overview and Origin hero compositions. Collection and Settings headings use dedicated copy and artwork tracks, stacked on phones; the artwork stays within its own track during transitions. Collection controls share a 44px baseline with a visible focus ring and wrap without compressing target sizes. Overview recents use portrait thumbnails rather than cropped ribbons; the media watchlist and manual game queues remain separate. The Settings motion preference uses a native checkbox styled as a switch, and restore review sits in a separate panel without altering confirmation.
+
 ## Historical visual system — Image Gateway
 
 The owner approved Képkapu (Image Gateway) in Phase 4C.1. The [desktop](references/gateway-desktop.png) and [iPhone](references/gateway-iphone.png) concepts are the authoritative visual references, not screenshots of the shipped application. Their counts, titles and images illustrate layout; use real saved collection data and artwork in the product.

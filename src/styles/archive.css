@@ -794,12 +794,6 @@
 .workspace {
   --pad: clamp(18px, 2.2vw, 40px);
 }
-.dashboard-program {
-  display: grid;
-  grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
-  gap: clamp(20px, 3vw, 48px);
-  font-family: var(--display);
-}
 .workspace .dashboard-program section {
   margin: 0;
 }
@@ -810,9 +804,7 @@
 }
 .feature-art {
   width: 100%;
-  aspect-ratio: 2.75;
   overflow: hidden;
-  background: var(--color-surface);
 }
 .feature-art img,
 .editorial-art img {
@@ -834,8 +826,6 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  font-size: clamp(28px, 5vw, 74px);
-  line-height: 1;
   overflow-wrap: anywhere;
 }
 .feature-title svg,
@@ -843,43 +833,63 @@
   flex: none;
 }
 .dashboard-index {
-  padding-top: 48px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: clamp(28px, 4vw, 62px);
+}
+.dashboard-index .queue-recent {
+  grid-column: 1 / -1;
+}
+.recent-index {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: clamp(12px, 2vw, 24px);
 }
 .dashboard-index section {
-  display: grid;
-  grid-template-columns: 6.7rem minmax(0, 1fr);
-  align-items: start;
-  gap: 12px;
-  padding: 10px 0;
-}
-.dashboard-index section + section {
   border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.dashboard-games {
+  display: grid;
+  align-content: start;
+  gap: clamp(18px, 2.5vw, 34px);
 }
 .workspace .dashboard-index h2 {
-  font-size: clamp(18px, 1.65vw, 24px);
-  padding-block: 4px;
+  font-size: clamp(25px, 2.5vw, 38px);
+  letter-spacing: -0.035em;
+  margin-bottom: 12px;
+}
+.dashboard-index h2 a,
+.dashboard-index .manual-total,
+.watch-heading a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.dashboard-index a:hover,
+.dashboard-index button:hover {
+  color: var(--crimson-text);
 }
 .workspace .editorial-row {
   display: flex;
   width: 100%;
   justify-content: space-between;
-  padding: 4px 0;
+  padding: 8px 0;
   gap: 12px;
   border: 0;
   text-align: left;
   background: transparent;
-  font-size: clamp(18px, 1.65vw, 26px);
-  line-height: 1.05;
-}
-.editorial-row + .editorial-row {
   border-top: 1px solid var(--line);
+  border-radius: 0;
+  font: 400 clamp(18px, 1.6vw, 24px)/1.15 var(--display);
 }
 .editorial-art {
-  flex: 0 1 54%;
+  flex: 0 0 clamp(36px, 4vw, 54px);
   min-width: 0;
-  aspect-ratio: 4.5;
+  aspect-ratio: 2 / 3;
   overflow: hidden;
   background: var(--color-surface);
+  border: 1px solid var(--line);
 }
 .editorial-art .poster-fallback {
   min-height: 100%;
@@ -892,55 +902,20 @@
   overflow-wrap: anywhere;
 }
 .dashboard-program .quiet {
-  padding: 8px 12px;
-  font: 14px/1.5 system-ui;
-}
-@media (min-width: 851px) {
-  .feature-title {
-    color: var(--color-platinum);
-    grid-area: 1 / 1;
-    align-self: end;
-    padding: 16px;
-    background: linear-gradient(transparent, #080809db);
-  }
-  .workspace .feature-link {
-    display: grid;
-  }
-  .feature-link .feature-art {
-    grid-area: 1 / 1;
-  }
+  font: 14px/1.5 var(--interface);
 }
 @media (max-width: 850px) {
   .workspace main {
     padding-bottom: calc(86px + env(safe-area-inset-bottom));
   }
-  .dashboard-program {
-    display: block;
+  .recent-index {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .feature-art {
-    aspect-ratio: 2.23;
-  }
-  .feature-title {
-    min-height: 44px;
-  }
-  .dashboard-index {
-    padding-top: 10px;
-  }
-  .dashboard-index section {
-    display: block;
-    border-top: 1px solid var(--line);
-  }
-  .workspace .dashboard-index h2 {
-    color: var(--color-crimson-light);
-    font-size: 18px;
-    font-style: italic;
-  }
-  .editorial-art {
-    flex-basis: 34%;
-    aspect-ratio: 2.1;
-  }
-  .queue-watchlist .editorial-art {
-    display: none;
+}
+@media (max-width: 640px) {
+  .dashboard-index,
+  .recent-index {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1399,12 +1374,6 @@
   font-family: var(--display);
   font-weight: 400;
 }
-.dashboard-index {
-  padding-top: 40px;
-}
-.dashboard-index section {
-  padding-block: 12px;
-}
 .dashboard-program .quiet {
   background: transparent;
   border: 0;
@@ -1446,7 +1415,7 @@
 }
 .workspace .settings-section {
   display: grid;
-  grid-template-columns: minmax(180px, 0.7fr) minmax(0, 2fr);
+  grid-template-columns: minmax(165px, 0.72fr) minmax(0, 2fr);
   align-items: start;
   column-gap: clamp(24px, 6vw, 92px);
   row-gap: 8px;
@@ -1455,7 +1424,7 @@
   border-top: 1px solid var(--line);
 }
 .workspace .settings-section h2 {
-  grid-row: span 3;
+  grid-row: 1;
   margin: 0;
   font-size: clamp(25px, 3vw, 38px);
   line-height: 1.05;
@@ -1474,6 +1443,10 @@
   background: transparent;
   color: var(--color-platinum);
   font: 500 14px/1.2 var(--interface);
+}
+.settings-section a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 .settings-section .tmdb-attribution {
   margin: 8px 0 0;
@@ -1553,9 +1526,6 @@
 @media (max-width: 850px) {
   .workspace main {
     padding-bottom: calc(94px + env(safe-area-inset-bottom));
-  }
-  .dashboard-index {
-    padding-top: 8px;
   }
   .workspace .settings-section {
     grid-template-columns: minmax(0, 1fr);
@@ -1660,6 +1630,36 @@
 .workspace .backup-settings input {
   max-width: 100%;
   min-height: 44px;
+  width: fit-content;
+  margin: 0;
+  padding: 0;
+}
+.backup-settings input::file-selector-button {
+  min-height: 42px;
+  padding-inline: 12px;
+  margin-inline-end: 10px;
+  border: 0;
+  border-inline-end: 1px solid var(--line);
+  background: var(--obsidian);
+  color: var(--ivory);
+  cursor: pointer;
+}
+.backup-settings input::file-selector-button:hover {
+  background: var(--graphite);
+}
+.backup-settings .restore-review {
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  border-inline-start-color: var(--crimson);
+  padding: clamp(12px, 2.5vw, 26px);
+  background: var(--obsidian);
+}
+.backup-settings .restore-review h3 {
+  margin-bottom: 8px;
+}
+.restore-review button:first-of-type:not(:disabled) {
+  background: var(--color-crimson-deep);
+  border-color: var(--crimson-text);
 }
 .workspace .backup-settings button,
 .workspace .backup-settings a[download] {
@@ -1682,7 +1682,7 @@
   border: 0;
 }
 @media (min-width: 851px) {
-  .workspace .backup-settings > :not(h2) {
+  .workspace .settings-section > :not(h2) {
     grid-column: 2;
   }
 }

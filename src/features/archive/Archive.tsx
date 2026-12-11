@@ -346,13 +346,6 @@ export function Archive({
                 {actionError && <p role="alert">Sign-out failed. Try again.</p>}
               </section>
               <section className="settings-section">
-                <h2>Integrations</h2>
-                <p>
-                  TMDB and IGDB catalogs are connected. View the{" "}
-                  <a href="#steam">Steam Collection</a>.
-                </p>
-              </section>
-              <section className="settings-section">
                 <h2>Appearance</h2>
                 <label className="motion-setting">
                   <input
@@ -367,6 +360,10 @@ export function Archive({
               <BackupSettings refreshArchive={refreshArchive} />
               <section className="settings-section">
                 <h2>About &amp; Credits</h2>
+                <p>
+                  TMDB and IGDB catalogs are connected. View the{" "}
+                  <a href="#steam">Steam Collection</a>.
+                </p>
                 <TmdbAttribution />
               </section>
             </div>

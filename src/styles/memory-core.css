@@ -17,10 +17,10 @@
   pointer-events: none;
 }
 .core-live,
-[data-renderer="live"] .core-print {
+:is([data-renderer="live"], [data-renderer="morphing"]) .core-print {
   visibility: hidden;
 }
-[data-renderer="live"] .core-live {
+:is([data-renderer="live"], [data-renderer="morphing"]) .core-live {
   visibility: visible;
 }
 .core-label {
@@ -190,31 +190,28 @@ kbd {
 }
 
 .core-heading {
-  position: relative;
-  isolation: isolate;
-  padding-block: 10px 11px;
+  display: grid;
+  grid-template:
+    "label art" auto "title art" auto / minmax(0, 1.95fr)
+    minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  align-self: start;
+  column-gap: clamp(14px, 2.4vw, 46px);
+  min-height: clamp(135px, 13vw, 232px);
+  padding-block: 12px;
 }
 .collection {
   padding-top: clamp(32px, 3.4vw, 58px);
 }
 .core-heading .core {
-  position: absolute;
-  z-index: -1;
-  inset: -57px 8% -29px auto;
-  width: min(46%, 710px);
-  opacity: 0.8;
-  mask-image: linear-gradient(
-    90deg,
-    transparent,
-    black 29%,
-    black 84%,
-    transparent
-  );
+  grid-area: art;
+  min-height: clamp(110px, 12vw, 210px);
+  overflow: clip;
 }
 .settings .core-heading .core {
-  opacity: 0.42;
+  opacity: 0.72;
   pointer-events: none;
-  inset-inline-end: 0;
 }
 .collection-tabs {
   display: flex;
@@ -526,38 +523,29 @@ kbd {
   margin-bottom: 30px;
 }
 .workspace .collection-heading h1 {
-  position: relative;
+  grid-area: title;
+  align-self: center;
   margin: 0;
-  font-size: clamp(49px, 7.2vw, 115px);
+  font-size: clamp(49px, 7vw, 115px);
   line-height: 0.97;
   letter-spacing: -0.067em;
   overflow-wrap: anywhere;
-  pointer-events: none;
 }
 .workspace .collection-heading .archive-label {
-  margin-bottom: 12px;
-  pointer-events: none;
-}
-.core-heading .core {
-  pointer-events: auto;
-}
-.heading-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: end;
-  gap: 18px;
-  pointer-events: none;
-}
-.heading-row button {
-  flex-shrink: 0;
-  pointer-events: auto;
+  grid-area: label;
+  align-self: end;
+  margin: 0 0 10px;
 }
 .collection-tools {
-  display: grid;
-  grid-template-columns: minmax(150px, 320px) auto auto auto 1fr;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   padding-bottom: 22px;
+}
+.collection-tools .input-shell {
+  flex: 1 1 190px;
+  max-width: 320px;
 }
 .input-shell {
   display: flex;
@@ -566,22 +554,24 @@ kbd {
   padding-inline: 12px;
   border: 1px solid var(--line);
   color: var(--silver);
-}
-.input-shell:focus-within {
-  border-color: var(--focus);
+  background: var(--obsidian);
 }
 .workspace .input-shell input {
   min-width: 0;
   min-height: 42px;
   width: 100%;
   padding: 2px 0;
+  margin: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
   font-size: 16px;
   outline: 0;
 }
-.collection-tools select {
+.workspace .input-shell input::placeholder {
+  color: var(--silver);
+}
+.workspace :is(.collection-tools, .steam-shelf-controls, .steam-status) select {
   appearance: none;
   min-width: 0;
   min-height: 44px;
@@ -595,13 +585,35 @@ kbd {
     var(--obsidian);
   color: var(--ivory);
   border-radius: 0;
-  font-size: 14px;
+  font: 400 14px/1.2 var(--interface);
 }
-.collection-tools select:hover {
+.workspace
+  :is(.collection-tools, .steam-shelf-controls, .steam-status)
+  select:hover,
+.input-shell:hover {
   border-color: var(--silver);
 }
+.workspace .input-shell:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+.workspace .steam-shelf-controls input {
+  margin: 0;
+  padding: 6px 12px;
+  min-height: 44px;
+  background: var(--obsidian);
+  font-size: 16px;
+}
+.workspace .collection-tools button {
+  border-radius: 0;
+  border-color: var(--color-crimson-deep);
+  font: 500 14px/1.2 var(--interface);
+}
+.workspace .collection-tools button:hover {
+  border-color: var(--crimson-text);
+}
 .results-count {
-  justify-self: end;
+  margin-inline-start: auto;
   font-size: 13px;
 }
 .workspace .gallery-grid {
@@ -685,16 +697,46 @@ kbd {
 .motion-setting {
   display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: space-between;
+  flex-direction: row-reverse;
+  gap: 16px;
   min-height: 44px;
+  max-width: 32rem;
+  cursor: pointer;
 }
 .workspace .motion-setting input {
-  width: 18px;
-  height: 18px;
-  flex: 0 0 18px;
+  appearance: none;
+  display: grid;
+  align-items: center;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 26px;
   margin: 0;
-  padding: 0;
-  accent-color: var(--crimson);
+  padding: 0 4px;
+  border: 1px solid var(--silver);
+  border-radius: 20px;
+  background: var(--graphite);
+  cursor: pointer;
+}
+.motion-setting input::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--ivory);
+}
+.workspace .motion-setting input:checked {
+  background: var(--color-crimson-deep);
+  border-color: var(--crimson-text);
+  justify-items: end;
+}
+@media (forced-colors: active) {
+  .workspace .motion-setting input {
+    appearance: auto;
+  }
+  .motion-setting input::before {
+    content: none;
+  }
 }
 .workspace .settings .settings-section {
   background: transparent;
@@ -922,29 +964,27 @@ kbd {
     margin-bottom: 22px;
   }
   .core-heading {
-    padding-block: 22px 4px;
+    grid-template: "label" auto "title" auto "art" auto / minmax(0, 1fr);
+    padding-block: 4px 0;
   }
   .core-heading .core {
-    inset: -24px -8px 0 auto;
-    width: 65%;
-    opacity: 0.6;
-  }
-  .settings .core-heading .core {
-    opacity: 0.33;
-  }
-  .heading-row {
-    align-items: start;
-    flex-direction: column;
-    gap: 14px;
+    min-height: clamp(100px, 29vw, 172px);
   }
   .workspace .collection-heading h1 {
     font-size: clamp(40px, 11vw, 68px);
   }
   .collection-tools {
+    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .collection-tools .input-shell {
     grid-column: 1 / -1;
+    max-width: none;
+  }
+  .collection-tools .results-count {
+    grid-row: 4;
+    grid-column: 1 / -1;
+    margin-inline-start: 0;
   }
   .workspace .gallery-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

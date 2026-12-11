@@ -4,13 +4,6 @@
   gap: 1rem;
 }
 
-.steam-status select {
-  max-width: 100%;
-  min-height: 44px;
-  color: var(--color-platinum);
-  background: var(--color-surface);
-}
-
 .workspace .steam-detail-trigger {
   align-self: flex-start;
   min-height: 44px;
@@ -109,14 +102,6 @@
   max-width: 100%;
 }
 
-.steam-shelf-controls :is(input, select) {
-  min-height: 44px;
-  min-width: 0;
-  max-width: 100%;
-  color: var(--color-platinum);
-  background: var(--color-surface);
-}
-
 .steam-index {
   margin-block: 18px 0;
   padding: 0;
@@ -188,8 +173,7 @@
 }
 .steam-status select,
 .steam-shelf-controls select {
-  border: 1px solid var(--line);
-  padding-inline: 8px;
+  max-width: 100%;
 }
 
 @media (max-width: 700px) {
@@ -199,9 +183,6 @@
   }
   .steam-shelf-controls label:first-child {
     grid-column: 1 / -1;
-  }
-  .workspace .steam-shelf-controls input {
-    margin: 0;
   }
   .steam-row {
     grid-template-columns: 58px minmax(0, 1fr) minmax(95px, auto);

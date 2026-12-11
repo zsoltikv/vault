@@ -218,7 +218,7 @@ export function createSculpture() {
   let gpu: ReturnType<typeof renderer> = null;
   let attempted = false;
   let lost = false;
-  let visible = false;
+  let visible: boolean | null = null;
   let modalOpen = false;
   let paused = false;
   let frame = 0;
@@ -252,8 +252,21 @@ export function createSculpture() {
   }
   function stillMode() {
     stop();
+    blend = 1;
+    shift?.cancel();
+    shift = null;
     if (surface) surface.dataset.renderer = "still";
     if (variant === "settings") delete live.dataset.frames;
+  }
+  function canAnimate() {
+    return (
+      visible === true &&
+      !document.hidden &&
+      !paused &&
+      !reduced.matches &&
+      !lost &&
+      !modalOpen
+    );
   }
   function resize() {
     if (!surface || !to) return;
@@ -268,7 +281,7 @@ export function createSculpture() {
     height = next.height;
     paintStill(print, width, height, ratio, to);
     gpu?.resize(width, height);
-    if (frame && surface.dataset.renderer === "live") draw();
+    if (frame && canAnimate()) draw();
   }
   function draw() {
     if (!gpu || !variant) return;
@@ -288,7 +301,10 @@ export function createSculpture() {
   }
   function tick(now: number) {
     frame = 0;
-    if (!variant) return;
+    if (!surface || !variant || !canAnimate()) {
+      update();
+      return;
+    }
     const interval =
       1000 / Math.min(mobile ? 24 : 30, presets[variant].fps || 24);
     if (!last || now - last >= interval - 1.6) {
@@ -312,17 +328,18 @@ export function createSculpture() {
   }
   function update() {
     if (!surface || !variant || !from || !to) return;
-    if (paused || reduced.matches || lost || modalOpen) {
-      blend = 1;
-      shift?.cancel();
+    if (
+      paused ||
+      reduced.matches ||
+      lost ||
+      modalOpen ||
+      (variant === "settings" &&
+        (blend === 1 || !gpu || visible === false || document.hidden))
+    ) {
       stillMode();
       return;
     }
-    if (variant === "settings" && (blend === 1 || !gpu)) {
-      stillMode();
-      return;
-    }
-    if (!visible || document.hidden) {
+    if (!canAnimate()) {
       stop();
       return;
     }
@@ -342,14 +359,15 @@ export function createSculpture() {
       return;
     }
     if (!frame) {
+      surface.dataset.renderer = variant === "settings" ? "morphing" : "live";
       draw();
-      surface.dataset.renderer = "live";
       frame = requestAnimationFrame(tick);
     }
   }
 
   const sizing = new ResizeObserver(resize);
-  const intersection = new IntersectionObserver(([entry]) => {
+  const intersection = new IntersectionObserver((entries) => {
+    const entry = entries.at(-1);
     if (entry?.target !== surface) return;
     visible = entry.isIntersecting;
     update();
@@ -400,10 +418,12 @@ export function createSculpture() {
     if (surface !== target) return;
     rect = visual.getBoundingClientRect();
     shift?.cancel();
+    shift = null;
     for (const event of pointerEvents) target.removeEventListener(event, point);
     for (const event of resetEvents) target.removeEventListener(event, reset);
     sizing.unobserve(target);
     intersection.unobserve(target);
+    intersection.takeRecords();
     stop();
     reset();
     surface = null;
@@ -439,9 +459,12 @@ export function createSculpture() {
         gpu?.upload(from, to);
       }
       paused = stopped;
-      visible = false;
+      visible = null;
       width = height = 0;
       surface = target;
+      // The slot may be new or React may have reused it. Neither its JSX
+      // default nor the previous route's display state describes this handoff.
+      target.dataset.renderer = "pending";
       target.append(visual);
       resize();
       const bounds = target.getBoundingClientRect();

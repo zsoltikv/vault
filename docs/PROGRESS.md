@@ -542,4 +542,10 @@ The owner-approved 11D.2 identity is integrated into the application on `creativ
 
 Local verification: formatting, lint, strict TypeScript and production build passed; 125 Vitest tests passed. Playwright passed 41 Chromium and 40 iPhone-profile WebKit cases, with one intentional Chromium-only context-loss injection skip on WebKit. Baseline, prototype and application renders were captured at 1440 × 900, 1920 × 1080, 390 × 844 and 430 × 932. This is not physical-device acceptance.
 
-Owner review, physical iPhone and hosted acceptance remain pending. The prototype, database migrations, Edge Functions, authorization and deployment configuration were not changed. No live provider access, staging, commit, push, merge or deployment. Phase 11F and Phase 12 have not started; this does not close the Phase 6.9 operational checklist or the deferred Phase 12 security acceptance.
+At the 11E checkpoint, owner review, physical iPhone and hosted acceptance remained pending. The prototype, database migrations, Edge Functions, authorization and deployment configuration were not changed. No live provider access, staging, commit, push, merge or deployment. This did not close the Phase 6.9 operational checklist or the deferred Phase 12 security acceptance.
+
+### Phase 11F — Local final polish
+
+The [local acceptance record](PHASE_11F.md) documents the Settings renderer handoff, collection layout and toolbar polish, Overview queues, Settings and backup presentation, and mocked visual checks at four viewports. The two-worker browser suite passed 83 tests, with one intentional Chromium-only context-loss skip on WebKit. The focused renderer case passed 10/10, with zero extra Settings draws after settlement.
+
+Owner review, physical iPhone Safari, installed PWA and hosted production acceptance remain pending. Phase 6.9 operational checks and Phase 12 security acceptance remain open; Phase 12 has not started.

@@ -246,7 +246,7 @@ export function TmdbDetailView({
               )}
             </div>
 
-            {(onBack || details.title !== initialTitle) && (
+            {details.title !== initialTitle && (
               <h3 className="tmdb-detail-title">{details.title}</h3>
             )}
             {details.originalTitle &&

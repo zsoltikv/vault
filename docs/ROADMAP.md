@@ -117,7 +117,7 @@ Phase 7 is skipped. Existing Xbox schema and fixture history are retained; any c
 
 ### Phase 11 — Creative Rebirth
 
-The owner approved [11D.2 — The Memory Core](../prototypes/memory-core/README.md#phase-11d2--signature-experience). Phase 11E applies the identity in the implementation branch for local owner review. No hosted acceptance or rollout is recorded. Phase 11F has not started.
+The owner approved [11D.2 — The Memory Core](../prototypes/memory-core/README.md#phase-11d2--signature-experience). Phase 11E applied the identity in the implementation branch. [Phase 11F](PHASE_11F.md) refines the existing design and the Settings renderer handoff for local owner review. Physical iPhone and hosted acceptance remain pending; no rollout is recorded.
 
 Preserve established application behavior, owner-only security, independent My Collection and Steam Collection identities, backup compatibility and PWA support. Xbox and PlayStation integrations remain excluded.
 
