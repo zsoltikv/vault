@@ -237,6 +237,13 @@ async function setupArchive(context: BrowserContext) {
 
     if (path.endsWith("/functions/v1/igdb"))
       return route.fulfill({ json: { page: 1, hasMore: false, results: [] } });
+    if (
+      ["/rest/v1/steam_library", "/rest/v1/steam_achievement_summary"].includes(
+        path,
+      ) &&
+      new URL(route.request().url()).searchParams.get("select") === "app_id"
+    )
+      return route.fulfill({ json: [] });
     throw new Error("Unexpected fixture request: " + path);
   });
 }
@@ -266,7 +273,7 @@ test("global TMDB search, categories, pagination, duplicate detection, details, 
     ),
   ).toBeVisible();
 
-  await page.getByRole("searchbox").fill("Solaris");
+  await page.getByRole("searchbox", { name: "Search titles" }).fill("Solaris");
 
   // Local archive search preserves games in All
   await expect(
@@ -335,7 +342,9 @@ test("global TMDB search, categories, pagination, duplicate detection, details, 
   await dialog.getByRole("button", { name: "Back to results" }).click();
 
   // Rate limit handling
-  await page.getByRole("searchbox").fill("ratelimit");
+  await page
+    .getByRole("searchbox", { name: "Search titles" })
+    .fill("ratelimit");
   await expect(
     dialog.getByText("TMDB rate limit reached. Try again in 18s."),
   ).toBeVisible();
@@ -441,7 +450,7 @@ test("aborts an obsolete TMDB search and keeps the newer results", async ({
   ).toHaveCount(0);
 });
 
-test("fullscreen search keeps the scene through detail history and restores its trigger", async ({
+test("responsive search keeps the scene through detail history and restores its trigger", async ({
   page,
   context,
 }, info) => {
@@ -459,7 +468,7 @@ test("fullscreen search keeps the scene through detail history and restores its 
   await page.emulateMedia({ reducedMotion: "reduce" });
   const trigger = page.getByRole("button", { name: "Search collection" });
   const dialog = page.getByRole("dialog");
-  const input = page.getByRole("searchbox");
+  const input = page.getByRole("searchbox", { name: "Search titles" });
   const dimensions = [
     [1440, 900],
     [1280, 720],
@@ -480,7 +489,9 @@ test("fullscreen search keeps the scene through detail history and restores its 
             Math.round(bounds?.height ?? 0),
           ];
         })
-        .toEqual([width, height]);
+        .toEqual(
+          width <= 700 ? [width, height] : [1020, Math.min(760, height - 48)],
+        );
       expect(
         await dialog
           .locator(".search-scroll")

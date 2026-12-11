@@ -209,6 +209,14 @@ function fixture(seeded: { addedAt: string; details: GameDetails }[] = []) {
         }
         return route.fulfill({ json: game });
       }
+      if (
+        [
+          "/rest/v1/steam_library",
+          "/rest/v1/steam_achievement_summary",
+        ].includes(pathname) &&
+        new URL(route.request().url()).searchParams.get("select") === "app_id"
+      )
+        return route.fulfill({ json: [] });
       throw new Error("Unexpected fixture request: " + pathname);
     });
   }
@@ -282,7 +290,9 @@ test("adds one manual copy, restores it after reload and fresh sign-in, and mana
     "true",
   );
   await page.getByRole("button", { name: "Back to results" }).press("Enter");
-  await expect(page.getByRole("searchbox")).toHaveValue("Observatory");
+  await expect(
+    page.getByRole("searchbox", { name: "Search titles" }),
+  ).toHaveValue("Observatory");
   const search = page.getByRole("dialog");
   await expect(search.getByText("Page 2", { exact: true })).toBeVisible();
   await expect(
@@ -331,7 +341,7 @@ test("adds one manual copy, restores it after reload and fresh sign-in, and mana
     await signIn(fresh);
     await gamesNav(fresh).click();
     await expect(
-      fresh.getByRole("heading", { name: "Games", exact: true }),
+      fresh.getByRole("heading", { name: "Digital memories.", exact: true }),
     ).toBeVisible();
     await expect(gameCard(fresh)).toHaveCount(1);
     await expect(gameCard(fresh)).toContainText("Backlog");
@@ -470,7 +480,9 @@ test("projects only manual games into dashboard queues and preserves keyboard de
   const summary = page.getByRole("region", {
     name: "Game statuses",
   });
-  await expect(page.getByRole("link", { name: "0 Games" })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "0 Games · My Collection" }),
+  ).toBeVisible();
   await expect(recent).toContainText("Your archive is empty");
   await expect(summary).toContainText(
     "Wishlist: 0 · Backlog: 0 · Playing: 0 · Completed: 0",
@@ -483,9 +495,9 @@ test("projects only manual games into dashboard queues and preserves keyboard de
     page.getByText("In My Collection", { exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Close dialog" }).click();
-  await page.getByRole("link", { name: "Dashboard" }).click();
+  await page.getByRole("link", { name: "Overview" }).click();
   await expect(
-    page.getByRole("link", { name: "1 Game", exact: true }),
+    page.getByRole("link", { name: "1 Game · My Collection", exact: true }),
   ).toBeVisible();
   await expect(summary).toContainText(
     "Wishlist: 1 · Backlog: 0 · Playing: 0 · Completed: 0",
@@ -531,30 +543,24 @@ test("projects only manual games into dashboard queues and preserves keyboard de
   }
 
   await gamesNav(page).click();
-  const filters = page.getByRole("group", { name: "Filter titles" });
+  const filters = page.getByRole("combobox", { name: "Filter by status" });
   for (const status of ["Wishlist", "Backlog", "Completed", "Playing", "All"]) {
-    await filters
-      .getByRole("button", { name: status, exact: true })
-      .press("Enter");
+    await filters.selectOption(status);
     await expect(gameCard(page)).toHaveCount(
       status === "Playing" || status === "All" ? 1 : 0,
     );
   }
-  await filters
-    .getByRole("button", { name: "Playing", exact: true })
-    .press("Enter");
+  await filters.selectOption("Playing");
   await gameCard(page).press("Enter");
   await expect(page.getByText(game.overview!)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(gameCard(page)).toBeFocused();
-  await expect(
-    filters.getByRole("button", { name: "Playing" }),
-  ).toHaveAttribute("aria-pressed", "true");
+  await expect(filters).toHaveValue("Playing");
   await gameCard(page).press("Enter");
   await page.getByRole("button", { name: "Remove", exact: true }).click();
   await page.getByRole("button", { name: "Confirm removal" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.getByRole("link", { name: "Dashboard" }).click();
+  await page.getByRole("link", { name: "Overview" }).click();
   await expect(page.getByRole("link", { name: "0 Games" })).toBeVisible();
   await expect(recent).toContainText("Your archive is empty");
   expect(state.catalogReads).toBe(catalogReads);
@@ -762,7 +768,7 @@ test("Steam detail navigation and status are isolated by AppID", async ({
   await expect(dialog).toHaveCount(0);
   await page.getByRole("link", { name: "My Collection" }).click();
   await expect(
-    page.getByRole("heading", { name: "Games", exact: true }),
+    page.getByRole("heading", { name: "Digital memories.", exact: true }),
   ).toBeVisible();
   await expect(gameCard(page)).toContainText("Backlog");
 });
@@ -866,6 +872,10 @@ test("Steam sync pauses, resumes and refreshes the independent shelf", async ({
   await expect(
     page.getByText("No Steam profile has been imported."),
   ).toBeVisible();
+  await page
+    .locator("summary")
+    .filter({ hasText: "Steam synchronization" })
+    .click();
   await page.getByRole("button", { name: "Sync library and activity" }).click();
   await expect(
     page.getByRole("button", { name: "Sync achievements" }),

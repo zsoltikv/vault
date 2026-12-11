@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { ArrowRight, Trophy } from "lucide-react";
 import { loadSteamCollection, saveSteamStatus } from "../../services/steam";
 import {
   steamStatuses,
+  type SteamAchievementSummary,
   type SteamLibraryRow,
   type SteamStatus,
 } from "../../services/steamRows";
@@ -16,11 +18,12 @@ import {
 } from "./steamShelf";
 import { SteamGameDetail } from "./SteamGameDetail";
 import { PosterFrame } from "../archive/PosterFrame";
-import "../../styles/steam.css";
+import { MemoryCore } from "../memory-core/MemoryCore";
+import { GameCollections } from "./GameCollections";
 
 type Collection = Awaited<ReturnType<typeof loadSteamCollection>>;
 
-export function SteamCollection() {
+export function SteamCollection({ perfectOnly }: { perfectOnly: boolean }) {
   const [attempt, retry] = useState(0);
   const [view, setView] = useState<Collection | "error" | null>(null);
   const [refreshError, setRefreshError] = useState(false);
@@ -52,12 +55,13 @@ export function SteamCollection() {
   }, [attempt]);
 
   return (
-    <>
-      <p className="archive-label">Games</p>
-      <h1>Steam Collection</h1>
-      <p>
-        <a href="#game">My Collection</a>
-      </p>
+    <div className="collection steam-collection">
+      <header className="collection-heading core-heading">
+        <MemoryCore variant="games" />
+        <p className="archive-label">Games</p>
+        <h1>{perfectOnly ? "Perfect Games." : "Steam Collection."}</h1>
+      </header>
+      <GameCollections current={perfectOnly ? "perfect" : "steam"} />
       {view === null ? (
         <p role="status">Loading Steam collection…</p>
       ) : view === "error" ? (
@@ -74,10 +78,13 @@ export function SteamCollection() {
         </>
       ) : (
         <>
-          <SteamSyncPanel
-            data={view}
-            onRefresh={() => retry((value) => value + 1)}
-          />
+          <details className="steam-sync-disclosure">
+            <summary>Steam synchronization</summary>
+            <SteamSyncPanel
+              data={view}
+              onRefresh={() => retry((value) => value + 1)}
+            />
+          </details>
           {refreshError && (
             <p role="alert">
               Could not refresh the collection. Showing saved results.{" "}
@@ -88,6 +95,7 @@ export function SteamCollection() {
           )}
           <SteamLibrary
             data={view}
+            perfectOnly={perfectOnly}
             onStatus={(id, status) => {
               writesDuringLoad.current.set(id, status);
               setView((current) =>
@@ -104,7 +112,7 @@ export function SteamCollection() {
           />
         </>
       )}
-    </>
+    </div>
   );
 }
 
@@ -133,9 +141,11 @@ function readDetailAppId() {
 export function SteamLibrary({
   data,
   onStatus,
+  perfectOnly = false,
 }: {
   data: Collection;
   onStatus?: (id: number, status: SteamStatus) => void;
+  perfectOnly?: boolean;
 }) {
   const { profile, library, metadata, recent, syncRun } = data;
   const [detailId, setDetailId] = useState(readDetailAppId);
@@ -144,7 +154,10 @@ export function SteamLibrary({
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<SteamStatus | "All">("All");
   const [sort, setSort] = useState<SteamSort>("Title");
-  const matches = steamShelf(data, query, filter, sort);
+  const summaries = new Map(data.achievements?.map((row) => [row.app_id, row]));
+  const matches = steamShelf(data, query, filter, sort).filter(
+    (row) => !perfectOnly || summaries.get(row.app_id)?.perfect_game === true,
+  );
   const selected = library.find((game) => game.app_id === detailId);
   const selectedFiltered =
     selected !== undefined && !matches.includes(selected);
@@ -277,11 +290,23 @@ export function SteamLibrary({
           Achievement completion is unavailable. Showing games by title.
         </p>
       )}
-      {library.length > 0 && matches.length === 0 && (
-        <p role="status">No Steam games match these filters.</p>
+      {perfectOnly && data.achievements === null ? (
+        <p role="status">Perfect Games are unavailable.</p>
+      ) : (
+        (library.length > 0 || perfectOnly) &&
+        matches.length === 0 && (
+          <p role="status">
+            {perfectOnly
+              ? "No verified Perfect Games match this view."
+              : "No Steam games match these filters."}
+          </p>
+        )
       )}
       {visible.length > 0 && (
-        <ul className="media-grid steam-grid" aria-label="Imported Steam games">
+        <ul
+          className="steam-index"
+          aria-label={perfectOnly ? "Perfect Games" : "Imported Steam games"}
+        >
           {visible.map((game) => {
             const details =
               game.igdb_id === null ? undefined : metadata.get(game.igdb_id);
@@ -291,6 +316,7 @@ export function SteamLibrary({
                 game={game}
                 title={steamTitle(game, metadata)}
                 details={details}
+                summary={summaries.get(game.app_id)}
                 detailOpen={detailId === game.app_id}
                 openDetail={openDetail}
                 closeDetail={closeDetail}
@@ -308,6 +334,7 @@ function SteamGame({
   game,
   title,
   details,
+  summary,
   detailOpen,
   openDetail,
   closeDetail,
@@ -316,6 +343,7 @@ function SteamGame({
   game: SteamLibraryRow;
   title: string;
   details: GameDetails | undefined;
+  summary: SteamAchievementSummary | undefined;
   detailOpen: boolean;
   openDetail: (appId: number, trigger: HTMLButtonElement) => void;
   closeDetail: () => void;
@@ -368,7 +396,7 @@ function SteamGame({
   );
 
   return (
-    <li className="media-tile media-tile-poster game">
+    <li className="steam-row">
       <div className="media-tile-art" aria-hidden="true">
         <PosterFrame
           kind="game"
@@ -377,7 +405,7 @@ function SteamGame({
           fallbackUrl={game.icon_url}
         />
       </div>
-      <div className="media-tile-body">
+      <div className="steam-title">
         <button
           type="button"
           className="steam-detail-trigger"
@@ -386,15 +414,26 @@ function SteamGame({
           onClick={(event) => openDetail(game.app_id, event.currentTarget)}
         >
           <strong>{title}</strong>
+          <ArrowRight size={17} aria-hidden="true" />
         </button>
         <span>AppID {game.app_id}</span>
+      </div>
+      <div className="steam-row-telemetry">
         <span>
           {game.total_minutes === null
             ? "Playtime unavailable"
             : game.total_minutes.toLocaleString("en") + " min played"}
         </span>
-        {statusControl("steam-status-" + game.app_id)}
+        {summary?.completion_percent != null && (
+          <span>{summary.completion_percent}% achievements</span>
+        )}
+        {summary?.perfect_game === true && (
+          <span className="steam-perfect">
+            <Trophy size={15} aria-hidden="true" /> Perfect Game
+          </span>
+        )}
       </div>
+      {statusControl("steam-status-" + game.app_id)}
       {detailOpen && (
         <ArchiveDialog title={title} close={closeDetail} cinematic>
           <SteamGameDetail game={game} title={title} details={details}>

@@ -1,7 +1,8 @@
 import { LaunchScreen } from "../launch/LaunchScreen";
 import { Archive } from "../archive/Archive";
 import { useEffect, useRef, useState } from "react";
-import { LockKeyhole } from "lucide-react";
+import { ArrowRight, LockKeyhole } from "lucide-react";
+import { CoreHost } from "../memory-core/MemoryCore";
 import { client, beginSignIn, finishRedirect } from "../../services/client";
 import { loadArchive, type Access } from "../../services/collection";
 
@@ -95,16 +96,18 @@ export function OwnerAccess() {
   };
   if (view.state === "owner")
     return (
-      <Archive
-        entries={view.entries}
-        seasons={view.seasons}
-        metadata={view.metadata}
-        gameMetadata={view.gameMetadata}
-        externalMappings={view.externalMappings}
-        refreshArchive={refreshArchive}
-        signOut={signOut}
-        actionError={actionError}
-      />
+      <CoreHost>
+        <Archive
+          entries={view.entries}
+          seasons={view.seasons}
+          metadata={view.metadata}
+          gameMetadata={view.gameMetadata}
+          externalMappings={view.externalMappings}
+          refreshArchive={refreshArchive}
+          signOut={signOut}
+          actionError={actionError}
+        />
+      </CoreHost>
     );
   if (!client)
     return (
@@ -147,8 +150,11 @@ export function OwnerAccess() {
             </>
           )}
           {(view.state === "expired" || view.state === "signed-out") && (
-            <button onClick={() => void act(beginSignIn)}>
-              Continue with GitHub
+            <button
+              className="origin-enter"
+              onClick={() => void act(beginSignIn)}
+            >
+              Continue with GitHub <ArrowRight size={19} aria-hidden="true" />
             </button>
           )}
           {view.state !== "signed-out" && view.state !== "loading" && (

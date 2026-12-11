@@ -1,6 +1,6 @@
 # VAULT
 
-Your media. Your universe. A private, single-owner media archive in development. Phase 3 adds a cinematic, owner-only dashboard and searchable movie, TV and game collections to the secure Supabase foundation. See [Supabase setup](docs/SUPABASE_SETUP.md) before enabling authentication.
+**Everything leaves a trace.** VAULT is a private, single-owner archive for film, television and games. Phase 11E applies The Memory Core to the application. See [Supabase setup](docs/SUPABASE_SETUP.md) before enabling real authentication.
 
 ## Run locally
 
@@ -23,6 +23,20 @@ npm run test:e2e
 ```
 
 On Linux the Playwright system dependencies may require administrator access or a supported Ubuntu environment. Use npm run preview to inspect dist locally.
+
+### Safe mocked owner preview
+
+After installing the locked packages and Chromium, start the Playwright Inspector from the repository root:
+
+```sh
+VITE_SUPABASE_URL= VITE_SUPABASE_PUBLISHABLE_KEY= VAULT_MOCK_PREVIEW=1 PWDEBUG=1 \
+  npm run test:e2e -- --project desktop --workers 1 \
+  --output=test-results/e2e --grep "safe mocked preview"
+```
+
+If this checkout already has the Phase 11E browser cache, reuse it by running `export PLAYWRIGHT_BROWSERS_PATH="$PWD/node_modules/.cache/vault-browsers"` before the command. Otherwise, install Chromium with `npx --no-install playwright install chromium` only if Playwright's browser is missing.
+
+In the Inspector, select **Resume** to reach the authenticated Overview and its scripted pause. Explore in that controlled browser window; the fixture intercepts Auth, archive, catalog, telemetry and artwork requests, and blocks unexpected external requests. The preview is read-only except for simulated sign-in and sign-out. Do not copy the fixture URL to a separate browser to preview the owner view: it lacks the interceptors. Close the Inspector and stop the command with Ctrl+C when finished. No environment file or real account is needed.
 
 ## Publish
 

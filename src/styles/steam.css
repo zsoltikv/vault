@@ -4,15 +4,6 @@
   gap: 1rem;
 }
 
-.steam-grid {
-  list-style: none;
-  padding: 0;
-}
-
-.steam-grid .media-tile-art .poster-icon {
-  object-fit: scale-down;
-}
-
 .steam-status select {
   max-width: 100%;
   min-height: 44px;
@@ -124,4 +115,128 @@
   max-width: 100%;
   color: var(--color-platinum);
   background: var(--color-surface);
+}
+
+.steam-index {
+  margin-block: 18px 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.steam-row {
+  display: grid;
+  grid-template-columns: 94px minmax(0, 1fr) minmax(120px, 0.45fr) minmax(
+      124px,
+      auto
+    );
+  align-items: center;
+  gap: clamp(10px, 1.5vw, 22px);
+  padding-block: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.steam-index .steam-row .media-tile-art {
+  aspect-ratio: 1.65;
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.steam-row .media-tile-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.steam-row .media-tile-art .poster-icon {
+  object-fit: scale-down;
+}
+.steam-row .poster-fallback span {
+  display: none;
+}
+.steam-title {
+  min-width: 0;
+}
+.workspace .steam-title .steam-detail-trigger {
+  text-decoration: none;
+}
+.steam-detail-trigger strong {
+  font: 400 clamp(18px, 2vw, 28px)/1.1 var(--display);
+  overflow-wrap: anywhere;
+}
+.steam-detail-trigger svg {
+  color: var(--silver);
+}
+.steam-detail-trigger:hover svg {
+  color: var(--crimson-text);
+}
+.steam-title > span,
+.steam-row-telemetry,
+.steam-status label {
+  color: var(--silver);
+  font-size: 13px;
+}
+.steam-row-telemetry {
+  display: grid;
+  gap: 4px;
+}
+.steam-perfect {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ivory);
+}
+.steam-status select,
+.steam-shelf-controls select {
+  border: 1px solid var(--line);
+  padding-inline: 8px;
+}
+
+@media (max-width: 700px) {
+  .steam-shelf-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .steam-shelf-controls label:first-child {
+    grid-column: 1 / -1;
+  }
+  .workspace .steam-shelf-controls input {
+    margin: 0;
+  }
+  .steam-row {
+    grid-template-columns: 58px minmax(0, 1fr) minmax(95px, auto);
+    row-gap: 6px;
+  }
+  .steam-row-telemetry {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .steam-row .steam-status {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+  .steam-detail-trigger svg {
+    display: none;
+  }
+}
+
+.steam-sync-disclosure {
+  border-block: 1px solid var(--line);
+  margin-block: 20px;
+}
+.steam-sync-disclosure summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: 11px;
+  font-size: 14px;
+}
+.steam-sync-disclosure summary::marker {
+  color: var(--crimson-text);
+}
+.steam-sync-disclosure .steam-facts dt {
+  color: var(--silver);
+  font-size: 13px;
+}
+.steam-sync-disclosure .steam-facts dd {
+  font-size: 14px;
 }

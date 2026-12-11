@@ -3,9 +3,17 @@ import { expect, it, vi } from "vitest";
 import { App } from "./App";
 vi.mock("../services/client", () => ({ client: null }));
 
-it("presents a preview of the three collection spaces, not a signed-in library", () => {
+it("renders the public Origin without exposing the private workspace", () => {
   const html = renderToStaticMarkup(<App />);
-  for (const label of ["Foundation preview", "Movies", "TV Shows", "Games"])
+  for (const label of [
+    "Foundation preview",
+    "Everything leaves a trace.",
+    "film",
+    "television",
+    "games",
+  ])
     expect(html).toContain(label);
   expect(html).not.toContain("<form");
+  expect(html).not.toContain("Collection statistics");
+  expect(html).not.toContain("Backup &amp; Restore");
 });

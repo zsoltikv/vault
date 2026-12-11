@@ -10,10 +10,9 @@ test("launch is readable on direct navigation and reload under the repository pa
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("./#launch");
   await page.reload();
-  await expect(page.getByRole("heading", { level: 1 })).toContainText(
-    "Your universe.",
-  );
-  await expect(page.getByRole("listitem")).toHaveCount(3);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("VAULT");
+  await expect(page.getByText("Everything leaves a trace.")).toBeVisible();
+  await expect(page.locator(".core-print")).toBeVisible();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,

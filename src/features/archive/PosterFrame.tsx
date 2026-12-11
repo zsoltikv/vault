@@ -10,6 +10,7 @@ export function PosterFrame({
   size = "w500",
   className = "",
   fallbackUrl = null,
+  backdrop = false,
 }: {
   path: string | null;
   title: string;
@@ -17,6 +18,7 @@ export function PosterFrame({
   size?: "w185" | "w500" | "w780";
   className?: string;
   fallbackUrl?: string | null;
+  backdrop?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
   const url = failed
@@ -54,7 +56,7 @@ export function PosterFrame({
   return (
     <img
       src={url}
-      alt={`${title} poster`}
+      alt={`${title} ${backdrop ? "backdrop" : "poster"}`}
       loading="lazy"
       decoding="async"
       className={className}

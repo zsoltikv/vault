@@ -535,3 +535,11 @@ The owner approved closing Phase 10 with documented verification limits. Phase 1
 Actual expired-token HTTP tests and valid non-owner HTTP tests remain unverified and are carried forward to Phase 12. Do not weaken production registration or forge production tokens. Other outstanding acceptance-plan details remain subject to final verification.
 
 Phase 6.9 remains independently open for usage review, remaining automatic traversal observation and post-automation manual synchronization acceptance. These do not block Phase 11.
+
+### Phase 11E — Local frontend overhaul
+
+The owner-approved 11D.2 identity is integrated into the application on `creative/frontend-overhaul`, above the unchanged `e627092` production baseline and the prototype-only `2b8b18e` commit. The [local implementation report](PHASE_11E.md) records the affected areas, visual comparison, renderer observations and verification.
+
+Local verification: formatting, lint, strict TypeScript and production build passed; 125 Vitest tests passed. Playwright passed 41 Chromium and 40 iPhone-profile WebKit cases, with one intentional Chromium-only context-loss injection skip on WebKit. Baseline, prototype and application renders were captured at 1440 × 900, 1920 × 1080, 390 × 844 and 430 × 932. This is not physical-device acceptance.
+
+Owner review, physical iPhone and hosted acceptance remain pending. The prototype, database migrations, Edge Functions, authorization and deployment configuration were not changed. No live provider access, staging, commit, push, merge or deployment. Phase 11F and Phase 12 have not started; this does not close the Phase 6.9 operational checklist or the deferred Phase 12 security acceptance.

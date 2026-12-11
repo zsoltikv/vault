@@ -1,0 +1,606 @@
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import type { CollectionEntry } from "../../src/services/collection";
+
+const fixtureBase = "http://127.0.0.1:4174/vault/";
+const timestamp = "2000-01-01T00:00:00Z";
+const user = {
+  id: "00000000-0000-4000-8000-000000000001",
+  aud: "authenticated",
+  role: "authenticated",
+  app_metadata: { provider: "github" },
+  user_metadata: {},
+  created_at: timestamp,
+};
+
+const movies = [
+  "Worlds Beneath Glass",
+  "After the Last Signal",
+  "The Silent River",
+  "A House of Winter",
+  "A Field Without Summer",
+  "The Dark Meridian",
+  "Paper Satellites",
+  "The Quiet Hours",
+];
+const series = ["The Night Atlas", "North of Morning", "The Glass Coast"];
+
+async function mockArchive(context: BrowserContext, large = false) {
+  const filmTitles = large
+    ? Array.from({ length: 264 }, (_, index) =>
+        index === 263
+          ? "Z — A very long title with a missing artwork plate in the last archive batch"
+          : "Archive film " + String(index + 1).padStart(3, "0"),
+      )
+    : movies;
+  const entries: CollectionEntry[] = [
+    ...filmTitles.map((title, index) => ({
+      kind: "movie" as const,
+      status: index % 2 ? ("Watchlist" as const) : ("Watched" as const),
+      title,
+      id: "movie-" + index,
+      collection_context: "manual" as const,
+      primary_provider: "tmdb",
+      primary_external_id: String(100 + index),
+      added_at: timestamp,
+    })),
+    ...series.map((title, index) => ({
+      kind: "tv" as const,
+      status: "Watching" as const,
+      title,
+      id: "tv-" + index,
+      collection_context: "manual" as const,
+      primary_provider: "tmdb",
+      primary_external_id: String(10 + index),
+      added_at: timestamp,
+    })),
+    {
+      kind: "game",
+      status: "Backlog",
+      title: "Lunar Station",
+      id: "game-1",
+      collection_context: "manual",
+      primary_provider: "igdb",
+      primary_external_id: "61",
+      added_at: timestamp,
+    },
+  ];
+  const media = entries
+    .filter((entry) => entry.kind !== "game")
+    .map((entry, index) => ({
+      entry_id: entry.id,
+      kind: entry.kind,
+      provider: "tmdb",
+      external_id: entry.primary_external_id,
+      original_title: null,
+      release_date: "2025-01-01",
+      overview:
+        "A story from the synthetic archive, used for local testing only.",
+      runtime: entry.kind === "movie" ? 114 : null,
+      poster_path: large ? null : "/fixture-" + ((index % 12) + 1) + ".webp",
+      backdrop_path: large
+        ? null
+        : "/fixture-" + (((index + 3) % 12) + 1) + ".webp",
+      genres: [{ id: 1, name: "Drama" }],
+    }));
+  const detail = media[0]!;
+  const game = {
+    id: 61,
+    title: "Lunar Station",
+    releasedAt: "2025-04-04",
+    cover: "fixture_6",
+    backdrop: "fixture_9",
+    overview: "An expedition beyond the edge of the archive.",
+    genres: ["Adventure"],
+    platforms: ["PC"],
+  };
+  const achievement = {
+    app_id: 11,
+    attempted_at: timestamp,
+    definitions_at: timestamp,
+    progress_at: timestamp,
+    availability: {
+      schema: "complete",
+      progress: "complete",
+      rarity: "complete",
+    },
+    achievement_total: 1,
+    unlocked_count: 1,
+    completion_percent: 100,
+    perfect_game: true,
+  };
+  const library = [
+    {
+      app_id: 11,
+      title: game.title,
+      igdb_id: 61,
+      status: "Playing",
+      total_minutes: 2070,
+      recent_minutes: 120,
+    },
+    {
+      app_id: 22,
+      title: "Beyond the Far Shore",
+      igdb_id: null,
+      status: "Unassigned",
+      total_minutes: null,
+      recent_minutes: null,
+    },
+  ].map((row) => ({
+    igdb_mapping: "unmapped",
+    icon_url: null,
+    windows_minutes: null,
+    linux_minutes: null,
+    macos_minutes: null,
+    deck_minutes: null,
+    last_played_at: null,
+    first_seen_at: timestamp,
+    last_seen_at: timestamp,
+    removed_at: null,
+    ...row,
+  }));
+  const session = {
+    access_token:
+      [
+        { alg: "HS256", typ: "JWT" },
+        {
+          sub: user.id,
+          role: "authenticated",
+          exp: Math.floor(Date.now() / 1000) + 3600,
+        },
+      ]
+        .map((part) => Buffer.from(JSON.stringify(part)).toString("base64url"))
+        .join(".") + ".ZmFrZQ",
+    refresh_token: "fixture-only",
+    expires_in: 3600,
+    token_type: "bearer",
+    user,
+  };
+  const unexpected: string[] = [];
+  await context.route("**/*", async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    if (
+      url.hostname === "127.0.0.1" &&
+      ["4173", "4174", "4191", "4192"].includes(url.port)
+    )
+      return route.continue();
+    if (["image.tmdb.org", "images.igdb.com"].includes(url.hostname)) {
+      const match = /fixture[-_](\d+)/.exec(url.pathname);
+      if (match) {
+        const name = "still-" + match[1]!.padStart(2, "0") + ".webp";
+        const body = await readFile(
+          new URL(
+            "../../prototypes/memory-core/src/art/" + name,
+            import.meta.url,
+          ),
+        );
+        return route.fulfill({ contentType: "image/webp", body });
+      }
+    }
+    if (url.hostname === "fixture.supabase.co") {
+      const endpoint = url.pathname.split("/").at(-1);
+      const slice = <T>(rows: T[]) => {
+        const offset = Number(url.searchParams.get("offset") ?? 0);
+        const limit = Number(url.searchParams.get("limit") ?? rows.length);
+        return rows.slice(offset, offset + limit);
+      };
+      switch (endpoint) {
+        case "authorize":
+          return route.fulfill({
+            contentType: "text/html",
+            body: "Synthetic Auth redirect",
+          });
+        case "token":
+          return route.fulfill({ json: session });
+        case "logout":
+          return route.fulfill({ json: {} });
+        case "is_vault_owner":
+          return route.fulfill({ json: true });
+        case "collection_entries":
+          return route.fulfill({ json: slice(entries) });
+        case "external_identifiers":
+          return route.fulfill({ json: [] });
+        case "tmdb_metadata":
+          return route.fulfill({ json: slice(media) });
+        case "season_progress":
+          return route.fulfill({
+            json: series.flatMap((_, index) =>
+              [1, 2].map((season_number) => ({
+                entry_id: "tv-" + index,
+                season_number,
+                watched: season_number === 1,
+              })),
+            ),
+          });
+        case "igdb_metadata":
+          return route.fulfill({ json: [{ igdb_id: 61, metadata: game }] });
+        case "steam_library":
+          return route.fulfill({ json: library });
+        case "steam_profile":
+          return route.fulfill({
+            json: [
+              { display_name: "Synthetic Steam profile", avatar_url: null },
+            ],
+          });
+        case "steam_recent_activity":
+        case "steam_sync_runs":
+          return route.fulfill({ json: [] });
+        case "steam_achievement_summary":
+          return route.fulfill({ json: [achievement] });
+        case "steam_achievement_definitions":
+          return route.fulfill({
+            json: [
+              {
+                app_id: 11,
+                achievement_key: "first",
+                name: "First signal",
+                description: "Find the station.",
+                hidden: false,
+                global_percent: "3.5",
+                definition_observed_at: timestamp,
+                rarity_observed_at: timestamp,
+              },
+            ],
+          });
+        case "steam_achievement_progress":
+          return route.fulfill({
+            json: [
+              {
+                app_id: 11,
+                achievement_key: "first",
+                unlocked: true,
+                unlocked_at: timestamp,
+                observed_at: timestamp,
+              },
+            ],
+          });
+        case "tmdb":
+          if (url.searchParams.has("id")) {
+            const item =
+              media.find(
+                (row) => row.external_id === url.searchParams.get("id"),
+              ) ?? detail;
+            return route.fulfill({
+              json: {
+                id: Number(item.external_id),
+                kind: item.kind,
+                title: entries.find((entry) => entry.id === item.entry_id)
+                  ?.title,
+                originalTitle: null,
+                releaseDate: item.release_date,
+                overview: item.overview,
+                runtime: item.runtime,
+                poster: item.poster_path,
+                backdrop: item.backdrop_path,
+                genres: item.genres,
+                seasons:
+                  item.kind === "tv"
+                    ? [
+                        {
+                          number: 1,
+                          name: "Season 1",
+                          episodeCount: 6,
+                          poster: null,
+                        },
+                        {
+                          number: 2,
+                          name: "Season 2",
+                          episodeCount: 6,
+                          poster: null,
+                        },
+                      ]
+                    : [],
+              },
+            });
+          }
+          return route.fulfill({
+            json: { page: 1, hasMore: false, results: [] },
+          });
+        case "igdb":
+          return route.fulfill({
+            json: { page: 1, hasMore: false, results: [] },
+          });
+      }
+    }
+    unexpected.push(url.origin + url.pathname);
+    return route.abort();
+  });
+  return unexpected;
+}
+
+async function signIn(page: Page, base = fixtureBase) {
+  await page.getByRole("button", { name: "Continue with GitHub" }).click();
+  await page.waitForURL("https://fixture.supabase.co/auth/v1/authorize**");
+  await page.goto(base + "?code=fixture-code");
+}
+
+test("archive density, full-archive filtering and keyboard-ready batches", async ({
+  page,
+  context,
+}) => {
+  const unexpected = await mockArchive(context, true);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(fixtureBase);
+  await signIn(page);
+  await expect(page.locator(".metrics b")).toHaveText(["264", "3", "2", "1"]);
+  await page
+    .getByRole("navigation", { name: "Archive" })
+    .getByRole("link", { name: "Movies" })
+    .click();
+  const tiles = page.locator(".gallery-grid .media-tile");
+  const density = page.getByRole("combobox", { name: "Collection view" });
+  await expect(tiles).toHaveCount(48);
+  await expect(density).toHaveValue("gallery");
+  await density.selectOption("compact");
+  await page.getByRole("button", { name: "Show more titles" }).press("Enter");
+  await expect(tiles).toHaveCount(96);
+  await expect(tiles.nth(48)).toBeFocused();
+  await page
+    .getByRole("searchbox", { name: "Filter titles" })
+    .fill("missing artwork");
+  await expect(tiles).toHaveCount(1);
+  await expect(tiles.first().locator(".poster-fallback")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    await page.evaluate(() => innerWidth),
+  );
+  await page
+    .getByRole("navigation", { name: "Archive" })
+    .getByRole("link", { name: "TV Shows" })
+    .click();
+  await expect(density).toHaveValue("compact");
+  await expect(page.locator(".gallery-grid")).toHaveAttribute(
+    "data-density",
+    "compact",
+  );
+  await page.getByRole("button", { name: "Find a title" }).click();
+  await expect(
+    page.getByRole("dialog").getByRole("button", { name: "TV Shows" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("button", { name: "Find a title" }),
+  ).toBeFocused();
+  await page.reload();
+  await expect(density).toHaveValue("gallery");
+  expect(unexpected).toEqual([]);
+});
+
+test("safe mocked preview and visual capture", async ({
+  page,
+  context,
+  browserName,
+}) => {
+  const interactive = process.env.VAULT_MOCK_PREVIEW === "1";
+  test.setTimeout(interactive ? 0 : 120_000);
+  const unexpected = await mockArchive(context);
+  const capture = process.env.VAULT_11E_CAPTURE === "1";
+  const sizes =
+    browserName === "webkit"
+      ? [
+          [390, 844],
+          [430, 932],
+        ]
+      : [
+          [1440, 900],
+          [1920, 1080],
+        ];
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  await page.setViewportSize({ width: sizes[0]![0]!, height: sizes[0]![1]! });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(fixtureBase);
+  await expect(page.locator(".core-print")).toBeVisible();
+  await expect(page.getByText(movies[0]!)).toHaveCount(0);
+
+  const snapAt = async (
+    target: Page,
+    tag: string,
+    width: number,
+    height: number,
+  ) => {
+    await target.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise<void>((ready) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => ready())),
+      );
+    });
+    expect(
+      await target.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+    await target.screenshot({
+      scale: "css",
+      path:
+        "test-results/phase-11e/" + width + "x" + height + "/" + tag + ".png",
+    });
+  };
+  const snap = async (target: Page, tag: string) => {
+    if (!capture) return;
+    for (const [width, height] of sizes) {
+      await target.setViewportSize({ width: width!, height: height! });
+      await snapAt(target, tag, width!, height!);
+    }
+  };
+  await snap(page, "after-origin");
+  await signIn(page);
+  await expect(page.locator(".metrics b")).toHaveText(["8", "3", "2", "1"]);
+  await expect(
+    page.getByText("Watching · 1 / 2 tracked seasons watched").first(),
+  ).toBeVisible();
+  await snap(page, "after-overview");
+  if (interactive) await page.pause();
+  const perfect = page
+    .locator(".metrics")
+    .getByRole("link", { name: /Perfect Games/ });
+  await perfect.click();
+  const perfectList = page.getByRole("list", { name: "Perfect Games" });
+  await expect(perfectList.getByRole("listitem")).toHaveCount(1);
+  await perfectList.getByRole("button", { name: /Lunar Station/ }).click();
+  await expect(
+    page.getByRole("dialog").getByText("First signal"),
+  ).toBeVisible();
+  await snap(page, "after-steam-detail");
+  await page.keyboard.press("Escape");
+  await expect(
+    perfectList.getByRole("button", { name: /Lunar Station/ }),
+  ).toBeFocused();
+  await page.getByRole("link", { name: "Steam Collection" }).click();
+  await expect(
+    page
+      .getByRole("list", { name: "Imported Steam games" })
+      .getByRole("listitem"),
+  ).toHaveCount(2);
+  await snap(page, "after-steam");
+  await page.getByRole("link", { name: "My Collection" }).click();
+  await expect(page.locator(".gallery-grid")).toContainText("Backlog");
+  await snap(page, "after-manual");
+  if (capture) {
+    await page.locator(".gallery-grid .media-tile").first().click();
+    await expect(
+      page
+        .getByRole("dialog")
+        .getByText("An expedition beyond the edge of the archive."),
+    ).toBeVisible();
+    await snap(page, "after-manual-detail");
+    await page.keyboard.press("Escape");
+  }
+  const nav = page.getByRole("navigation", { name: "Archive" });
+  await nav.getByRole("link", { name: "TV Shows" }).click();
+  await expect(page.locator(".series-gallery .media-tile")).toHaveCount(3);
+  await snap(page, "after-tv");
+  if (capture) {
+    await page.locator(".series-gallery .media-tile").first().click();
+    await expect(
+      page
+        .getByRole("dialog")
+        .getByText("1 of 2 seasons watched", { exact: false }),
+    ).toBeVisible();
+    await snap(page, "after-tv-detail");
+    await page.keyboard.press("Escape");
+  }
+  await nav.getByRole("link", { name: "Movies" }).click();
+  await expect(page.locator(".gallery-grid .media-tile")).toHaveCount(8);
+  await snap(page, "after-movies");
+  await page
+    .getByRole("combobox", { name: "Collection view" })
+    .selectOption("compact");
+  await snap(page, "after-compact");
+  await page.locator(".gallery-grid .media-tile").first().click();
+  await expect(page.getByRole("dialog").getByText("114 min")).toBeVisible();
+  await snap(page, "after-movie-detail");
+  await page.keyboard.press("Escape");
+
+  await page.keyboard.press("Control+k");
+  await expect(page.getByRole("dialog").getByRole("searchbox")).toBeFocused();
+  await snap(page, "after-search");
+  await page.getByRole("link", { name: "Browse TV Shows" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("main")).toBeFocused();
+  await expect(page).toHaveURL(/#tv$/);
+  await page.goBack();
+  await expect(page.getByRole("dialog").getByRole("searchbox")).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(() => document.activeElement?.closest("dialog")?.open),
+    )
+    .toBe(true);
+  await page.keyboard.press("Escape");
+  await nav.getByRole("link", { name: "Settings" }).click();
+  await expect(
+    page.locator('[data-core-variant="settings"] .core-print'),
+  ).toBeVisible();
+  await snap(page, "after-settings");
+  await page
+    .getByRole("checkbox", { name: "Animate the Memory Core" })
+    .uncheck();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await nav.getByRole("link", { name: "Overview" }).click();
+  await expect(
+    page.getByRole("button", { name: "Play sculpture" }),
+  ).toBeVisible();
+  await expect(page.locator(".core-surface")).toHaveAttribute(
+    "data-renderer",
+    "still",
+  );
+  await nav.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(
+    page.getByRole("button", { name: "Continue with GitHub" }),
+  ).toBeVisible();
+  await expect(page.getByText(movies[0]!)).toHaveCount(0);
+
+  if (capture) {
+    const baseline = await context.newPage();
+    await baseline.emulateMedia({ reducedMotion: "reduce" });
+    const base = "http://127.0.0.1:4191/vault/";
+    await baseline.goto(base);
+    await expect(
+      baseline.getByRole("button", { name: "Continue with GitHub" }),
+    ).toBeVisible();
+    await snap(baseline, "before-origin");
+    await signIn(baseline, base);
+    await expect(baseline.getByText("8 Movies")).toBeVisible();
+    await snap(baseline, "before-overview");
+    await baseline.close();
+
+    // Set each prototype viewport before opening the document. Its demo login is
+    // held in React state; visit hashes without a navigation that can reload it.
+    for (const [width, height] of sizes) {
+      const prototype = await context.newPage();
+      await prototype.setViewportSize({ width: width!, height: height! });
+      await prototype.emulateMedia({
+        reducedMotion: "reduce",
+        colorScheme: "dark",
+      });
+      await prototype.goto("http://127.0.0.1:4192/");
+      await expect(prototype.locator(".origin .core-print")).toBeVisible();
+      const reference = (tag: string) =>
+        snapAt(prototype, "reference-" + tag, width!, height!);
+      const browse = async (route: string, heading: RegExp) => {
+        await prototype.evaluate((value) => {
+          location.hash = "/" + value;
+        }, route);
+        await expect(
+          prototype.getByRole("heading", { level: 1, name: heading }),
+        ).toBeVisible();
+        await expect(prototype.locator(".app-shell .core-print")).toBeVisible();
+      };
+      await reference("origin");
+      await prototype
+        .getByRole("button", { name: "Sign in with GitHub" })
+        .click();
+      await expect(
+        prototype.getByRole("navigation", { name: "Archive" }),
+      ).toBeVisible();
+      for (const [route, name, heading] of [
+        ["overview", "overview", /Everything/],
+        ["movies", "movies", /Cinematic memories/],
+        ["tv", "tv", /Continuing stories/],
+        ["games", "manual", /Digital memories/],
+        ["steam", "steam", /Steam Collection/],
+        ["settings", "settings", /Archive [Cc]ontrol/],
+      ] as const) {
+        await browse(route, heading);
+        await reference(name);
+      }
+      await browse("movies", /Cinematic memories/);
+      await prototype
+        .getByRole("combobox", { name: "Collection view" })
+        .selectOption("compact");
+      await reference("compact");
+      await prototype.locator(".gallery-grid .media-tile").first().click();
+      await expect(prototype.getByRole("dialog")).toBeVisible();
+      await reference("movie-detail");
+      await prototype.keyboard.press("Escape");
+      await prototype.getByRole("button", { name: "Open search" }).click();
+      await expect(prototype.getByRole("dialog")).toBeVisible();
+      await reference("search");
+      await prototype.close();
+    }
+  }
+  expect(unexpected).toEqual([]);
+  expect(errors).toEqual([]);
+});

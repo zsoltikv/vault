@@ -33,6 +33,35 @@ async function owner(db: Client | null, signal?: AbortSignal) {
   return db;
 }
 
+export async function loadSteamOverview(signal: AbortSignal) {
+  const db = await owner(client, signal);
+  const [library, perfect] = await Promise.all([
+    pages((start, end) =>
+      db
+        .from("steam_library")
+        .select("app_id")
+        .is("removed_at", null)
+        .order("app_id")
+        .range(start, end)
+        .abortSignal(signal),
+    ),
+    pages((start, end) =>
+      db
+        .from("steam_achievement_summary")
+        .select("app_id")
+        .eq("perfect_game", true)
+        .order("app_id")
+        .range(start, end)
+        .abortSignal(signal),
+    ).catch(() => null),
+  ]);
+  const ids = new Set(library.map((row) => row.app_id));
+  return {
+    games: ids.size,
+    perfect: perfect?.filter((row) => ids.has(row.app_id)).length ?? null,
+  };
+}
+
 export async function loadSteamCollection(
   signal: AbortSignal,
   dbClient = client,

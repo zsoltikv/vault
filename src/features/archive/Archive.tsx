@@ -17,7 +17,6 @@ import {
 import type { Entry } from "../../services/database";
 import {
   gameCatalogId,
-  gameStatuses,
   manualContext,
   parseGameId,
 } from "../../services/collection";
@@ -31,23 +30,23 @@ import type {
 import type { GameDetails } from "../../services/igdb";
 import { SavedGameDetail } from "./IgdbDetailView";
 import { MediaArchiveActions } from "./MediaArchiveActions";
-import { PosterFrame } from "./PosterFrame";
 import { SearchModal } from "./SearchModal";
 import { TmdbAttribution } from "./TmdbAttribution";
 import { TmdbDetailView } from "./TmdbDetailView";
-import { sortManualGames } from "./dashboard";
 import { SteamCollection } from "../steam/SteamCollection";
 import { ArchiveDialog } from "./ArchiveDialog";
 import { Dashboard } from "./Dashboard";
-import "../../styles/archive.css";
+import { CollectionShelf, type ArchiveDensity } from "./CollectionShelf";
+import { MemoryCore, useCoreMotion } from "../memory-core/MemoryCore";
+import type { SearchCategory } from "./tmdbCatalog";
 const pages = {
-  dashboard: "Dashboard",
+  dashboard: "Overview",
   movie: "Movies",
   tv: "TV Shows",
   game: "Games",
   settings: "Settings",
 } as const;
-type Page = keyof typeof pages | "steam";
+type Page = keyof typeof pages | "steam" | "perfect";
 const icons = {
   dashboard: House,
   movie: Film,
@@ -55,81 +54,11 @@ const icons = {
   game: Gamepad2,
   settings: Settings,
 };
-const filters = {
-  game: gameStatuses,
-  movie: ["Watchlist", "Watched"],
-  tv: ["Watchlist", "Watching", "Completed"],
-};
 function route(): Page {
   const hash = location.hash.slice(1);
-  return hash === "steam" || Object.hasOwn(pages, hash)
+  return hash === "steam" || hash === "perfect" || Object.hasOwn(pages, hash)
     ? (hash as Page)
     : "dashboard";
-}
-function MediaGrid({
-  items,
-  metadataByEntry,
-  gamesByEntry,
-  open,
-  empty,
-  className = "",
-}: {
-  items: Entry[];
-  metadataByEntry: Map<string, TmdbMetadataRow>;
-  gamesByEntry: Map<string, GameDetails | undefined>;
-  open: (e: Entry, trigger: HTMLButtonElement) => void;
-  empty: string;
-  className?: string;
-}) {
-  if (!items.length) return <p className="quiet archive-empty">{empty}</p>;
-  return (
-    <div className={`media-grid ${className}`.trim()}>
-      {items.map((e) => {
-        const Icon = icons[e.kind];
-        const meta = metadataByEntry.get(e.id);
-        const game = gamesByEntry.get(e.id);
-        const year = (game?.releasedAt ?? meta?.release_date)?.slice(0, 4);
-        if (meta || e.kind === "game") {
-          return (
-            <button
-              key={e.id}
-              className={"media-tile media-tile-poster " + e.kind}
-              data-artwork-role="poster"
-              onClick={(event) => open(e, event.currentTarget)}
-            >
-              <div className="media-tile-art">
-                <PosterFrame
-                  key={game?.cover ?? meta?.poster_path ?? ""}
-                  path={game?.cover ?? meta?.poster_path ?? null}
-                  title={e.title}
-                  kind={e.kind}
-                  size="w500"
-                />
-              </div>
-              <div className="media-tile-body">
-                <strong>{e.title}</strong>
-                <span>
-                  {e.status}
-                  {year ? ` · ${year}` : ""}
-                </span>
-              </div>
-            </button>
-          );
-        }
-        return (
-          <button
-            key={e.id}
-            className={"media-tile " + e.kind}
-            onClick={(event) => open(e, event.currentTarget)}
-          >
-            <Icon />
-            <strong>{e.title}</strong>
-            <span>{e.status}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
 }
 type Props = {
   entries: CollectionEntry[];
@@ -160,15 +89,18 @@ export function Archive({
     [collectionEntries],
   );
   const [page, setPage] = useState<Page>(route),
-    [filter, setFilter] = useState("All"),
+    [density, setDensity] = useState<ArchiveDensity>("gallery"),
     [sort, setSort] = useState("Recent"),
     [search, setSearch] = useState(false),
+    [searchCategory, setSearchCategory] = useState<SearchCategory>("all"),
     [searchSession, setSearchSession] = useState(0),
     [detail, setDetail] = useState<{
       id: string;
       artwork: ArtworkOrigin | null;
     } | null>(null);
   const closing = useRef(false);
+  const mastSearch = useRef<HTMLButtonElement>(null);
+  const { paused, setPaused } = useCoreMotion();
   const searchTrigger = useRef<HTMLButtonElement | null>(null);
   const dialogReturn = useRef<{
     trigger: HTMLButtonElement;
@@ -209,13 +141,11 @@ export function Archive({
   useEffect(() => {
     function navigate() {
       setPage(route());
-      setFilter("All");
       setSearch(history.state?.vaultSearch === true);
       closing.current = false;
       dialogReturn.current = null;
       const id: unknown = history.state?.vaultArtworkDetail;
       setDetail(typeof id === "string" ? { id, artwork: null } : null);
-      main.current?.focus();
       window.scrollTo(0, 0);
     }
     function restore(event: PopStateEvent) {
@@ -233,6 +163,16 @@ export function Archive({
     };
   }, [page]);
   useEffect(() => {
+    // Let a departing modal release the top layer before focusing the new page.
+    if (
+      !history.state?.vaultSearch &&
+      !history.state?.vaultArtworkDetail &&
+      !history.state?.vaultSteamAppId
+    ) {
+      main.current?.focus({ preventScroll: true });
+    }
+  }, [page]);
+  useEffect(() => {
     if (activeDetail || !dialogReturn.current) return;
     const { trigger, fallback, x, y } = dialogReturn.current;
     dialogReturn.current = null;
@@ -241,16 +181,41 @@ export function Archive({
     });
     window.scrollTo({ left: x, top: y, behavior: "instant" });
   }, [activeDetail]);
-  function openSearch(trigger: HTMLButtonElement) {
+  function openSearch(
+    trigger: HTMLButtonElement,
+    category: SearchCategory = "all",
+  ) {
     if (history.state?.vaultSearch) return;
     history.pushState({ vaultSearch: true }, "");
     searchTrigger.current = trigger;
     // Keep showModal and input focus in the original tap on iOS.
     flushSync(() => {
+      setSearchCategory(category);
       setSearchSession((session) => session + 1);
       setSearch(true);
     });
   }
+  useEffect(() => {
+    function shortcut(event: KeyboardEvent) {
+      if (
+        !(event.ctrlKey || event.metaKey) ||
+        event.altKey ||
+        event.shiftKey ||
+        event.key.toLowerCase() !== "k" ||
+        document.querySelector("dialog[open]")
+      )
+        return;
+      const trigger =
+        (page === "dashboard" &&
+          document.querySelector<HTMLButtonElement>(".dashboard-search")) ||
+        mastSearch.current;
+      if (!trigger) return;
+      event.preventDefault();
+      trigger.click();
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [page]);
   function closeSearch() {
     if (closing.current) return;
     if (history.state?.vaultSearch) {
@@ -294,7 +259,8 @@ export function Archive({
         key={key}
         href={"#" + key}
         aria-current={
-          page === key || (page === "steam" && key === "game")
+          page === key ||
+          ((page === "steam" || page === "perfect") && key === "game")
             ? "page"
             : undefined
         }
@@ -304,25 +270,10 @@ export function Archive({
       </a>
     );
   });
-  const collections = page in filters ? (page as keyof typeof filters) : null;
-  const matches = entries.filter(
-    (e) => e.kind === collections && (filter === "All" || e.status === filter),
-  );
-  if (collections === "game") sortManualGames(matches, sort, gamesByEntry);
-  else if (sort === "Title")
-    matches.sort((a, b) => a.title.localeCompare(b.title));
-  const grid = (items: Entry[], empty: string, className = "") => (
-    <MediaGrid
-      items={items}
-      metadataByEntry={metadataByEntry}
-      gamesByEntry={gamesByEntry}
-      open={open}
-      empty={empty}
-      className={className}
-    />
-  );
+  const collection =
+    page === "movie" || page === "tv" || page === "game" ? page : null;
   return (
-    <div className="workspace">
+    <div className="workspace vault-layout">
       <a
         href="#content"
         className="skip"
@@ -333,21 +284,23 @@ export function Archive({
       >
         Skip to content
       </a>
-      <header
-        className={
-          page === "dashboard"
-            ? "archive-header on-dashboard"
-            : "archive-header"
-        }
-      >
+      <header className="archive-header">
+        <a className="archive-brand" href="#dashboard" aria-label="VAULT home">
+          VAULT <span className="brand-sub">The Living Archive</span>
+        </a>
         <nav className="archive-nav" aria-label="Archive">
           {nav}
         </nav>
         <button
           className="global-search"
+          ref={mastSearch}
+          aria-label={
+            page === "dashboard" ? "Open global search" : "Search collection"
+          }
+          aria-keyshortcuts="Control+k Meta+k"
           onClick={(event) => openSearch(event.currentTarget)}
         >
-          <Search size={20} aria-hidden="true" /> Search collection
+          <Search size={20} aria-hidden="true" />
         </button>
       </header>
       <main id="content" ref={main} tabIndex={-1}>
@@ -356,69 +309,34 @@ export function Archive({
             <Dashboard
               entries={entries}
               metadata={metadata}
+              seasons={seasons}
               gamesByEntry={gamesByEntry}
               open={open}
               openSearch={openSearch}
             />
-          ) : page === "steam" ? (
-            <SteamCollection />
-          ) : collections ? (
-            <>
-              <p className="archive-label">
-                {page === "game" ? "My Collection" : "Personal collection"}
-              </p>
-              <h1>{pages[page]}</h1>
-              {page === "game" && (
-                <p>
-                  <a href="#steam">Steam Collection</a>
-                </p>
-              )}
-              <div
-                className={
-                  page === "game" ? "controls game-controls" : "controls"
-                }
-                role="group"
-                aria-label="Filter and sort titles"
-              >
-                <div role="group" aria-label="Filter titles">
-                  {["All", ...filters[collections]].map((s) => (
-                    <button
-                      key={s}
-                      aria-pressed={filter === s}
-                      onClick={() => setFilter(s)}
-                    >
-                      {s}
-                    </button>
-                  ))}
-                </div>
-                <select
-                  aria-label="Sort titles"
-                  value={
-                    page !== "game" && sort === "Release date" ? "Recent" : sort
-                  }
-                  onChange={(e) => setSort(e.target.value)}
-                >
-                  <option>Recent</option>
-                  <option>Title</option>
-                  {page === "game" && <option>Release date</option>}
-                </select>
-              </div>
-              {page === "game" && gameMetadata === null && (
-                <p className="tmdb-state error" role="alert">
-                  Saved game artwork and details could not be loaded.
-                </p>
-              )}
-              {grid(
-                matches,
-                page === "game" && filter === "All"
-                  ? "No games in My Collection yet. Search IGDB to add a game."
-                  : "No titles in this view.",
-              )}
-            </>
+          ) : page === "steam" || page === "perfect" ? (
+            <SteamCollection perfectOnly={page === "perfect"} />
+          ) : collection ? (
+            <CollectionShelf
+              kind={collection}
+              entries={entries}
+              density={density}
+              setDensity={setDensity}
+              sort={sort}
+              setSort={setSort}
+              metadata={metadataByEntry}
+              games={gamesByEntry}
+              gameMetadataUnavailable={gameMetadata === null}
+              open={open}
+              find={(trigger) => openSearch(trigger, collection)}
+            />
           ) : (
-            <>
-              <p className="archive-label">Account</p>
-              <h1>Settings</h1>
+            <div className="collection settings">
+              <header className="collection-heading core-heading">
+                <MemoryCore variant="settings" />
+                <p className="archive-label">Settings</p>
+                <h1>Archive Control.</h1>
+              </header>
               <section className="settings-section">
                 <h2>Private archive</h2>
                 <p>
@@ -434,19 +352,35 @@ export function Archive({
                   <a href="#steam">Steam Collection</a>.
                 </p>
               </section>
+              <section className="settings-section">
+                <h2>Appearance</h2>
+                <label className="motion-setting">
+                  <input
+                    type="checkbox"
+                    checked={!paused}
+                    onChange={(event) => setPaused(!event.target.checked)}
+                  />
+                  Animate the Memory Core
+                </label>
+                <p>System reduced motion always takes precedence.</p>
+              </section>
               <BackupSettings refreshArchive={refreshArchive} />
               <section className="settings-section">
                 <h2>About &amp; Credits</h2>
                 <TmdbAttribution />
               </section>
-            </>
+            </div>
           )}
         </article>
       </main>
+      <footer className="archive-footer mono">
+        VAULT / The Living Archive
+      </footer>
       {(search || searchSession > 0) && (
         <SearchModal
           key={searchSession}
           active={search}
+          initialCategory={searchCategory}
           trigger={searchTrigger.current}
           entries={entries}
           savedGames={savedGames}

@@ -68,6 +68,7 @@ export function SearchModal({
   seasons,
   externalMappings,
   initialQuery = "",
+  initialCategory = "all",
   onRefreshArchive,
   onClose,
   onOpenLocal,
@@ -82,6 +83,7 @@ export function SearchModal({
   seasons: ProgressSeason[];
   externalMappings: ExternalIdentifierRow[];
   initialQuery?: string;
+  initialCategory?: SearchCategory;
   onRefreshArchive: (requireOwner?: boolean) => Promise<void>;
   onClose: () => void;
   onOpenLocal: (entry: Entry, trigger: HTMLButtonElement) => void;
@@ -95,7 +97,7 @@ export function SearchModal({
   } | null>(null);
   const backPending = useRef(false);
   const [query, setQuery] = useState(initialQuery);
-  const [category, setCategory] = useState<SearchCategory>("all");
+  const [category, setCategory] = useState<SearchCategory>(initialCategory);
   const [page, setPage] = useState(1);
 
   const [tmdbResults, setTmdbResults] = useState<SearchPage | null>(null);
@@ -133,7 +135,13 @@ export function SearchModal({
     viewport?.addEventListener("scroll", fitViewport);
     dialog.showModal();
     input.current?.focus({ preventScroll: true });
+    const restoreFocus = requestAnimationFrame(() => {
+      // WebKit can restore body focus after a history traversal opens the sheet.
+      if (dialog.open && !dialog.contains(document.activeElement))
+        input.current?.focus({ preventScroll: true });
+    });
     return () => {
+      cancelAnimationFrame(restoreFocus);
       window.removeEventListener("resize", fitViewport);
       viewport?.removeEventListener("resize", fitViewport);
       viewport?.removeEventListener("scroll", fitViewport);
@@ -336,7 +344,7 @@ export function SearchModal({
       }}
     >
       <header className="search-mast">
-        <h2>{selection ? selection.title : "Search your universe"}</h2>
+        <h2>{selection ? selection.title : "Search the archive"}</h2>
         <button aria-label="Close dialog" onClick={onClose}>
           <X aria-hidden="true" />
         </button>
@@ -406,6 +414,29 @@ export function SearchModal({
                 </button>
               ))}
             </div>
+            {!query.trim() && (
+              <nav className="search-browse" aria-label="Browse archive">
+                {(
+                  [
+                    ["movie", "Browse Movies"],
+                    ["tv", "Browse TV Shows"],
+                    ["game", "Browse Games"],
+                  ] as const
+                ).map(([route, label]) => (
+                  <a
+                    key={route}
+                    href={"#" + route}
+                    onClick={(event) => {
+                      if (location.hash !== "#" + route) return;
+                      event.preventDefault();
+                      onClose();
+                    }}
+                  >
+                    {label}
+                  </a>
+                ))}
+              </nav>
+            )}
           </div>
 
           <section className="search-section">

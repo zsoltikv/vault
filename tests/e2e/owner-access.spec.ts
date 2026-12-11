@@ -68,6 +68,13 @@ async function providerFixture(
       body = path.endsWith("/logout") ? {} : [];
     else if (path.endsWith("/functions/v1/igdb"))
       body = { page: 1, hasMore: false, results: [] };
+    else if (
+      ["/rest/v1/steam_library", "/rest/v1/steam_achievement_summary"].includes(
+        path,
+      ) &&
+      new URL(route.request().url()).searchParams.get("select") === "app_id"
+    )
+      return route.fulfill({ json: [] });
     else throw new Error("Unexpected fixture request: " + path);
     return route.fulfill({ status, json: body });
   });
@@ -193,12 +200,16 @@ test("archive navigation, filters, keyboard detail and search", async ({
     fullPage: true,
   });
   await page
-    .getByRole("navigation")
+    .getByRole("navigation", { name: "Archive" })
     .getByRole("link", { name: "Movies" })
     .click();
-  await page.getByRole("button", { name: "Watchlist", exact: true }).click();
+  await page
+    .getByRole("combobox", { name: "Filter by status" })
+    .selectOption("Watchlist");
   await expect(page.getByText("No titles in this view.")).toBeVisible();
-  await page.getByRole("button", { name: "Watched", exact: true }).click();
+  await page
+    .getByRole("combobox", { name: "Filter by status" })
+    .selectOption("Watched");
   const card = page.getByRole("button", { name: /Synthetic archive title/ });
   await card.focus();
   await page.keyboard.press("Enter");
@@ -216,19 +227,19 @@ test("archive navigation, filters, keyboard detail and search", async ({
   await page
     .getByRole("button", { name: "Search collection", exact: true })
     .click();
-  await page.getByRole("searchbox").fill("missing");
+  await page.getByRole("searchbox", { name: "Search titles" }).fill("missing");
   await expect(page.getByText("No matching titles.")).toBeVisible();
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 820, height: 1180 });
   await page
-    .getByRole("navigation")
+    .getByRole("navigation", { name: "Archive" })
     .getByRole("link", { name: "Games" })
     .click();
   await expect(page.getByText("No games in My Collection yet.")).toBeVisible();
   await page.screenshot({ path: info.outputPath("games-tablet.png") });
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "Games", exact: true }),
+    page.getByRole("heading", { name: "Digital memories.", exact: true }),
   ).toBeVisible();
   expect(
     await page
@@ -268,117 +279,83 @@ test("empty archive shows real zeros, not invented titles", async ({
   await expect(
     page.getByText("Your archive is empty. Saved titles will appear here."),
   ).toBeVisible();
-  await expect(page.locator(".metrics b")).toHaveText(["0", "0", "0"]);
+  await expect(page.locator(".metrics b")).toHaveText(["0", "0", "0", "0"]);
   await expect(page.locator(".metrics a")).toHaveText([
     "0 Movies",
     "0 TV Shows",
-    "0 Games",
+    "0 Steam Games",
+    "0 Perfect Games",
   ]);
 });
 
-test("desktop Image Gateway animates in bounded bursts and suspends over dialogs", async ({
+test("Memory Core responds to pointer or touch and suspends behind search", async ({
   page,
   context,
-}, info) => {
-  test.skip(info.project.name !== "desktop");
-  await providerFixture(context, true);
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await login(page);
-
-  const supported = await page.evaluate(() => {
-    const canvas = document.createElement("canvas");
-    return Boolean(canvas.getContext("webgl"));
-  });
-  test.skip(!supported, "WebGL is unavailable in this browser.");
-
-  const canvas = page.locator(".image-gateway canvas");
-  await expect(canvas).toHaveAttribute("data-ready", "", { timeout: 5000 });
-  await expect(canvas).toHaveAttribute("data-ambient", "complete", {
-    timeout: 6000,
-  });
-
-  await page.mouse.move(300, 240);
-  await expect
-    .poll(() =>
-      page
-        .locator(".gateway-stage")
-        .evaluate((element) =>
-          Math.abs(
-            parseFloat(
-              getComputedStyle(element).getPropertyValue("--gateway-far-x"),
-            ),
-          ),
-        ),
-    )
-    .toBeGreaterThan(0.5);
-
-  await page.mouse.move(10, 10);
-  await page.waitForTimeout(600);
-  const idleStart = Number(await canvas.getAttribute("data-draw-count"));
-  await page.waitForTimeout(250);
-  const idleEnd = Number(await canvas.getAttribute("data-draw-count"));
-  expect(idleEnd).toBe(idleStart);
-
-  await page.getByRole("button", { name: "Search collection" }).click();
-  await expect(canvas).toHaveAttribute("data-suspended", "");
-  const suspendedAt = Number(await canvas.getAttribute("data-draw-count"));
-  await page.waitForTimeout(250);
-  expect(Number(await canvas.getAttribute("data-draw-count"))).toBe(
-    suspendedAt,
+  browserName,
+}) => {
+  await page.setViewportSize(
+    browserName === "webkit"
+      ? { width: 390, height: 844 }
+      : { width: 1440, height: 900 },
   );
-  await page.getByRole("button", { name: "Close dialog" }).click();
-  await expect(canvas).not.toHaveAttribute("data-suspended");
-  await expect
-    .poll(async () => Number(await canvas.getAttribute("data-draw-count")))
-    .toBeGreaterThan(suspendedAt);
-  await expect(canvas).not.toHaveAttribute("data-ambient", "complete", {
-    timeout: 12_000,
-  });
-});
-
-test("mobile-sized Gateway responds to scroll and touch without WebGL", async ({
-  page,
-  context,
-}, info) => {
-  await page.setViewportSize({ width: 390, height: 844 });
   await providerFixture(context, true);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await login(page);
-
-  const gateway = page.locator(".image-gateway");
-  await expect(gateway.locator("picture.gateway-near img")).toBeVisible();
-  await expect(gateway.locator("canvas")).toHaveCount(0);
-  const offset = (axis: "x" | "y", layer = "near") =>
-    gateway.evaluate(
-      (element, name) => getComputedStyle(element).getPropertyValue(name),
-      `--gateway-${layer}-${axis}`,
+  const surface = page.locator('[data-core-variant="overview"] .core-surface');
+  const canvas = surface.locator(".core-live");
+  await expect(surface).toHaveAttribute("data-renderer", "live");
+  if (browserName === "webkit") {
+    const before = Number(await canvas.getAttribute("data-frames"));
+    await page.waitForTimeout(1750);
+    const draws = Number(await canvas.getAttribute("data-frames")) - before;
+    expect(draws).toBeGreaterThan(0);
+    expect(draws).toBeLessThanOrEqual(44);
+    const buffer = await canvas.evaluate((el: HTMLCanvasElement) => [
+      el.width,
+      el.height,
+    ]);
+    console.log(
+      "11E WebKit 390 × 844 Overview / 1.75 s:",
+      draws,
+      "draws; backing buffer",
+      buffer,
     );
-  await expect.poll(() => offset("y")).not.toBe("");
-  const before = await offset("y");
-  await page.screenshot({ path: info.outputPath("gateway-mobile-before.png") });
-  await page.evaluate(() => window.scrollTo(0, 180));
-  await expect.poll(() => offset("y")).not.toBe(before);
-  const stage = page.locator(".gateway-stage");
-  const bounds = await stage.boundingBox();
-  if (!bounds) throw new Error("Gateway stage is not visible.");
-  await stage.dispatchEvent("pointermove", {
-    pointerType: "touch",
-    clientX: bounds.x + bounds.width,
-    clientY: bounds.y + bounds.height,
+  }
+  const gesture = () =>
+    canvas.evaluate((el: HTMLCanvasElement) => {
+      const gl = el.getContext("webgl")!;
+      const program = gl.getParameter(gl.CURRENT_PROGRAM) as WebGLProgram;
+      return Array.from(
+        gl.getUniform(
+          program,
+          gl.getUniformLocation(program, "gesture")!,
+        ) as Float32Array,
+      );
+    });
+  const bounds = (await surface.boundingBox())!;
+  const point = {
+    clientX: bounds.x + bounds.width * 0.8,
+    clientY: bounds.y + bounds.height * 0.7,
+  };
+  await surface.dispatchEvent("pointermove", {
+    ...point,
+    pointerType: browserName === "webkit" ? "touch" : "mouse",
   });
-  await expect.poll(() => offset("x")).toBe("8px");
-  await expect.poll(() => offset("x", "far")).toBe("-5px");
-  await page.screenshot({ path: info.outputPath("gateway-mobile-touch.png") });
-  await stage.dispatchEvent("pointercancel", { pointerType: "touch" });
-  await expect.poll(() => offset("x")).toBe("0px");
-
+  await expect.poll(async () => (await gesture())[0]).toBeGreaterThan(0.1);
+  await surface.dispatchEvent("pointercancel");
+  await expect
+    .poll(async () => Math.abs((await gesture())[0]!))
+    .toBeLessThan(0.05);
   await page.getByRole("button", { name: "Search collection" }).click();
-  await expect(gateway).toHaveAttribute("data-motion-suspended", "");
-  await expect.poll(() => offset("y")).toBe("");
+  await expect(surface).toHaveAttribute("data-renderer", "still");
+  const suspendedAt = Number(await canvas.getAttribute("data-frames"));
+  await page.waitForTimeout(250);
+  expect(Number(await canvas.getAttribute("data-frames"))).toBe(suspendedAt);
   await page.getByRole("button", { name: "Close dialog" }).click();
-  await expect(gateway).not.toHaveAttribute("data-motion-suspended");
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect.poll(() => offset("y")).toBe("");
+  await expect(surface).toHaveAttribute("data-renderer", "live");
+  await expect
+    .poll(async () => Number(await canvas.getAttribute("data-frames")))
+    .toBeGreaterThan(suspendedAt);
 });
 
 test("TV detail displays stored season-level progress", async ({
@@ -405,10 +382,12 @@ test("TV detail displays stored season-level progress", async ({
   );
   await login(page);
   await page
-    .getByRole("navigation")
+    .getByRole("navigation", { name: "Archive" })
     .getByRole("link", { name: "TV Shows" })
     .click();
-  await expect(page.getByRole("heading", { name: "TV Shows" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Continuing stories." }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Test series Watching" }).click();
   await expect(page.getByText("Season 2 · Watched")).toBeVisible();
 });
@@ -424,7 +403,7 @@ test("editorial navigation preserves focus, active route and browser history", a
   const nav = page.getByRole("navigation", { name: "Archive" });
   const links = nav.getByRole("link");
   await expect(links).toHaveText([
-    "Dashboard",
+    "Overview",
     "Movies",
     "TV Shows",
     "Games",
@@ -457,7 +436,9 @@ test("editorial navigation preserves focus, active route and browser history", a
   await expect(search).toHaveCount(1);
   await search.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("searchbox")).toBeFocused();
+  await expect(
+    page.getByRole("searchbox", { name: "Search titles" }),
+  ).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(search).toBeFocused();
 });

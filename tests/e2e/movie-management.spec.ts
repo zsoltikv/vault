@@ -459,6 +459,13 @@ async function setupMovieFixture(
 
     if (path.endsWith("/functions/v1/igdb"))
       return route.fulfill({ json: { page: 1, hasMore: false, results: [] } });
+    if (
+      ["/rest/v1/steam_library", "/rest/v1/steam_achievement_summary"].includes(
+        path,
+      ) &&
+      new URL(route.request().url()).searchParams.get("select") === "app_id"
+    )
+      return route.fulfill({ json: [] });
     throw new Error("Unexpected fixture request: " + path);
   });
   return () => catalogCalls;
@@ -477,11 +484,12 @@ test("add identical-title movie with different TMDB ID, change status, remove wi
 }, info) => {
   await setupMovieFixture(context);
   await login(page);
-  await expect(page.locator(".metrics b")).toHaveText(["1", "0", "0"]);
+  await expect(page.locator(".metrics b")).toHaveText(["1", "0", "0", "0"]);
   await expect(page.locator(".metrics a")).toHaveText([
     "1 Movie",
     "0 TV Shows",
-    "0 Games",
+    "0 Steam Games",
+    "0 Perfect Games",
   ]);
 
   await page
@@ -502,11 +510,12 @@ test("add identical-title movie with different TMDB ID, change status, remove wi
   await dialog.getByRole("button", { name: "Close dialog" }).click();
 
   // Dashboard metrics synchronized
-  await expect(page.locator(".metrics b")).toHaveText(["2", "0", "0"]);
+  await expect(page.locator(".metrics b")).toHaveText(["2", "0", "0", "0"]);
   await expect(page.locator(".metrics a")).toHaveText([
     "2 Movies",
     "0 TV Shows",
-    "0 Games",
+    "0 Steam Games",
+    "0 Perfect Games",
   ]);
 
   await page.screenshot({
@@ -539,29 +548,37 @@ test("add identical-title movie with different TMDB ID, change status, remove wi
 
   // Navigate to Movies view, verify saved posters & filtering
   await page
-    .getByRole("navigation")
+    .getByRole("navigation", { name: "Archive" })
     .getByRole("link", { name: "Movies" })
     .click();
   await page.screenshot({ path: info.outputPath("movies-grid-desktop.png") });
   await page.setViewportSize({ width: 390, height: 844 });
-  const controls = await page.locator(".controls").evaluate((element) => {
-    const filters = element.children[0]!.getBoundingClientRect();
-    const sort = element.querySelector("select")!.getBoundingClientRect();
-    return {
-      filterTop: filters.top,
-      sortTop: sort.top,
-      columns: getComputedStyle(
-        element.parentElement!.querySelector(".media-grid")!,
-      ).gridTemplateColumns.split(" ").length,
-    };
-  });
+  const controls = await page
+    .locator(".collection-tools")
+    .evaluate((element) => {
+      const filters = element
+        .querySelector('select[aria-label="Filter by status"]')!
+        .getBoundingClientRect();
+      const sort = element
+        .querySelector('select[aria-label="Sort titles"]')!
+        .getBoundingClientRect();
+      return {
+        filterTop: filters.top,
+        sortTop: sort.top,
+        columns: getComputedStyle(
+          element.parentElement!.querySelector(".media-grid")!,
+        ).gridTemplateColumns.split(" ").length,
+      };
+    });
   expect(Math.abs(controls.filterTop - controls.sortTop)).toBeLessThan(8);
   expect(controls.columns).toBe(2);
   await expect(page.locator(".archive-nav")).toHaveCSS("position", "fixed");
   await page.screenshot({ path: info.outputPath("movies-grid-iphone.png") });
   await page.setViewportSize({ width: 1280, height: 720 });
 
-  await page.getByRole("button", { name: "Watchlist", exact: true }).click();
+  await page
+    .getByRole("combobox", { name: "Filter by status" })
+    .selectOption("Watchlist");
   await page.getByRole("button", { name: /Solaris Watchlist/ }).click();
 
   const detail = page.getByRole("dialog");
@@ -577,10 +594,10 @@ test("add identical-title movie with different TMDB ID, change status, remove wi
 
   await detail.getByRole("button", { name: "Close dialog" }).click();
   await page
-    .getByRole("navigation")
-    .getByRole("link", { name: "Dashboard" })
+    .getByRole("navigation", { name: "Archive" })
+    .getByRole("link", { name: "Overview" })
     .click();
-  await expect(page.locator(".metrics b")).toHaveText(["2", "0", "0"]);
+  await expect(page.locator(".metrics b")).toHaveText(["2", "0", "0", "0"]);
   await expect(
     page.locator(".queue-watchlist").getByText("No titles in this queue."),
   ).toBeVisible();
@@ -603,7 +620,7 @@ test("add identical-title movie with different TMDB ID, change status, remove wi
     .click();
 
   await expect(detail).toHaveCount(0);
-  await expect(page.locator(".metrics b")).toHaveText(["1", "0", "0"]);
+  await expect(page.locator(".metrics b")).toHaveText(["1", "0", "0", "0"]);
   await expect(
     page.locator(".queue-watchlist").getByText("No titles in this queue."),
   ).toBeVisible();
@@ -622,7 +639,8 @@ test("dashboard uses saved watching-show art and opens its detail without a cata
   await expect(page.locator(".metrics a")).toHaveText([
     "1 Movie",
     "1 TV Show",
-    "0 Games",
+    "0 Steam Games",
+    "0 Perfect Games",
   ]);
   await expect(page.locator(".feature-art img")).toHaveAttribute(
     "src",
@@ -760,7 +778,7 @@ test("Alien detail keeps canonical poster and backdrop from every entry point", 
   await page.screenshot({ path: info.outputPath("alien-search-detail.png") });
 });
 
-test("missing and unavailable dashboard artwork retain the original panorama", async ({
+test("missing and unavailable overview artwork use non-provider fallbacks", async ({
   page,
   context,
 }) => {
@@ -771,12 +789,9 @@ test("missing and unavailable dashboard artwork retain the original panorama", a
   await expect(
     page.locator(".queue-recent .editorial-art .poster-fallback span"),
   ).toHaveText("Solaris");
-  expect(
-    await page.locator(".feature-art").evaluate((element) => {
-      const image = getComputedStyle(element).backgroundImage;
-      return image !== "none" && !image.includes("image.tmdb.org");
-    }),
-  ).toBe(true);
+  await expect(
+    page.locator('.core[data-core-variant="overview"]'),
+  ).toBeVisible();
 
   await setupMovieFixture(context, { failBackdrop: true, watchingShow: true });
   await page.reload();
@@ -807,11 +822,12 @@ test("empty dashboard keeps the static gateway and plural zero counts", async ({
   await login(page);
 
   await expect(page.locator(".feature-art img")).toHaveCount(0);
-  await expect(page.locator(".metrics b")).toHaveText(["0", "0", "0"]);
+  await expect(page.locator(".metrics b")).toHaveText(["0", "0", "0", "0"]);
   await expect(page.locator(".metrics a")).toHaveText([
     "0 Movies",
     "0 TV Shows",
-    "0 Games",
+    "0 Steam Games",
+    "0 Perfect Games",
   ]);
   await expect(
     page.getByText("Your archive is empty. Saved titles will appear here."),
@@ -867,18 +883,24 @@ test("long gallery titles wrap without horizontal overflow on narrow phones", as
     .getByRole("navigation", { name: "Archive" })
     .getByRole("link", { name: "TV Shows" })
     .click();
-  const tvControls = await page.locator(".controls").evaluate((element) => {
-    const filters = element.children[0]!.getBoundingClientRect();
-    const sort = element.querySelector("select")!.getBoundingClientRect();
-    return { filterTop: filters.top, sortTop: sort.top };
-  });
+  const tvControls = await page
+    .locator(".collection-tools")
+    .evaluate((element) => {
+      const filters = element
+        .querySelector('select[aria-label="Filter by status"]')!
+        .getBoundingClientRect();
+      const sort = element
+        .querySelector('select[aria-label="Sort titles"]')!
+        .getBoundingClientRect();
+      return { filterTop: filters.top, sortTop: sort.top };
+    });
   expect(Math.abs(tvControls.filterTop - tvControls.sortTop)).toBeLessThan(8);
   await expect(page.locator(".media-grid .media-tile")).toHaveCount(2);
   await expectLoadedArtwork(
     page
       .locator(".media-grid")
       .getByRole("button", { name: /Severance Watching/ }),
-    "severance.jpg",
+    "severance-bg.jpg",
   );
   await page.screenshot({ path: info.outputPath("two-show-gallery-375.png") });
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -893,7 +915,7 @@ test("failed movie status mutation shows accessible error without corrupting sta
   await login(page);
 
   await page
-    .getByRole("navigation")
+    .getByRole("navigation", { name: "Archive" })
     .getByRole("link", { name: "Movies" })
     .click();
   await page.getByRole("button", { name: /Solaris Watched/ }).click();
@@ -910,7 +932,7 @@ test("failed movie status mutation shows accessible error without corrupting sta
   await expect(detail.getByText("In archive · Watched")).toBeVisible();
 });
 
-test("gateway print survives unavailable WebGL and mobile navigation", async ({
+test("Core print survives unavailable WebGL and mobile navigation", async ({
   page,
   context,
 }, info) => {
@@ -926,128 +948,110 @@ test("gateway print survives unavailable WebGL and mobile navigation", async ({
   });
   await setupMovieFixture(context, { watchingShow: true });
   await login(page);
-  const print = page.locator(".gateway-near img");
+  const print = page.locator(".core-print");
   await expect(print).toBeVisible();
-  await print.evaluate((img: HTMLImageElement) => img.decode());
-  await expect(page.locator("canvas[data-ready]")).toHaveCount(0);
-  await page.screenshot({ path: info.outputPath("gateway-static.png") });
   for (const [width, height] of [
+    [1440, 900],
     [390, 844],
     [375, 667],
   ] as const) {
     await page.setViewportSize({ width, height });
-    await expect
-      .poll(() => print.evaluate((img: HTMLImageElement) => img.currentSrc))
-      .toContain("portrait-near");
-    await expect(page.locator(".image-gateway canvas")).toHaveCount(0);
-    await print.evaluate((img: HTMLImageElement) => img.decode());
-    await page.screenshot({ path: info.outputPath(`gateway-${width}.png`) });
+    await expect(print).toBeVisible();
+    await expect(page.locator(".core-surface")).toHaveAttribute(
+      "data-renderer",
+      "still",
+    );
+    await expect(page.locator(".core-live")).toBeHidden();
+    expect(
+      await print.evaluate((el: HTMLCanvasElement) => {
+        const pixels = el
+          .getContext("2d")!
+          .getImageData(0, 0, el.width, el.height).data;
+        return pixels.some(
+          (channel, index) => index % 4 === 3 && channel !== 0,
+        );
+      }),
+    ).toBe(true);
+    await page.screenshot({
+      path: info.outputPath("core-still-" + width + ".png"),
+    });
   }
   await page.getByRole("button", { name: "Search collection" }).click();
-  await expect(page.getByRole("searchbox")).toBeFocused();
+  await expect(
+    page.getByRole("searchbox", { name: "Search titles" }),
+  ).toBeFocused();
 });
 
-test("desktop gateway settles, restores its context and respects reduced motion", async ({
+test("desktop Core suspends, restores its context and reuses it across routes", async ({
   page,
   context,
 }, info) => {
   test.skip(
     info.project.name !== "desktop",
-    "The phone baseline deliberately allocates no WebGL context.",
+    "Synthetic context loss uses Chromium's supported test extension.",
   );
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.addInitScript(() => {
-    const draw = WebGLRenderingContext.prototype.drawArrays;
-    const samples: number[] = [];
-    const calls: number[] = [];
-    Object.assign(window, { gatewaySamples: samples, gatewayDrawCalls: calls });
+    const original = WebGLRenderingContext.prototype.drawArrays;
+    const draws: { time: number; count: number }[] = [];
+    const contexts = new Set<WebGLRenderingContext>();
+    Object.assign(window, { coreDraws: draws, coreContexts: contexts });
     WebGLRenderingContext.prototype.drawArrays = function (mode, first, count) {
-      calls.push(mode);
-      if (mode === this.POINTS) samples.push(performance.now());
-      draw.call(this, mode, first, count);
+      if (mode === this.POINTS) {
+        draws.push({ time: performance.now(), count });
+        contexts.add(this);
+      }
+      original.call(this, mode, first, count);
     };
   });
   await setupMovieFixture(context, { watchingShow: true });
   await login(page);
-  const canvas = page.locator(".image-gateway canvas");
-  await expect(canvas).toHaveAttribute("data-ready", "");
+  const canvas = page.locator(".workspace .core-live");
+  const surface = page.locator(".workspace .core-surface");
   const samples = () =>
     page.evaluate(
-      () => (window as unknown as { gatewaySamples: number[] }).gatewaySamples,
+      () =>
+        (window as unknown as { coreDraws: { time: number; count: number }[] })
+          .coreDraws,
     );
-  await expect.poll(async () => (await samples()).length).toBeGreaterThan(35);
-  await page.screenshot({ path: info.outputPath("gateway-ambient.png") });
-  await expect(canvas).toHaveAttribute("data-ambient", "complete", {
-    timeout: 6000,
-  });
-  const drawCalls = await page.evaluate(
-    () =>
-      (window as unknown as { gatewayDrawCalls: number[] }).gatewayDrawCalls,
+  await expect(surface).toHaveAttribute("data-renderer", "live");
+  const original = (await canvas.elementHandle())!;
+  await page.evaluate(() =>
+    (window as unknown as { coreContexts: Set<unknown> }).coreContexts.clear(),
   );
-  expect(drawCalls).toHaveLength((await samples()).length * 3);
-  const idle = (await samples()).length;
-  await page.waitForTimeout(240);
-  expect((await samples()).length).toBe(idle);
-  await page.screenshot({ path: info.outputPath("gateway-1440.png") });
-  await page.mouse.move(700, 300);
-  await expect.poll(async () => (await samples()).length).toBeGreaterThan(idle);
-  await page.waitForTimeout(450);
-  await page.screenshot({ path: info.outputPath("gateway-pointer.png") });
-  await page.mouse.move(110, 150, { steps: 18 });
-  await page.waitForTimeout(300);
-  await page.mouse.move(10, 10);
-  await page.waitForTimeout(500);
-  await page.screenshot({ path: info.outputPath("gateway-settled.png") });
-  const measured = (await samples()).slice(0, idle);
-  const times = measured.filter((time) => time - measured[0]! <= 420);
-  const ambient = measured.slice(times.length + 1);
-  const gaps = times
-    .slice(1)
-    .map((t, i) => t - times[i]!)
-    .sort((a, b) => a - b);
+  await expect.poll(async () => (await samples()).at(-1)?.count).toBe(10260);
+  const start = (await samples()).length;
+  await page.waitForTimeout(1750);
+  const steady = (await samples()).slice(start);
+  expect(steady.length).toBeGreaterThan(4);
+  expect(steady.length).toBeLessThanOrEqual(55);
+  expect(new Set(steady.map(({ count }) => count))).toEqual(new Set([10260]));
   console.log(
-    "Gateway reveal:",
-    times.length,
-    "frames; median / p95 frame interval (ms):",
-    gaps[Math.floor(gaps.length * 0.5)],
-    gaps[Math.floor(gaps.length * 0.95)],
-    "; idle draws: 0",
+    "11E Overview / 1.75 s:",
+    steady.length,
+    "draws; 10260 points/draw",
   );
-  console.log(
-    "Gateway initial ambient:",
-    ambient.length,
-    "frames; averaged interval (ms):",
-    (ambient.at(-1)! - ambient[0]!) / (ambient.length - 1),
-  );
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.screenshot({ path: info.outputPath("gateway-1280.png") });
-  console.log(
-    "Drawing buffer:",
-    await canvas.evaluate((el: HTMLCanvasElement) => [el.width, el.height]),
-  );
-  const stage = page.locator(".gateway-stage");
-  // Push the actual stage outside the viewport; pointer events must not wake it.
-  await stage.evaluate((el: HTMLElement) => {
-    el.style.transform = "translateY(-200vh)";
-  });
-  await expect(stage).not.toBeInViewport();
-  await page.waitForTimeout(100);
-  async function assertSuspended() {
+
+  const assertSuspended = async () => {
     const before = (await samples()).length;
-    await stage.dispatchEvent("pointermove", {
+    await surface.dispatchEvent("pointermove", {
       pointerType: "mouse",
       clientX: 240,
       clientY: 120,
     });
-    await page.waitForTimeout(240);
+    await page.waitForTimeout(250);
     expect((await samples()).length).toBe(before);
-  }
+  };
+  await surface.evaluate((el: HTMLElement) => {
+    el.style.transform = "translateY(-200vh)";
+  });
+  await expect(surface).not.toBeInViewport();
+  await page.waitForTimeout(120);
   await assertSuspended();
-  await stage.evaluate((el: HTMLElement) =>
+  await surface.evaluate((el: HTMLElement) =>
     el.style.removeProperty("transform"),
   );
-  await expect(stage).toBeInViewport();
-  // Exercise the visibility handler independently of headless browser throttling.
+  await expect(surface).toBeInViewport();
   await page.evaluate(() => {
     Object.defineProperty(document, "hidden", {
       value: true,
@@ -1064,20 +1068,50 @@ test("desktop gateway settles, restores its context and respects reduced motion"
     el.getContext("webgl")!.getExtension("WEBGL_lose_context")!,
   );
   await loss.evaluate((ext) => ext.loseContext());
-  await expect(canvas).not.toHaveAttribute("data-ready", "");
-  await expect(page.locator(".gateway-near")).toBeVisible();
+  await expect(surface).toHaveAttribute("data-renderer", "still");
+  await expect(page.locator(".core-print")).toBeVisible();
   await loss.evaluate((ext) => ext.restoreContext());
-  await expect(canvas).toHaveAttribute("data-ready", "");
+  await expect(surface).toHaveAttribute("data-renderer", "live");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(canvas).toHaveCount(0);
-  await page.screenshot({ path: info.outputPath("gateway-reduced.png") });
+  await expect(canvas).toBeHidden();
+  await expect(page.locator(".core-print")).toBeVisible();
+  await assertSuspended();
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await expect(canvas).toHaveAttribute("data-ready", "");
-  await page
-    .getByRole("navigation", { name: "Archive" })
-    .getByRole("link", { name: "Movies" })
-    .click();
-  await expect(canvas).toHaveCount(0);
+  await expect(canvas).toBeVisible();
+  for (const hash of ["movie", "tv", "game", "movie"]) {
+    await page.evaluate((route) => {
+      location.hash = route;
+    }, hash);
+    await expect(page).toHaveURL(new RegExp("#" + hash + "$"));
+    await expect(page.locator(".core-live")).toHaveCount(1);
+  }
+  await expect(
+    page.locator('[data-core-variant="movies"] canvas.core-live'),
+  ).toBeVisible();
+  expect(
+    await original.evaluate(
+      (el) => el === document.querySelector(".core-live"),
+    ),
+  ).toBe(true);
+  await expect.poll(async () => (await samples()).at(-1)?.count).toBe(8100);
+  expect(
+    await page.evaluate(
+      () =>
+        (window as unknown as { coreContexts: Set<unknown> }).coreContexts.size,
+    ),
+  ).toBe(1);
+
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(surface).toHaveAttribute("data-renderer", "still");
+  await assertSuspended();
+  await page.goBack();
+  await expect(
+    page.locator('[data-core-variant="movies"] canvas.core-live'),
+  ).toBeVisible();
+  await page.goForward();
+  await expect(
+    page.locator('[data-core-variant="settings"] .core-print'),
+  ).toBeVisible();
 });
 
 async function expectLoadedArtwork(tile: Locator, filename: string) {
@@ -1175,7 +1209,7 @@ test("gallery keeps artwork identity, dialog history and focus", async ({
   const show = page
     .locator(".media-grid")
     .getByRole("button", { name: /Severance Watching/ });
-  await expectLoadedArtwork(show, "severance.jpg");
+  await expectLoadedArtwork(show, "severance-bg.jpg");
   await show.click();
   const tv = page.getByRole("dialog", { name: "Severance" });
   await expect(tv.locator(".tmdb-detail-poster img")).toHaveAttribute(
@@ -1188,7 +1222,7 @@ test("gallery keeps artwork identity, dialog history and focus", async ({
 
   await page
     .getByRole("navigation", { name: "Archive" })
-    .getByRole("link", { name: "Dashboard" })
+    .getByRole("link", { name: "Overview" })
     .click();
   const featured = page.getByRole("button", {
     name: "Severance Watching",
@@ -1202,6 +1236,8 @@ test("gallery keeps artwork identity, dialog history and focus", async ({
     });
     window.scrollTo(0, 160);
   });
+  // The new rail sits below the full-height hero and linked metrics.
+  await featured.scrollIntoViewIfNeeded();
   const scroll = await page.evaluate(() => window.scrollY);
   expect(scroll).toBeGreaterThan(0);
   await featured.click();

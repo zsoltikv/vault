@@ -1,4 +1,14 @@
-# VAULT — Image Gateway
+# VAULT — The Living Archive
+
+## Phase 11E — The Memory Core
+
+The approved [11D.2 Signature Experience](../prototypes/memory-core/README.md#phase-11d2--signature-experience) is the authoritative reference. The earlier Image Gateway guidance below is historical. Keep the approved palette: Absolute Black `#050505`, Obsidian `#101012`, Crimson `#D21335`, Ivory `#F0EDE7`, Silver `#A0A0A5` and Graphite `#28282C`. Use locally bundled STIX Two Text regular and italic ([SIL Open Font License](../public/STIX-OFL.txt)) with system sans-serif for controls and monospace for archival labels. The install mark comes from the approved prototype.
+
+The Origin contains no archive data. Overview leads with “Everything leaves a trace.”, the folded Core, linked collection totals and real Currently Watching artwork. Desktop places the artwork beside the editorial headline; on iPhone it sits between the headline and search, above a two-by-two metrics index and safe-area tab bar. Supporting existing archive queues remain below. Movies and My Collection use portrait shelves; TV favors provider backdrops in landscape frames while keeping canonical poster/backdrop roles in details. Compact increases shelf density without changing filters, sorting or Steam. Steam retains a separate index and has an expandable synchronization panel so the index can be reached without scrolling past operational telemetry.
+
+The approved particle geometry provides origin, overview, movie, TV, games and quiet settings forms. Settings ends in a projected still. Pausing motion, system reduced motion or a WebGL failure also exposes the paint from the same deterministic geometry. Dialogs suspend the stage; artwork is not a dependency of any action or route. Gallery/Compact and the motion preference are in memory, scoped to the current workspace.
+
+## Historical visual system — Image Gateway
 
 The owner approved Képkapu (Image Gateway) in Phase 4C.1. The [desktop](references/gateway-desktop.png) and [iPhone](references/gateway-iphone.png) concepts are the authoritative visual references, not screenshots of the shipped application. Their counts, titles and images illustrate layout; use real saved collection data and artwork in the product.
 

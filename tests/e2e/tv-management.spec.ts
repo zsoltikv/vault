@@ -217,6 +217,13 @@ async function setupTvFixture(
 
     if (path.endsWith("/functions/v1/igdb"))
       return route.fulfill({ json: { page: 1, hasMore: false, results: [] } });
+    if (
+      ["/rest/v1/steam_library", "/rest/v1/steam_achievement_summary"].includes(
+        path,
+      ) &&
+      new URL(route.request().url()).searchParams.get("select") === "app_id"
+    )
+      return route.fulfill({ json: [] });
     throw new Error("Unexpected fixture request: " + path);
   });
 }
@@ -235,7 +242,7 @@ test("add TV show, track seasons and specials without auto-completing, refresh m
   await setupTvFixture(context);
   await login(page);
 
-  await expect(page.locator(".metrics b")).toHaveText(["0", "0", "0"]);
+  await expect(page.locator(".metrics b")).toHaveText(["0", "0", "0", "0"]);
 
   await page
     .getByRole("button", { name: "Search collection", exact: true })
@@ -251,13 +258,15 @@ test("add TV show, track seasons and specials without auto-completing, refresh m
   ).toBeVisible();
 
   await dialog.getByRole("button", { name: "Close dialog" }).click();
-  await expect(page.locator(".metrics b")).toHaveText(["0", "1", "0"]);
+  await expect(page.locator(".metrics b")).toHaveText(["0", "1", "0", "0"]);
 
   await page
-    .getByRole("navigation")
+    .getByRole("navigation", { name: "Archive" })
     .getByRole("link", { name: "TV Shows" })
     .click();
-  await expect(page.getByRole("heading", { name: "TV Shows" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Continuing stories." }),
+  ).toBeVisible();
   await page.getByRole("button", { name: /Severance Watching/ }).click();
 
   const detail = page.getByRole("dialog");
@@ -310,10 +319,10 @@ test("add TV show, track seasons and specials without auto-completing, refresh m
   await expect(detail).toHaveCount(0);
 
   await page
-    .getByRole("navigation")
-    .getByRole("link", { name: "Dashboard" })
+    .getByRole("navigation", { name: "Archive" })
+    .getByRole("link", { name: "Overview" })
     .click();
-  await expect(page.locator(".metrics b")).toHaveText(["0", "0", "0"]);
+  await expect(page.locator(".metrics b")).toHaveText(["0", "0", "0", "0"]);
 });
 
 test("failed season progress mutation shows accessible error", async ({

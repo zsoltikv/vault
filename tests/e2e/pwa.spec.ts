@@ -37,7 +37,7 @@ test("Pages manifest resolves installation assets inside the repository scope", 
   expect(manifest).toMatchObject({
     name: "VAULT",
     display: "standalone",
-    theme_color: "#080809",
+    theme_color: "#050505",
   });
   expect(
     manifest.icons.some(
@@ -95,9 +95,7 @@ test("the production worker controls the scope and recovers from offline navigat
   ).toBeVisible();
   await context.setOffline(false);
   await page.getByRole("link", { name: "Try again" }).click();
-  await expect(
-    page.getByRole("heading", { name: /Your universe/ }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "VAULT" })).toBeVisible();
 });
 
 test("an update waits for the old page, then removes only its previous shell", async ({

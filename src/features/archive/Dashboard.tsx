@@ -1,19 +1,24 @@
-import { ImageGateway } from "./gateway/ImageGateway";
-import { useState } from "react";
+import { MemoryCore } from "../memory-core/MemoryCore";
+import { useEffect, useState } from "react";
+import { loadSteamOverview } from "../../services/steam";
 import { ArrowRight, Search } from "lucide-react";
 import type { GameDetails } from "../../services/igdb";
-import { gameStatuses, type TmdbMetadataRow } from "../../services/collection";
+import {
+  gameStatuses,
+  type Season,
+  type TmdbMetadataRow,
+} from "../../services/collection";
 import type { Entry } from "../../services/database";
 import { imageUrl } from "../../services/tmdb";
 import { PosterFrame } from "./PosterFrame";
 
-const collections = [
-  ["movie", "Movies"],
-  ["tv", "TV Shows"],
-  ["game", "Games"],
-] as const;
-
-function FeatureArtwork({ path }: { path: string | null | undefined }) {
+function FeatureArtwork({
+  path,
+  eager,
+}: {
+  path: string | null | undefined;
+  eager: boolean;
+}) {
   const [failed, setFailed] = useState(false);
   const url = failed ? null : imageUrl(path ?? null, "w780");
   return (
@@ -22,7 +27,7 @@ function FeatureArtwork({ path }: { path: string | null | undefined }) {
         <img
           src={url}
           alt=""
-          fetchPriority="high"
+          loading={eager ? "eager" : "lazy"}
           decoding="async"
           onError={() => setFailed(true)}
         />
@@ -34,12 +39,14 @@ function FeatureArtwork({ path }: { path: string | null | undefined }) {
 export function Dashboard({
   entries,
   metadata,
+  seasons,
   gamesByEntry,
   open,
   openSearch,
 }: {
   entries: Entry[];
   metadata: TmdbMetadataRow[];
+  seasons: Season[];
   gamesByEntry: Map<string, GameDetails | undefined>;
   open: (entry: Entry, trigger: HTMLButtonElement) => void;
   openSearch: (trigger: HTMLButtonElement) => void;
@@ -48,16 +55,27 @@ export function Dashboard({
   const watching = entries.filter(
     (entry) => entry.kind === "tv" && entry.status === "Watching",
   );
-  const featured = watching[0];
-  const featuredRecord = featured && records.get(featured.id);
-  const artwork = featuredRecord?.backdrop_path ?? featuredRecord?.poster_path;
+  const [steam, setSteam] = useState<
+    Awaited<ReturnType<typeof loadSteamOverview>> | "unavailable"
+  >();
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadSteamOverview(controller.signal).then(
+      (summary) => {
+        if (!controller.signal.aborted) setSteam(summary);
+      },
+      () => {
+        if (!controller.signal.aborted) setSteam("unavailable");
+      },
+    );
+    return () => controller.abort();
+  }, []);
   const games = entries.filter((entry) => entry.kind === "game");
   const gamesByStatus = (status: string) =>
     games.filter((entry) => entry.status === status);
   const counts = {
     movie: entries.filter((entry) => entry.kind === "movie").length,
     tv: entries.filter((entry) => entry.kind === "tv").length,
-    game: games.length,
   };
   const queues = [
     {
@@ -127,66 +145,108 @@ export function Dashboard({
   }
   return (
     <div className="editorial-dashboard">
-      <div className="gateway-stage">
-        <h1 className="sr-only">Dashboard</h1>
-        <ImageGateway />
-        <div className="gateway-wordmark" aria-hidden="true">
-          VAULT
+      <section className="overview-hero" aria-label="The Memory Core">
+        <div className="hero-heading">
+          <h1>
+            Everything
+            <br />
+            leaves a <em>trace.</em>
+          </h1>
+          <p className="archive-label">The Living Archive</p>
         </div>
-        <div className="metrics" aria-label="Collection statistics">
-          {collections.map(([kind]) => {
-            const count = counts[kind];
-            const title =
-              kind === "movie"
-                ? count === 1
-                  ? "Movie"
-                  : "Movies"
-                : kind === "tv"
-                  ? count === 1
-                    ? "TV Show"
-                    : "TV Shows"
-                  : count === 1
-                    ? "Game"
-                    : "Games";
-            return (
-              <a key={kind} href={"#" + kind}>
-                <b>{count}</b> {title}
-              </a>
-            );
-          })}
+        <MemoryCore variant="overview" />
+        <div className="hero-search">
+          <button
+            className="dashboard-search"
+            onClick={(event) => openSearch(event.currentTarget)}
+          >
+            <Search size={19} aria-hidden="true" />
+            <span>Search collection</span>
+            <kbd aria-hidden="true">Ctrl / ⌘ K</kbd>
+          </button>
         </div>
-      </div>
-      <button
-        className="dashboard-search"
-        onClick={(event) => openSearch(event.currentTarget)}
-      >
-        <Search size={22} aria-hidden="true" /> Search collection
-      </button>
+      </section>
+      <nav className="metrics" aria-label="Collection statistics">
+        {(
+          [
+            ["#movie", counts.movie, counts.movie === 1 ? "Movie" : "Movies"],
+            ["#tv", counts.tv, counts.tv === 1 ? "TV Show" : "TV Shows"],
+            [
+              "#steam",
+              typeof steam === "object" ? steam.games : null,
+              "Steam Games",
+            ],
+            [
+              "#perfect",
+              typeof steam === "object" ? steam.perfect : null,
+              "Perfect Games",
+            ],
+          ] as const
+        ).map(([href, count, label]) => (
+          <a key={href} href={href}>
+            <b className="metric-number">
+              {count ?? (
+                <>
+                  <span aria-hidden="true">—</span>
+                  <span className="sr-only">
+                    {steam === undefined ? "Loading" : "Unavailable"}
+                  </span>
+                </>
+              )}
+            </b>{" "}
+            <span className="metric-label">{label}</span>
+            <ArrowRight size={16} aria-hidden="true" />
+          </a>
+        ))}
+      </nav>
       <div className="dashboard-program">
         <section className="queue-watching">
-          <h2>
-            <a href="#tv">Currently watching</a>
-          </h2>
-          {featured ? (
-            <button
-              className="feature-link"
-              data-artwork-role="backdrop"
-              onClick={(event) => open(featured, event.currentTarget)}
-            >
-              <FeatureArtwork key={artwork} path={artwork} />
-              <span className="feature-title">
-                {featured.title}
-                <span className="sr-only"> Watching</span>
-                <ArrowRight aria-hidden="true" />
-              </span>
-            </button>
+          <div className="watch-heading">
+            <h2>Currently Watching</h2>
+            <a href="#tv">
+              View TV Shows <ArrowRight size={15} aria-hidden="true" />
+            </a>
+          </div>
+          {watching.length ? (
+            <div className="watch-rail">
+              {watching.map((entry, index) => {
+                const record = records.get(entry.id);
+                const artwork = record?.backdrop_path ?? record?.poster_path;
+                const tracked = seasons.filter(
+                  (season) =>
+                    season.entry_id === entry.id && season.season_number > 0,
+                );
+                return (
+                  <button
+                    key={entry.id}
+                    className="feature-link"
+                    data-artwork-role={
+                      record?.backdrop_path ? "backdrop" : "preview"
+                    }
+                    onClick={(event) => open(entry, event.currentTarget)}
+                  >
+                    <FeatureArtwork
+                      key={artwork}
+                      path={artwork}
+                      eager={index < 3}
+                    />
+                    <span className="feature-title">
+                      {entry.title}
+                      <ArrowRight size={18} aria-hidden="true" />
+                    </span>
+                    <span className="watch-progress">
+                      Watching
+                      {tracked.length
+                        ? ` · ${tracked.filter((season) => season.watched).length} / ${tracked.length} tracked seasons watched`
+                        : ""}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           ) : (
-            <>
-              <FeatureArtwork key={artwork} path={artwork} />
-              <p className="quiet">No titles in this queue.</p>
-            </>
+            <p className="quiet archive-empty">No titles in this queue.</p>
           )}
-          {watching.slice(1).map((entry) => row(entry, true))}
         </section>
         <div className="dashboard-index">
           {queues.map(({ id, title, items, href }) => (
@@ -205,9 +265,11 @@ export function Dashboard({
             </section>
           ))}
           <section aria-labelledby="game-status-summary">
-            <h2 id="game-status-summary">
-              <a href="#game">Game statuses</a>
-            </h2>
+            <h2 id="game-status-summary">Game statuses</h2>
+            <a className="manual-total" href="#game">
+              {games.length} {games.length === 1 ? "Game" : "Games"} · My
+              Collection
+            </a>
             <p className="quiet">
               {gameStatuses
                 .map((status) => `${status}: ${gamesByStatus(status).length}`)

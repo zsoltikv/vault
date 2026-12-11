@@ -115,9 +115,9 @@ Phase 7 is skipped. Existing Xbox schema and fixture history are retained; any c
 - **10A.1 — Local cleanup and review follow-up:** see the [repository cleanup inventory](SECURITY_AUDIT.md#phase-10a1--repository-cleanup-and-review-follow-up). Confirmed dead code is removed; the existing owner-access shell and Image Gateway remain active. TMDB now reports its effective shared cooldown, and isolated PostgreSQL checks cover scheduler replay and expiry under concurrent claims.
 - **10B — Closed with documented verification limits:** production migration, Edge/Pages rollout, scheduler recovery, direct HTTP authorization checks, isolated non-owner SQL checks and final desktop/physical iPhone functional checks passed. See the [production verification record](PROGRESS.md#phase-10b--production-rollout-and-acceptance). Remaining security acceptance is deferred to Phase 12; Phase 6.9 operational acceptance remains separate.
 
-### Phase 11 — Creative Rebirth: next development phase
+### Phase 11 — Creative Rebirth
 
-Phase 10 is closed with documented verification limits. Begin by exploring distinct creative concepts and working interactive prototypes using the seven owner-approved references. Choose the visual direction with the owner before implementing the full frontend overhaul.
+The owner approved [11D.2 — The Memory Core](../prototypes/memory-core/README.md#phase-11d2--signature-experience). Phase 11E applies the identity in the implementation branch for local owner review. No hosted acceptance or rollout is recorded. Phase 11F has not started.
 
 Preserve established application behavior, owner-only security, independent My Collection and Steam Collection identities, backup compatibility and PWA support. Xbox and PlayStation integrations remain excluded.
 
