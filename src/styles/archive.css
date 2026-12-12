@@ -1587,10 +1587,84 @@
 .igdb-detail .tmdb-detail-meta {
   min-width: 0;
 }
-.igdb-platforms h4 {
-  margin: 0 0 6px;
-  color: var(--muted);
+.workspace :is(.cinematic-detail, .search-detail) .igdb-detail .tmdb-backdrop {
+  height: clamp(110px, 24vw, 260px);
+  margin-bottom: 0;
+  outline: 0;
+  mask-image: linear-gradient(black 42%, transparent);
+}
+.igdb-detail .tmdb-backdrop + .tmdb-detail-layout {
+  margin-top: clamp(-52px, -4vw, -20px);
+}
+.workspace .igdb-detail .tmdb-detail-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr);
+  gap: clamp(16px, 4vw, 48px);
+}
+.workspace .igdb-detail .tmdb-detail-poster {
+  float: none;
+  width: 100%;
+  margin: 0;
+  aspect-ratio: 3 / 4;
+  border-color: var(--silver);
+  outline: 1px solid var(--line);
+  outline-offset: 4px;
+  box-shadow: 0 12px 28px rgb(0 0 0 / 0.4);
+}
+.igdb-detail .tmdb-detail-meta {
+  padding-top: clamp(8px, 2vw, 24px);
+}
+.workspace .cinematic-detail:has(> .igdb-detail) > header {
+  padding-bottom: clamp(14px, 2.6vw, 30px);
+  margin-bottom: clamp(20px, 3vw, 36px);
+}
+.workspace .cinematic-detail:has(> .igdb-detail) > header h2 {
+  max-width: 22ch;
+  line-height: 1.03;
+  text-wrap: balance;
+}
+.game-catalog-facts {
+  display: grid;
+  gap: 12px;
+  margin-block: 20px;
+  padding-block-start: 16px;
+  border-top: 1px solid var(--line);
+}
+.game-catalog-facts > div {
+  display: grid;
+  grid-template-columns: minmax(76px, 0.3fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.game-catalog-facts dt {
+  color: var(--silver);
+  font: 500 11px/1.6 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+.game-catalog-facts dd {
+  margin: 0;
   font-size: 13px;
+}
+.game-catalog-facts ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.game-catalog-facts li {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 2px;
+}
+@media (max-width: 640px) {
+  .workspace .igdb-detail .tmdb-detail-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .workspace .igdb-detail .tmdb-detail-poster {
+    width: min(44%, 160px);
+    justify-self: center;
+  }
 }
 
 .game-membership {

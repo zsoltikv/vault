@@ -78,8 +78,8 @@ export function SteamGameDetail({
       >
         <p className="archive-label">Steam Collection · AppID {game.app_id}</p>
         {children}
-        <SteamPlaytime game={game} />
       </GameArtwork>
+      <SteamPlaytime game={game} />
       {telemetry === null ? (
         <p role="status">Loading Steam achievements…</p>
       ) : telemetry === "error" ? (

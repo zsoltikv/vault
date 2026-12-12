@@ -39,33 +39,47 @@ export function GameArtwork({
       {details && details.title !== initialTitle && (
         <h3 className="tmdb-detail-title">{details.title}</h3>
       )}
-      {details?.releasedAt && (
-        <p className="tmdb-facts">
-          <time dateTime={details.releasedAt}>{details.releasedAt}</time>
-        </p>
-      )}
-      {!!details?.genres?.length && (
-        <ul className="tmdb-genres" aria-label="Genres">
-          {details.genres.map((name) => (
-            <li key={name}>{name}</li>
-          ))}
-        </ul>
-      )}
-      {!!details?.platforms?.length && (
-        <div className="igdb-platforms">
-          <h4>Platforms</h4>
-          <ul className="tmdb-genres" aria-label="Platforms">
-            {details.platforms.map((name) => (
-              <li key={name}>{name}</li>
-            ))}
-          </ul>
-        </div>
-      )}
       <p className="tmdb-overview">
         {details
           ? (details.overview ?? "No overview available.")
           : "Saved IGDB metadata is unavailable."}
       </p>
+      {details && (
+        <dl className="game-catalog-facts">
+          {details.releasedAt && (
+            <div>
+              <dt>Released</dt>
+              <dd>
+                <time dateTime={details.releasedAt}>{details.releasedAt}</time>
+              </dd>
+            </div>
+          )}
+          {!!details.genres.length && (
+            <div>
+              <dt>Genres</dt>
+              <dd>
+                <ul aria-label="Genres" role="list">
+                  {details.genres.map((name) => (
+                    <li key={name}>{name}</li>
+                  ))}
+                </ul>
+              </dd>
+            </div>
+          )}
+          {!!details.platforms.length && (
+            <div>
+              <dt>Platforms</dt>
+              <dd>
+                <ul aria-label="Platforms" role="list">
+                  {details.platforms.map((name) => (
+                    <li key={name}>{name}</li>
+                  ))}
+                </ul>
+              </dd>
+            </div>
+          )}
+        </dl>
+      )}
       {children}
     </DetailArtwork>
   );

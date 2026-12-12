@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Trophy } from "lucide-react";
+import { ArrowRight, Medal, Trophy } from "lucide-react";
 import { loadSteamCollection, saveSteamStatus } from "../../services/steam";
 import {
   isCurrentAchievementSnapshot,
@@ -55,11 +55,24 @@ export function SteamCollection({ perfectOnly }: { perfectOnly: boolean }) {
     return () => controller.abort();
   }, [attempt]);
 
+  const synchronization =
+    view && view !== "error" ? (
+      <details className="steam-sync-disclosure">
+        <summary>Steam synchronization</summary>
+        <SteamSyncPanel
+          data={view}
+          onRefresh={() => retry((value) => value + 1)}
+        />
+      </details>
+    ) : null;
+
   return (
     <div className="collection steam-collection">
       <header className="collection-heading core-heading">
         <MemoryCore variant="games" />
-        <p className="archive-label">Games</p>
+        <p className="archive-label">
+          {perfectOnly ? "Steam · Achievement archive" : "Games"}
+        </p>
         <h1>{perfectOnly ? "Perfect Games." : "Steam Collection."}</h1>
       </header>
       <GameCollections current={perfectOnly ? "perfect" : "steam"} />
@@ -79,13 +92,7 @@ export function SteamCollection({ perfectOnly }: { perfectOnly: boolean }) {
         </>
       ) : (
         <>
-          <details className="steam-sync-disclosure">
-            <summary>Steam synchronization</summary>
-            <SteamSyncPanel
-              data={view}
-              onRefresh={() => retry((value) => value + 1)}
-            />
-          </details>
+          {!perfectOnly && synchronization}
           {refreshError && (
             <p role="alert">
               Could not refresh the collection. Showing saved results.{" "}
@@ -111,6 +118,7 @@ export function SteamCollection({ perfectOnly }: { perfectOnly: boolean }) {
               );
             }}
           />
+          {perfectOnly && synchronization}
         </>
       )}
     </div>
@@ -305,7 +313,7 @@ export function SteamLibrary({
       )}
       {visible.length > 0 && (
         <ul
-          className="steam-index"
+          className={perfectOnly ? "steam-index perfect-index" : "steam-index"}
           aria-label={perfectOnly ? "Perfect Games" : "Imported Steam games"}
         >
           {visible.map((game) => {
@@ -318,6 +326,7 @@ export function SteamLibrary({
                 title={steamTitle(game, metadata)}
                 details={details}
                 summary={summaries.get(game.app_id)}
+                perfectOnly={perfectOnly}
                 detailOpen={detailId === game.app_id}
                 openDetail={openDetail}
                 closeDetail={closeDetail}
@@ -336,6 +345,7 @@ function SteamGame({
   title,
   details,
   summary,
+  perfectOnly,
   detailOpen,
   openDetail,
   closeDetail,
@@ -345,11 +355,13 @@ function SteamGame({
   title: string;
   details: GameDetails | undefined;
   summary: SteamAchievementSummary | undefined;
+  perfectOnly: boolean;
   detailOpen: boolean;
   openDetail: (appId: number, trigger: HTMLButtonElement) => void;
   closeDetail: () => void;
   onStatus: ((id: number, status: SteamStatus) => void) | undefined;
 }) {
+  const CompletionMark = perfectOnly ? Medal : Trophy;
   const currentSnapshot = summary && isCurrentAchievementSnapshot(summary);
   const [status, setStatus] = useState(game.status);
   const [pending, setPending] = useState(false);
@@ -421,6 +433,14 @@ function SteamGame({
         <span>AppID {game.app_id}</span>
       </div>
       <div className="steam-row-telemetry">
+        {summary?.perfect_game === true && (
+          <span className="steam-perfect">
+            <CompletionMark size={perfectOnly ? 19 : 15} aria-hidden="true" />
+            {currentSnapshot
+              ? "Verified Perfect Game"
+              : "Previously verified Perfect Game"}
+          </span>
+        )}
         <span>
           {game.total_minutes === null
             ? "Playtime unavailable"
@@ -430,14 +450,6 @@ function SteamGame({
           <span>
             {summary.completion_percent}% achievements
             {!currentSnapshot && " · Last verified"}
-          </span>
-        )}
-        {summary?.perfect_game === true && (
-          <span className="steam-perfect">
-            <Trophy size={15} aria-hidden="true" />
-            {currentSnapshot
-              ? "Verified Perfect Game"
-              : "Previously verified Perfect Game"}
           </span>
         )}
       </div>

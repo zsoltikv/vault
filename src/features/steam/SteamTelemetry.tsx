@@ -1,3 +1,4 @@
+import { Medal } from "lucide-react";
 import type { loadSteamTelemetry } from "../../services/steam";
 import { isCurrentAchievementSnapshot } from "../../services/steamRows";
 
@@ -45,6 +46,32 @@ export function SteamTelemetry({ data }: { data: Telemetry }) {
   return (
     <section className="steam-detail-section" aria-label="Achievements">
       <h3>Achievements</h3>
+      {hasCompletion ? (
+        <p className="steam-completion">
+          {currentCompletion
+            ? "Achievement progress"
+            : "Last verified achievement progress"}
+          :{" "}
+          <strong>
+            {summary.unlocked_count} / {summary.achievement_total} (
+            {summary.completion_percent}%)
+          </strong>
+          {summary.perfect_game === true && (
+            <span className="steam-completion-mark">
+              <Medal size={18} aria-hidden="true" />
+              {currentCompletion
+                ? "Verified Perfect Game"
+                : "Previously verified Perfect Game"}
+            </span>
+          )}
+        </p>
+      ) : (
+        <p>
+          {availability?.schema === "empty" && summary?.achievement_total === 0
+            ? "No achievements reported."
+            : "Achievement completion unavailable."}
+        </p>
+      )}
       <dl className="steam-facts">
         <div>
           <dt>Definitions</dt>
@@ -59,25 +86,6 @@ export function SteamTelemetry({ data }: { data: Telemetry }) {
           <dd>{availabilityLabels[availability?.rarity ?? "unknown"]}</dd>
         </div>
       </dl>
-      {hasCompletion ? (
-        <p>
-          {currentCompletion
-            ? "Achievement progress"
-            : "Last verified achievement progress"}
-          : {summary.unlocked_count} / {summary.achievement_total} (
-          {summary.completion_percent}%)
-          {summary.perfect_game === true &&
-            (currentCompletion
-              ? " · Verified Perfect Game"
-              : " · Previously verified Perfect Game")}
-        </p>
-      ) : (
-        <p>
-          {availability?.schema === "empty" && summary?.achievement_total === 0
-            ? "No achievements reported."
-            : "Achievement completion unavailable."}
-        </p>
-      )}
       {active.length > 0 && (
         <ul className="steam-telemetry-list">
           {active.map((definition) => {
@@ -91,12 +99,17 @@ export function SteamTelemetry({ data }: { data: Telemetry }) {
                   ? definition.locked_icon_url
                   : null;
             return (
-              <li key={definition.achievement_key}>
+              <li
+                key={definition.achievement_key}
+                className={
+                  row?.unlocked === true ? "achievement-unlocked" : undefined
+                }
+              >
                 {icon && (
                   <img
                     src={icon}
-                    width="32"
-                    height="32"
+                    width="48"
+                    height="48"
                     alt=""
                     loading="lazy"
                     referrerPolicy="no-referrer"
@@ -108,7 +121,7 @@ export function SteamTelemetry({ data }: { data: Telemetry }) {
                 <div className="steam-achievement-copy">
                   <h4>{definition.name ?? definition.achievement_key}</h4>
                   {definition.description && <p>{definition.description}</p>}
-                  <p>
+                  <p className="achievement-state">
                     {row === undefined
                       ? "Unlock state unknown"
                       : row.unlocked

@@ -25,6 +25,10 @@
   object-fit: scale-down;
 }
 
+.steam-detail .steam-status {
+  max-width: 17rem;
+}
+
 .steam-detail-section {
   margin-block: 1.5rem;
   min-width: 0;
@@ -66,10 +70,12 @@
 }
 
 .steam-detail .steam-telemetry-list > li > img {
-  flex: 0 0 32px;
-  width: 32px;
-  height: 32px;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
   object-fit: contain;
+  padding: 3px;
+  border: 1px solid var(--line);
 }
 
 .steam-achievement-copy {
@@ -220,4 +226,153 @@
 }
 .steam-sync-disclosure .steam-facts dd {
   font-size: 14px;
+}
+
+.steam-detail .steam-detail-section {
+  margin-block: clamp(26px, 4vw, 48px);
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.steam-detail-section > h3 {
+  margin: 0 0 16px;
+  font: 400 clamp(29px, 4vw, 44px)/1 var(--display);
+}
+
+.steam-detail .steam-facts {
+  gap: 16px;
+}
+
+.steam-completion + .steam-facts {
+  margin-block: 18px;
+}
+
+.steam-detail .steam-facts > div {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.steam-detail .steam-facts dt,
+.steam-completion,
+.steam-achievement-copy .achievement-state {
+  color: var(--silver);
+  font: 500 11px/1.5 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.steam-detail .steam-facts dd {
+  margin-top: 4px;
+  font: 400 20px/1.15 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+
+.steam-completion {
+  display: grid;
+  gap: 10px;
+  padding: clamp(14px, 3vw, 26px);
+  border-inline-start: 2px solid var(--crimson);
+  background: var(--obsidian);
+}
+
+.steam-completion strong {
+  color: var(--ivory);
+  font: 400 clamp(32px, 5vw, 55px)/1 var(--display);
+  letter-spacing: -0.02em;
+}
+
+.steam-completion-mark {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ivory);
+}
+
+.steam-detail .steam-telemetry-list > li {
+  padding: 14px;
+  background: var(--obsidian);
+}
+
+.steam-achievement-copy h4 {
+  font: 400 23px/1.15 var(--display);
+}
+
+.steam-achievement-copy p {
+  color: var(--silver);
+  font-size: 13px;
+}
+
+.steam-achievement-copy .achievement-state {
+  margin-top: 10px;
+}
+
+.achievement-unlocked .steam-achievement-copy .achievement-state {
+  color: var(--ivory);
+}
+
+.steam-detail .achievement-unlocked > img {
+  border-color: var(--silver);
+}
+
+.perfect-index > .steam-row {
+  grid-template-columns:
+    clamp(72px, 10vw, 124px) minmax(0, 1fr) minmax(155px, 0.7fr)
+    minmax(122px, auto);
+  padding: clamp(16px, 2vw, 28px);
+  background: var(--obsidian);
+}
+
+.perfect-index .steam-row .media-tile-art {
+  aspect-ratio: 3 / 4;
+  outline: 1px solid var(--line);
+  outline-offset: 3px;
+}
+
+.perfect-index .steam-detail-trigger strong {
+  font-size: clamp(24px, 3vw, 40px);
+}
+
+.perfect-index .steam-title > span {
+  display: block;
+  font: 500 11px/1.5 var(--mono);
+}
+
+.perfect-index .steam-row-telemetry {
+  gap: 7px;
+}
+
+.perfect-index .steam-perfect {
+  align-items: flex-start;
+  font: 400 21px/1.1 var(--display);
+}
+
+.perfect-index .steam-perfect svg,
+.steam-completion-mark svg {
+  flex-shrink: 0;
+  color: var(--crimson-text);
+}
+
+.perfect-index .steam-row > .steam-status {
+  border-inline-start: 1px solid var(--line);
+  padding-inline-start: 14px;
+}
+
+@media (max-width: 700px) {
+  .perfect-index > .steam-row {
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 8px 14px;
+  }
+
+  .perfect-index .steam-row .media-tile-art {
+    grid-row: 1 / span 2;
+    align-self: start;
+  }
+
+  .perfect-index .steam-row > .steam-status {
+    grid-column: 2;
+    grid-row: 3;
+    padding: 10px 0 0;
+    border-inline-start: 0;
+    border-top: 1px solid var(--line);
+  }
 }

@@ -553,3 +553,9 @@ Owner review, physical iPhone Safari, installed PWA and hosted production accept
 ### Phase 12A — Final audit and targeted corrections
 
 See the [audit and verification record](PHASE_12A.md). No P0/P1 findings. Phase 12A.1 corrects retained Steam achievement labels and TV gallery artwork fallback only. Local readiness is conditional; all outstanding operational, production, physical-device and JWT acceptance checks remain open.
+
+### Memory Core — Game Details and Perfect Games polish
+
+The [game presentation refinement](DESIGN_SYSTEM.md#phase-11e--the-memory-core) applies to IGDB search, My Collection and Steam details, and gives Perfect Games a distinct portrait index. Steam synchronization remains available beneath the Perfect Games index. Existing providers, data, manual statuses, verification rules and detail navigation are unchanged.
+
+Local formatting, lint, strict typecheck, production build and 125 Vitest cases passed. The full browser run passed 85 cases (one intentional WebKit skip); two iPhone navigation cases failed during that run and passed in the final 12-case focused rerun on desktop Chromium and iPhone-profile WebKit. Visual review uses synthetic fixtures and does not constitute CI, physical-device, hosted or live-provider acceptance.

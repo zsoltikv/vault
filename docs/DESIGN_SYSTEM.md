@@ -10,6 +10,8 @@ The approved particle geometry provides origin, overview, movie, TV, games and q
 
 Phase 11F keeps the Overview and Origin hero compositions. Collection and Settings headings use dedicated copy and artwork tracks, stacked on phones; the artwork stays within its own track during transitions. Collection controls share a 44px baseline with a visible focus ring and wrap without compressing target sizes. Overview recents use portrait thumbnails rather than cropped ribbons; the media watchlist and manual game queues remain separate. The Settings motion preference uses a native checkbox styled as a switch, and restore review sits in a separate panel without altering confirmation.
 
+Game details carry the Memory Core typography into a feature sheet: a title with negative space, a framed portrait cover against the fading canonical backdrop, and quiet release, genre and platform facts. On phones the cover becomes a centered plate above a single reading column. Steam playtime spans the sheet; achievement progress has its own inscription, with unlock state and rarity kept readable in the achievement register. Perfect Games uses portrait artwork and an ivory serif verification label with a restrained crimson medal. Current and previously verified completions remain distinct, and the editable manual status is separate from the achievement record.
+
 ## Historical visual system — Image Gateway
 
 The owner approved Képkapu (Image Gateway) in Phase 4C.1. The [desktop](references/gateway-desktop.png) and [iPhone](references/gateway-iphone.png) concepts are the authoritative visual references, not screenshots of the shipped application. Their counts, titles and images illustrate layout; use real saved collection data and artwork in the product.
