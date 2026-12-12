@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Trophy } from "lucide-react";
 import { loadSteamCollection, saveSteamStatus } from "../../services/steam";
 import {
+  isCurrentAchievementSnapshot,
   steamStatuses,
   type SteamAchievementSummary,
   type SteamLibraryRow,
@@ -349,6 +350,7 @@ function SteamGame({
   closeDetail: () => void;
   onStatus: ((id: number, status: SteamStatus) => void) | undefined;
 }) {
+  const currentSnapshot = summary && isCurrentAchievementSnapshot(summary);
   const [status, setStatus] = useState(game.status);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
@@ -425,11 +427,17 @@ function SteamGame({
             : game.total_minutes.toLocaleString("en") + " min played"}
         </span>
         {summary?.completion_percent != null && (
-          <span>{summary.completion_percent}% achievements</span>
+          <span>
+            {summary.completion_percent}% achievements
+            {!currentSnapshot && " · Last verified"}
+          </span>
         )}
         {summary?.perfect_game === true && (
           <span className="steam-perfect">
-            <Trophy size={15} aria-hidden="true" /> Perfect Game
+            <Trophy size={15} aria-hidden="true" />
+            {currentSnapshot
+              ? "Verified Perfect Game"
+              : "Previously verified Perfect Game"}
           </span>
         )}
       </div>

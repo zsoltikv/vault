@@ -549,3 +549,7 @@ At the 11E checkpoint, owner review, physical iPhone and hosted acceptance remai
 The [local acceptance record](PHASE_11F.md) documents the Settings renderer handoff, collection layout and toolbar polish, Overview queues, Settings and backup presentation, and mocked visual checks at four viewports. The two-worker browser suite passed 83 tests, with one intentional Chromium-only context-loss skip on WebKit. The focused renderer case passed 10/10, with zero extra Settings draws after settlement.
 
 Owner review, physical iPhone Safari, installed PWA and hosted production acceptance remain pending. Phase 6.9 operational checks and Phase 12 security acceptance remain open; Phase 12 has not started.
+
+### Phase 12A — Final audit and targeted corrections
+
+See the [audit and verification record](PHASE_12A.md). No P0/P1 findings. Phase 12A.1 corrects retained Steam achievement labels and TV gallery artwork fallback only. Local readiness is conditional; all outstanding operational, production, physical-device and JWT acceptance checks remain open.

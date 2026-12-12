@@ -154,7 +154,9 @@ export function Dashboard({
             [
               "#perfect",
               typeof steam === "object" ? steam.perfect : null,
-              "Perfect Games",
+              typeof steam === "object" && steam.includesPreviouslyVerified
+                ? "Perfect Games (includes last verified)"
+                : "Perfect Games",
             ],
           ] as const
         ).map(([href, count, label]) => (

@@ -25,7 +25,11 @@ const movies = [
 ];
 const series = ["The Night Atlas", "North of Morning", "The Glass Coast"];
 
-async function mockArchive(context: BrowserContext, large = false) {
+async function mockArchive(
+  context: BrowserContext,
+  large = false,
+  retained = false,
+) {
   const filmTitles = large
     ? Array.from({ length: 264 }, (_, index) =>
         index === 263
@@ -112,13 +116,13 @@ async function mockArchive(context: BrowserContext, large = false) {
   };
   const achievement = {
     app_id: 11,
-    attempted_at: timestamp,
+    attempted_at: retained ? "2000-01-02T00:00:00Z" : timestamp,
     definitions_at: timestamp,
     progress_at: timestamp,
     availability: {
-      schema: "complete",
-      progress: "complete",
-      rarity: "complete",
+      schema: retained ? "failed" : "complete",
+      progress: retained ? "failed" : "complete",
+      rarity: retained ? "failed" : "complete",
     },
     achievement_total: 1,
     unlocked_count: 1,
@@ -348,6 +352,83 @@ async function signIn(page: Page, base = fixtureBase) {
   await page.goto(base + "?code=fixture-code");
 }
 
+test("retained Steam achievements keep their verified values and freshness labels", async ({
+  page,
+  context,
+}) => {
+  const unexpected = await mockArchive(context, false, true);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(fixtureBase);
+  await signIn(page);
+  const metric = page.getByRole("link", {
+    name: "1 Perfect Games (includes last verified)",
+  });
+  await metric.click();
+  for (const listName of ["Perfect Games", "Imported Steam games"]) {
+    const list = page.getByRole("list", { name: listName });
+    const row = list.getByRole("listitem").filter({ hasText: "Lunar Station" });
+    await expect(
+      row.getByText("100% achievements · Last verified"),
+    ).toBeVisible();
+    await expect(
+      row.getByText("Previously verified Perfect Game"),
+    ).toBeVisible();
+    await expect(row.getByRole("combobox")).toHaveValue("Playing");
+    if (listName === "Perfect Games") {
+      await row.getByRole("button", { name: /Lunar Station/ }).click();
+      await expect(page.getByRole("dialog")).toContainText(
+        "Last verified achievement progress: 1 / 1 (100%)",
+      );
+      await page.keyboard.press("Escape");
+      await page.getByRole("link", { name: "Steam Collection" }).click();
+    }
+  }
+  expect(unexpected).toEqual([]);
+});
+
+test("TV gallery uses a valid poster after backdrop failure and keeps the final placeholder", async ({
+  page,
+  context,
+}) => {
+  const unexpected = await mockArchive(context);
+  for (const path of [
+    "w780/fixture-12.webp",
+    "w780/fixture-1.webp",
+    "w500/fixture-10.webp",
+  ]) {
+    await context.route("https://image.tmdb.org/t/p/" + path, (route) =>
+      route.fulfill({ status: 404 }),
+    );
+  }
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(fixtureBase);
+  await signIn(page);
+  await page
+    .getByRole("navigation", { name: "Archive" })
+    .getByRole("link", { name: "TV Shows" })
+    .click();
+  const gallery = page.locator(".series-gallery");
+  const poster = gallery
+    .getByRole("button", { name: /The Night Atlas/ })
+    .locator("img");
+  await expect(poster).toHaveAttribute("src", /w500\/fixture-9\.webp$/);
+  await expect(poster).toHaveAttribute("alt", "The Night Atlas poster");
+  await expect
+    .poll(() =>
+      poster.evaluate((image: HTMLImageElement) => image.naturalWidth),
+    )
+    .toBeGreaterThan(0);
+  await expect(
+    gallery
+      .getByRole("button", { name: /North of Morning/ })
+      .locator(".poster-fallback"),
+  ).toBeVisible();
+  await expect(
+    gallery.getByRole("button", { name: /The Glass Coast/ }).locator("img"),
+  ).toHaveAttribute("alt", "The Glass Coast backdrop");
+  expect(unexpected).toEqual([]);
+});
+
 test("collection headings and toolbar controls fit at the layout breakpoints", async ({
   page,
   context,
@@ -541,6 +622,9 @@ test("safe mocked preview and visual capture", async ({
   await perfect.click();
   const perfectList = page.getByRole("list", { name: "Perfect Games" });
   await expect(perfectList.getByRole("listitem")).toHaveCount(1);
+  await expect(
+    perfectList.getByText("Verified Perfect Game", { exact: true }),
+  ).toBeVisible();
   if (polishCapture) await snap(page, "after-perfect");
   await perfectList.getByRole("button", { name: /Lunar Station/ }).click();
   const achievement = page.getByRole("dialog").getByText("First signal");

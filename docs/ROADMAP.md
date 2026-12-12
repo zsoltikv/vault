@@ -123,6 +123,8 @@ Preserve established application behavior, owner-only security, independent My C
 
 ### Phase 12 — Deferred security acceptance
 
+- **12A / 12A.1 — Local audit and regressions:** see the [audit and verification record](PHASE_12A.md). The two P2 corrections do not close production acceptance or authorize rollout.
+
 Complete the outstanding checks listed in the [security audit closure](SECURITY_AUDIT.md#phase-10b--executed-acceptance-and-deferred-checks), including actual expired-token rejection and controlled valid non-owner HTTP denial. Do not weaken production registration protection.
 
 Phase 6.9 usage review and post-automation manual synchronization acceptance remain separately tracked until verified.

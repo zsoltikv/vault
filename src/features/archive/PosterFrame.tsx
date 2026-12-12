@@ -10,6 +10,7 @@ export function PosterFrame({
   size = "w500",
   className = "",
   fallbackUrl = null,
+  fallbackPosterPath = null,
   backdrop = false,
 }: {
   path: string | null;
@@ -18,14 +19,18 @@ export function PosterFrame({
   size?: "w185" | "w500" | "w780";
   className?: string;
   fallbackUrl?: string | null;
+  fallbackPosterPath?: string | null;
   backdrop?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
-  const url = failed
+  const primaryUrl = failed
     ? null
     : kind === "game"
       ? gameImageUrl(path, "cover_big")
       : imageUrl(path, size);
+  const [posterFailed, setPosterFailed] = useState(false);
+  const url =
+    primaryUrl ?? (posterFailed ? null : imageUrl(fallbackPosterPath, "w500"));
   const [iconFailed, setIconFailed] = useState(false);
   if (!url && fallbackUrl && !iconFailed) {
     return (
@@ -55,12 +60,17 @@ export function PosterFrame({
 
   return (
     <img
+      key={url}
       src={url}
-      alt={`${title} ${backdrop ? "backdrop" : "poster"}`}
+      alt={`${title} ${backdrop && primaryUrl ? "backdrop" : "poster"}`}
+      data-artwork-role={backdrop && !primaryUrl ? "preview" : undefined}
       loading="lazy"
       decoding="async"
       className={className}
-      onError={() => setFailed(true)}
+      onError={() => {
+        if (primaryUrl) setFailed(true);
+        else setPosterFailed(true);
+      }}
     />
   );
 }

@@ -214,7 +214,12 @@ function fixture(seeded: { addedAt: string; details: GameDetails }[] = []) {
           "/rest/v1/steam_library",
           "/rest/v1/steam_achievement_summary",
         ].includes(pathname) &&
-        new URL(route.request().url()).searchParams.get("select") === "app_id"
+        [
+          "app_id",
+          "app_id,attempted_at,definitions_at,progress_at,availability",
+        ].includes(
+          new URL(route.request().url()).searchParams.get("select") ?? "",
+        )
       )
         return route.fulfill({ json: [] });
       throw new Error("Unexpected fixture request: " + pathname);

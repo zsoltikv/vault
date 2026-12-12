@@ -48,6 +48,15 @@ export type SteamAchievementSummary = AchievementObservation & {
   completion_percent: number | null;
   perfect_game: boolean | null;
 };
+export function isCurrentAchievementSnapshot(summary: AchievementObservation) {
+  return (
+    summary.availability.schema === "complete" &&
+    summary.availability.progress === "complete" &&
+    summary.progress_at === summary.attempted_at &&
+    summary.definitions_at === summary.attempted_at
+  );
+}
+
 export type SteamRows = {
   steam_profile: {
     display_name: string | null;

@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { client } from "./client";
 import type { Database } from "./database";
 import type { GameDetails } from "./igdb";
-import type { SteamStatus } from "./steamRows";
+import { isCurrentAchievementSnapshot, type SteamStatus } from "./steamRows";
 
 type Client = SupabaseClient<Database>;
 type PageResult<T> = { data: T[] | null; error: unknown };
@@ -48,7 +48,7 @@ export async function loadSteamOverview(signal: AbortSignal) {
     pages((start, end) =>
       db
         .from("steam_achievement_summary")
-        .select("app_id")
+        .select("app_id,attempted_at,definitions_at,progress_at,availability")
         .eq("perfect_game", true)
         .order("app_id")
         .range(start, end)
@@ -56,9 +56,12 @@ export async function loadSteamOverview(signal: AbortSignal) {
     ).catch(() => null),
   ]);
   const ids = new Set(library.map((row) => row.app_id));
+  const activePerfect = perfect?.filter((row) => ids.has(row.app_id));
   return {
     games: ids.size,
-    perfect: perfect?.filter((row) => ids.has(row.app_id)).length ?? null,
+    perfect: activePerfect?.length ?? null,
+    includesPreviouslyVerified:
+      activePerfect?.some((row) => !isCurrentAchievementSnapshot(row)) ?? false,
   };
 }
 

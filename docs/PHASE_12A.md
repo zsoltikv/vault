@@ -1,0 +1,15 @@
+# Phase 12A — Final source and security audit
+
+The audit reviewed `e627092..e9afd4b` on `creative/frontend-overhaul`, including owner authorization, private-data handling, release isolation, frontend flows, and Memory Core lifecycle. No P0/P1 findings. The empty-config build contained no prototype or fixture data; 67 targeted tests passed. The baseline frontend rebuilt locally. [Phase 11F](PHASE_11F.md) supplied the previous 125 unit, 83 browser and 10 focused renderer passes. Workflow #52 (run 48900255724) passed Verify and skipped Deploy according to owner evidence; the commit association was not independently confirmed.
+
+## Phase 12A.1 — Two P2 corrections
+
+- Steam and Perfect Games preserve verified values and classification. Retained snapshots are identified in rows and on the Overview aggregate when included. The [shared freshness predicate](../src/services/steamRows.ts) uses the same availability and observation timestamps as the detail view. Changes are limited to the [Steam reader](../src/services/steam.ts), [shelf](../src/features/steam/SteamCollection.tsx), [detail telemetry](../src/features/steam/SteamTelemetry.tsx), and [Overview](../src/features/archive/Dashboard.tsx).
+- The TV gallery tries a validated backdrop, then a validated poster, then the existing placeholder. [CollectionShelf](../src/features/archive/CollectionShelf.tsx), [PosterFrame](../src/features/archive/PosterFrame.tsx), and [SharedArtwork](../src/features/archive/SharedArtwork.tsx) preserve the landscape layout and identify the actual displayed artwork.
+- [Browser regressions](../tests/e2e/phase-11e.spec.ts) cover both corrections. The [game](../tests/e2e/game-management.spec.ts), [movie](../tests/e2e/movie-management.spec.ts), [owner-access](../tests/e2e/owner-access.spec.ts), [TMDB search](../tests/e2e/tmdb-search.spec.ts), and [TV](../tests/e2e/tv-management.spec.ts) fixtures recognize the new read projection without changing their assertions. [Progress](PROGRESS.md) and [roadmap](ROADMAP.md) track this audit and its open acceptance checks.
+
+## Release readiness
+
+Verification on Node 22.23.1: format check, lint, strict TypeScript and build, and diff whitespace check passed. Vitest: 125/125. Full Playwright suite with two workers: 87 passed, one intentional WebKit skip for Chromium-only forced WebGL context loss. Both new regressions passed in desktop Chromium and iPhone-profile WebKit. The unchanged Chromium renderer test passed the strict Settings settlement check with zero additional draws after resize and pointer input. Builds used empty production Supabase configuration; authenticated browser scenarios used synthetic fixtures.
+
+**Conditional pass.** Local correction does not constitute hosted acceptance. Keep Phase 6.9 operational acceptance, production backup and rollback preparation, hosted acceptance with owner data, physical iPhone Safari, installed PWA behavior, actual expired JWT denial, and controlled valid non-owner JWT denial open. No backend, infrastructure, deployment or scheduler changes. Phase 12B was not started.

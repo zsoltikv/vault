@@ -1,4 +1,5 @@
 import type { loadSteamTelemetry } from "../../services/steam";
+import { isCurrentAchievementSnapshot } from "../../services/steamRows";
 
 export function SteamTimestamp({ value }: { value: string | null }) {
   return value === null ? (
@@ -40,11 +41,7 @@ export function SteamTelemetry({ data }: { data: Telemetry }) {
     summary.unlocked_count !== null &&
     summary.achievement_total !== null &&
     summary.achievement_total > 0;
-  const currentCompletion =
-    availability?.schema === "complete" &&
-    availability.progress === "complete" &&
-    summary?.progress_at === summary?.attempted_at &&
-    summary?.definitions_at === summary?.attempted_at;
+  const currentCompletion = summary && isCurrentAchievementSnapshot(summary);
   return (
     <section className="steam-detail-section" aria-label="Achievements">
       <h3>Achievements</h3>

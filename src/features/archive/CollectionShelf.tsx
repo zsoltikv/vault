@@ -176,7 +176,10 @@ export function CollectionShelf({
             const meta = metadata.get(entry.id);
             const game = games.get(entry.id);
             const backdrop = kind === "tv" ? meta?.backdrop_path : null;
-            const path = backdrop ?? game?.cover ?? meta?.poster_path ?? null;
+            const path = backdrop || (game?.cover ?? meta?.poster_path ?? null);
+            const fallbackPoster = backdrop
+              ? (meta?.poster_path ?? null)
+              : null;
             const year = (game?.releasedAt ?? meta?.release_date)?.slice(0, 4);
             return (
               <button
@@ -190,12 +193,13 @@ export function CollectionShelf({
               >
                 <div className="media-tile-art" aria-hidden="true">
                   <PosterFrame
-                    key={path}
+                    key={JSON.stringify([path, fallbackPoster])}
                     path={path}
                     title={entry.title}
                     kind={kind}
                     size={backdrop ? "w780" : "w500"}
                     backdrop={!!backdrop}
+                    fallbackPosterPath={fallbackPoster}
                   />
                   <ArrowRight className="tile-arrow" size={17} />
                 </div>

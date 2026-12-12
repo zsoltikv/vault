@@ -15,7 +15,7 @@ export function captureArtwork(
   if (!image?.complete || !image.naturalWidth || !image.currentSrc) return null;
   const rect = (image.parentElement ?? image).getBoundingClientRect();
   if (!rect.width || !rect.height) return null;
-  const declaredRole = trigger.dataset.artworkRole;
+  const declaredRole = image.dataset.artworkRole ?? trigger.dataset.artworkRole;
   return {
     url: image.currentSrc,
     rect,
