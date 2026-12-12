@@ -1,17 +1,145 @@
-# VAULT
+<div align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/readme/hero-mobile.svg">
+    <img src="docs/readme/hero.svg" width="1040" alt="VAULT — The Living Archive. Everything leaves a trace. A folded sculpture of crimson and silver grains on black.">
+  </picture>
+</div>
 
-**Everything leaves a trace.** VAULT is a private, single-owner archive for film, television and games. Phase 11E applies The Memory Core to the application. See [Supabase setup](docs/SUPABASE_SETUP.md) before enabling real authentication.
+# VAULT — The Living Archive
+
+VAULT is a private, single-owner archive for films, television seasons and video games. Keep what you want to watch or play alongside what you already have, record your progress by hand, and let Steam bring in its own record of playtime and achievements.
+
+The archive is living because its records change as you return to them. The Memory Core gives that idea a visible form: the same field of grains folds differently from room to room, without drawing on any private data.
+
+**[Enter VAULT →](https://zsoltikv.github.io/vault/)** · The entrance is public. The hosted archive is restricted to its provisioned owner; there is no public registration.
+
+## The Memory Core
+
+![Desktop Overview with the live Memory Core beside archive counts and the Currently Watching rail](docs/readme/overview.webp)
+
+_Overview, desktop · Application capture from a local synthetic preview. All application images below use fictional fixture records, not production data._
+
+The Core is a generative sculpture made of folded ribbons of crimson and silver grains. A deterministic seed gives each particle a stable place in the field. Behind the owner gate, one shared WebGL canvas moves between sections and morphs the field into each room’s form. The public Origin has a separate, disposable renderer.
+
+Motion is optional. Reduced-motion preferences, a manual pause, or unavailable or lost WebGL give way to a composed still. The lazy-loaded renderer pauses offscreen, in hidden tabs and behind native dialogs. Particle counts, frame cadence and pixel ratio are bounded; Settings settles into a still and stops drawing. The banner above is a static study drawn from the same deterministic Origin geometry.
+
+<details>
+<summary>Origin · The public entrance</summary>
+
+![Signed-out desktop Origin with the VAULT wordmark, particle sculpture and owner sign-in](docs/readme/origin.webp)
+
+_Origin frames the owner sign-in without revealing any archive records._
+
+</details>
+
+## The shelves
+
+![Movies in Gallery view with portrait covers and a quiet crimson Memory Core](docs/readme/movies-gallery.webp)
+
+_Movies, desktop · Gallery view puts the artwork first._
+
+- **Movies & TV Shows.** Discover titles and retrieve artwork and metadata through TMDB. Keep a watchlist, record watched films and track television by season. Use **Gallery** for an artwork-led view or **Compact** to see more at once.
+- **My Collection.** Discover games through IGDB, then build and maintain a manual shelf. Wishlist, Backlog, Playing and Completed are owner choices, not conclusions drawn from telemetry.
+- **Steam Collection.** A separate Steam library holds imported games, playtime, recent activity and achievement progress where available. Server-side synchronization works in bounded, resumable batches even when the browser is closed. A title can appear in both games collections without sharing its status.
+- **Perfect Games.** A verified Perfect Game has all achievements unlocked against a complete, nonempty Steam achievement list. The archive distinguishes current observations from retained verified values: when a refresh cannot verify a source, the last verified record can remain visible and marked as retained. Missing data is not zero, and a Perfect Game does not set the manual status to Completed.
+
+<details>
+<summary>TV Shows · Compact view</summary>
+
+![TV Shows in Compact view with small landscape tiles and season progress](docs/readme/tv-compact.webp)
+
+</details>
+
+<details>
+<summary>Steam Collection · Library and Game Details</summary>
+
+![Steam Collection index showing fictional library entries and their separate statuses](docs/readme/steam-library.webp)
+
+_Library activity and achievements remain separate from the owner’s status._
+
+![Steam game detail sheet with cover art, metadata and platform playtime](docs/readme/steam-detail.webp)
+
+_Game Details brings artwork, catalog metadata, manual controls and provider observations into one reading surface._
+
+</details>
+
+### On iPhone
+
+<p align="center">
+  <img src="docs/readme/iphone-collection.webp" width="30%" alt="iPhone My Collection showing a manual game shelf and bottom navigation">
+  <img src="docs/readme/iphone-perfect.webp" width="30%" alt="iPhone Perfect Games showing a verified achievement completion">
+  <img src="docs/readme/iphone-settings.webp" width="30%" alt="iPhone Settings showing account, appearance and backup controls">
+</p>
+
+_My Collection, Perfect Games and Settings · Synthetic iPhone-profile captures, not physical-device or installed-mode screenshots._
+
+The phone layout has its own composition, with single-column reading and bottom navigation. VAULT can be added to the iPhone Home Screen and opened as an installed PWA. Installation caches public shell assets, not the archive; authentication and private data still need a connection.
+
+## Behind the archive
+
+- **Interface:** React, TypeScript, Vite, Tailwind CSS and WebGL
+- **Private data:** Supabase Auth and Edge Functions, PostgreSQL and row-level security
+- **Verification and delivery:** Vitest and Playwright in GitHub Actions; a validated main-branch build is eligible for GitHub Pages deployment
+
+```mermaid
+flowchart TB
+    Pages["GitHub Pages · public frontend"] --> Browser["Browser · React PWA"]
+    Browser <-->|OAuth PKCE flow and session| Auth["Supabase Auth"]
+    Auth <-->|GitHub OAuth| GitHub["GitHub"]
+    subgraph Backend["Supabase · private archive services"]
+        DB["PostgreSQL · owner RLS and RPCs"]
+        Edge["Owner-checked Edge Functions"]
+        Cron["Supabase Cron · independent of browser"]
+        Sync["Scheduled Steam Edge Function"]
+        Cron -->|Signed tick| Sync
+        Sync -->|Checkpoints and verified records| DB
+    end
+    Browser -->|Owner session| DB
+    Browser -->|Owner session| Edge
+    Edge --> DB
+    Edge --> Catalog["TMDB · IGDB"]
+    Edge --> Steam["Steam Web API"]
+    Sync -->|Bounded synchronization| Steam
+    Sync -->|Catalog matching| Catalog
+```
+
+[Architecture and trust boundaries](docs/ARCHITECTURE.md) · [Steam scheduler](docs/STEAM_SCHEDULER_ROLLOUT.md) · [Pages workflow](.github/workflows/pages.yml)
+
+### Private by design
+
+The public site serves code and artwork, not collection records. GitHub sign-in establishes a session; access also requires the server-side owner check. PostgreSQL row-level security and protected operations enforce that boundary independently of the interface. Privileged provider credentials stay in Supabase server secrets, never in the browser build.
+
+In **Settings → Backup & Restore**, the owner can download a versioned JSON snapshot and preview a restore before confirming. The database revalidates the restore and preserves existing conflicting values. The download is private and unencrypted; it does not include credentials or Steam telemetry and is not an infrastructure backup. See the [backup and restore contract](docs/BACKUP_RESTORE.md) and [security record](docs/SECURITY_AUDIT.md).
 
 ## Run locally
 
-Use Node 22.23.1 (see .nvmrc) and npm. No credentials or environment file are required.
+Use Node **22.23.1** ([.nvmrc](.nvmrc)) and npm. No credentials or environment file are needed to open the disconnected public shell.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open the printed local URL under /vault/. To verify a production build:
+Open the printed local URL under `/vault/`. To connect a real, explicitly provisioned owner environment, follow [Supabase setup](docs/SUPABASE_SETUP.md). Copy [.env.example](.env.example) to `.env.local` and set both `VITE_SUPABASE_URL` (the HTTPS project URL) and `VITE_SUPABASE_PUBLISHABLE_KEY` (the publishable key only). Leave both empty for the disconnected shell. Catalog providers have separate [TMDB](docs/TMDB_SETUP.md) and [IGDB](docs/IGDB_SETUP.md) setup.
+
+<details>
+<summary>Safe mocked owner preview</summary>
+
+After installing the locked packages and Chromium, start the Playwright Inspector from the repository root:
+
+```sh
+VITE_SUPABASE_URL= VITE_SUPABASE_PUBLISHABLE_KEY= VAULT_MOCK_PREVIEW=1 PWDEBUG=1 \
+  npm run test:e2e -- --project desktop --workers 1 \
+  --output=test-results/e2e --grep "safe mocked preview"
+```
+
+If this checkout has the Phase 11E browser cache, first run `export PLAYWRIGHT_BROWSERS_PATH="$PWD/node_modules/.cache/vault-browsers"`. Otherwise, install Chromium with `npx --no-install playwright install chromium` only if the browser is missing.
+
+In the Inspector, select **Resume** to reach the authenticated Overview and its scripted pause. Explore only in that controlled window: the fixture intercepts Auth, archive, catalog, telemetry and artwork requests, and blocks unexpected external requests. The preview is read-only except for simulated sign-in and sign-out. Do not copy the fixture URL to a separate browser; it lacks the interceptors. Close the Inspector and stop the command with Ctrl+C when finished. No environment file or real account is needed.
+
+</details>
+
+### Verify and build
 
 ```sh
 npm run format:check
@@ -22,28 +150,12 @@ npx playwright install --with-deps chromium webkit
 npm run test:e2e
 ```
 
-On Linux the Playwright system dependencies may require administrator access or a supported Ubuntu environment. Use npm run preview to inspect dist locally.
+The build includes strict typechecking. Use `npm run preview` to inspect `dist` locally. On Linux, Playwright system dependencies may require administrator access or a supported Ubuntu environment. For Pages setup, select **GitHub Actions** as the publishing source; the static app uses hash navigation under `/vault/`.
 
-### Safe mocked owner preview
+Local synthetic tests do not establish hosted authorization, live provider behavior or physical iPhone and installed PWA acceptance. See the [Phase 12A record](docs/PHASE_12A.md) for what was verified and what remains open.
 
-After installing the locked packages and Chromium, start the Playwright Inspector from the repository root:
+[Product contract](docs/PROJECT_SPEC.md) · [Design system](docs/DESIGN_SYSTEM.md) · [Roadmap](docs/ROADMAP.md) · [Progress](docs/PROGRESS.md) · [Contributor guide](AGENTS.md)
 
-```sh
-VITE_SUPABASE_URL= VITE_SUPABASE_PUBLISHABLE_KEY= VAULT_MOCK_PREVIEW=1 PWDEBUG=1 \
-  npm run test:e2e -- --project desktop --workers 1 \
-  --output=test-results/e2e --grep "safe mocked preview"
-```
+---
 
-If this checkout already has the Phase 11E browser cache, reuse it by running `export PLAYWRIGHT_BROWSERS_PATH="$PWD/node_modules/.cache/vault-browsers"` before the command. Otherwise, install Chromium with `npx --no-install playwright install chromium` only if Playwright's browser is missing.
-
-In the Inspector, select **Resume** to reach the authenticated Overview and its scripted pause. Explore in that controlled browser window; the fixture intercepts Auth, archive, catalog, telemetry and artwork requests, and blocks unexpected external requests. The preview is read-only except for simulated sign-in and sign-out. Do not copy the fixture URL to a separate browser to preview the owner view: it lacks the interceptors. Close the Inspector and stop the command with Ctrl+C when finished. No environment file or real account is needed.
-
-## Publish
-
-In GitHub Settings → Pages, select GitHub Actions. The workflow validates pull requests and main, and publishes only a validated main artifact. Expected project URL: https://zsoltikv.github.io/vault/. Do not include private data in the public build. Private screens use fragment navigation; GitHub Pages does not provide arbitrary route rewrites.
-
-## Project guide
-
-[Requirements](docs/PROJECT_SPEC.md) · [Architecture](docs/ARCHITECTURE.md) · [Design](docs/DESIGN_SYSTEM.md) · [Roadmap](docs/ROADMAP.md) · [Progress](docs/PROGRESS.md) · [Contributor instructions](AGENTS.md)
-
-[TMDB backend setup and verification](docs/TMDB_SETUP.md) is optional and separate from the Pages deployment. The current UI does not require the catalog backend.
+**Everything leaves a trace.**
