@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="756" viewBox="0 0 700 756" role="img" aria-labelledby="title description">
+  <title id="title">VAULT architecture and trust boundaries</title>
+  <desc id="description">GitHub Pages serves the browser. The browser signs in with GitHub through Supabase Auth using PKCE. Owner requests reach PostgreSQL and Edge Functions. Supabase Cron separately sends signed ticks to the scheduled Steam function. Server functions call providers and PostgreSQL stores the private records.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+      <path d="M1 1L6 3.5L1 6" fill="none" stroke="#A0A0A5" stroke-width="1.25"/>
+    </marker>
+    <marker id="signed" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M1 1L6 3.5L1 6" fill="none" stroke="#D21335" stroke-width="1.5"/>
+    </marker>
+  </defs>
+
+  <rect width="700" height="756" fill="#050505"/>
+  <rect x="30" y="306" width="640" height="304" fill="#101012" stroke="#28282C"/>
+  <path d="M30 62H670" stroke="#28282C"/>
+  <path d="M30 62H72M30 306H72" stroke="#D21335" stroke-width="2"/>
+
+  <g fill="#A0A0A5" font-family="monospace" font-size="17" letter-spacing="1.5">
+    <text x="30" y="43">VAULT / TRUST BOUNDARIES</text>
+    <text x="30" y="88">PUBLIC DELIVERY</text>
+    <text x="385" y="88">IDENTITY</text>
+    <text x="52" y="336">SUPABASE / PRIVATE ARCHIVE</text>
+    <text x="350" y="654" text-anchor="middle">EXTERNAL PROVIDERS</text>
+  </g>
+
+  <g fill="#101012" stroke="#28282C">
+    <rect x="30" y="103" width="285" height="56"/>
+    <rect x="385" y="103" width="285" height="56"/>
+    <rect x="30" y="192" width="285" height="67"/>
+    <rect x="385" y="192" width="285" height="67"/>
+    <rect x="53" y="439" width="260" height="61"/>
+    <rect x="387" y="362" width="260" height="45"/>
+    <rect x="387" y="439" width="260" height="61"/>
+    <rect x="178" y="539" width="344" height="54"/>
+    <rect x="30" y="670" width="285" height="56"/>
+    <rect x="385" y="670" width="285" height="56"/>
+  </g>
+
+  <g fill="none" stroke="#A0A0A5" stroke-width="1.25" marker-end="url(#arrow)">
+    <path d="M173 159V190"/>
+    <path d="M173 259V283H41V394H173V438"/>
+    <path d="M173 394H350V538"/>
+    <path d="M239 500V527H264V538"/>
+    <path d="M466 500V527H435V538"/>
+    <path d="M111 500V669"/>
+    <path d="M587 500V669"/>
+  </g>
+  <g fill="none" stroke="#A0A0A5" stroke-width="1.25" marker-start="url(#arrow)" marker-end="url(#arrow)">
+    <path d="M317 224H383"/>
+    <path d="M527 190V161"/>
+  </g>
+  <path d="M517 407V438" fill="none" stroke="#D21335" stroke-width="1.5" marker-end="url(#signed)"/>
+
+  <g fill="#F0EDE7" font-family="Georgia, Times New Roman, serif" font-size="25" text-anchor="middle">
+    <text x="173" y="138">GitHub Pages</text>
+    <text x="527" y="138">GitHub OAuth</text>
+    <text x="173" y="221">Browser · React PWA</text>
+    <text x="527" y="221">Supabase Auth</text>
+    <text x="183" y="465">Edge Functions</text>
+    <text x="517" y="392">Supabase Cron</text>
+    <text x="517" y="465">Scheduled Steam Edge</text>
+    <text x="350" y="563">PostgreSQL</text>
+    <text x="173" y="705">TMDB · IGDB · Steam</text>
+    <text x="527" y="705">Steam · IGDB</text>
+  </g>
+  <g fill="#A0A0A5" font-family="system-ui, sans-serif" font-size="17" text-anchor="middle">
+    <text x="173" y="244">Public shell</text>
+    <text x="527" y="244">PKCE session</text>
+    <text x="183" y="484">Owner-checked requests</text>
+    <text x="517" y="484">Bounded background batches</text>
+    <text x="350" y="583">Owner RLS · protected RPCs</text>
+  </g>
+  <g fill="#F0EDE7" font-family="system-ui, sans-serif" font-size="17">
+    <text x="187" y="377">Owner session</text>
+    <text x="530" y="429">Signed tick</text>
+  </g>
+</svg>

@@ -559,3 +559,13 @@ See the [audit and verification record](PHASE_12A.md). No P0/P1 findings. Phase 
 The [game presentation refinement](DESIGN_SYSTEM.md#phase-11e--the-memory-core) applies to IGDB search, My Collection and Steam details, and gives Perfect Games a distinct portrait index. Steam synchronization remains available beneath the Perfect Games index. Existing providers, data, manual statuses, verification rules and detail navigation are unchanged.
 
 Local formatting, lint, strict typecheck, production build and 125 Vitest cases passed. The full browser run passed 85 cases (one intentional WebKit skip); two iPhone navigation cases failed during that run and passed in the final 12-case focused rerun on desktop Chromium and iPhone-profile WebKit. Visual review uses synthetic fixtures and does not constitute CI, physical-device, hosted or live-provider acceptance.
+
+### Phase 12H — Final owner acceptance
+
+The owner approved the final design, functionality, iPhone Safari, installed PWA and Signature README.
+
+Automatic Steam synchronization was verified. Manual Steam synchronization and real expired/non-owner JWT HTTP checks were explicitly deferred by the owner and are not release blockers. They are not recorded as passed.
+
+Feature development is complete. Final delivery remains subject to successful CI and deployment.
+
+Everything leaves a trace.
