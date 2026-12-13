@@ -383,3 +383,23 @@ it("shows completed sweep history without claiming complete provider data", asyn
   expect(html).toContain("Unavailable");
   expect(html).not.toContain("Last successful achievement sync");
 });
+
+it("sorts Steam titles naturally without changing their displayed spelling", async () => {
+  const { db } = fixture();
+  const data = await loadSteamCollection(signal(), db);
+  data.library = [
+    game(10, { title: "Resident Evil 10", total_minutes: 20 }),
+    game(3, { title: "RESIDENT EVIL 3" }),
+    game(2, { title: "resident evil 2" }),
+    game(4, { title: "Resident Evil 4" }),
+  ];
+  expect(
+    steamShelf(data, "", "All", "Title").map(({ title }) => title),
+  ).toEqual([
+    "resident evil 2",
+    "RESIDENT EVIL 3",
+    "Resident Evil 4",
+    "Resident Evil 10",
+  ]);
+  expect(steamShelf(data, "", "All", "Playtime")[0]?.app_id).toBe(10);
+});

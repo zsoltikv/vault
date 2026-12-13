@@ -1,3 +1,4 @@
+import { useCollectionEntrance } from "../archive/useCollectionEntrance";
 import {
   formatAchievementPercent,
   formatDuration,
@@ -176,6 +177,11 @@ export function SteamLibrary({
     selected !== undefined && !matches.includes(selected);
   const visible = selectedFiltered ? [...matches, selected] : matches;
   const focusSearch = useRef(false);
+  const results = useRef<HTMLUListElement>(null);
+  useCollectionEntrance(
+    results,
+    JSON.stringify([sort, matches.map(({ app_id }) => app_id)]),
+  );
 
   useEffect(() => {
     if (detailId === null && focusSearch.current) {
@@ -292,7 +298,9 @@ export function SteamLibrary({
               }}
             >
               {steamSorts.map((value) => (
-                <option key={value}>{value}</option>
+                <option key={value} value={value}>
+                  {value === "Title" ? "Title (A–Z)" : value}
+                </option>
               ))}
             </select>
           </label>
@@ -318,6 +326,8 @@ export function SteamLibrary({
       {visible.length > 0 && (
         <ul
           className={perfectOnly ? "steam-index perfect-index" : "steam-index"}
+          data-collection-results
+          ref={results}
           aria-label={perfectOnly ? "Perfect Games" : "Imported Steam games"}
         >
           {visible.map((game) => {

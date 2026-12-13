@@ -90,7 +90,7 @@ export function Archive({
   );
   const [page, setPage] = useState<Page>(route),
     [density, setDensity] = useState<ArchiveDensity>("gallery"),
-    [sort, setSort] = useState("Recent"),
+    [sort, setSort] = useState("Title"),
     [search, setSearch] = useState(false),
     [searchCategory, setSearchCategory] = useState<SearchCategory>("all"),
     [searchSession, setSearchSession] = useState(0),
@@ -273,7 +273,10 @@ export function Archive({
   const collection =
     page === "movie" || page === "tv" || page === "game" ? page : null;
   return (
-    <div className="workspace vault-layout">
+    <div
+      className="workspace vault-layout"
+      data-collection-motion={paused ? "paused" : undefined}
+    >
       <a
         href="#content"
         className="skip"

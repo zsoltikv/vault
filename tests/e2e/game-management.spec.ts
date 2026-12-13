@@ -344,7 +344,7 @@ test("adds one manual copy, restores it after reload and fresh sign-in, and mana
   await expect(gameCard(page)).toBeFocused();
   await page.getByRole("link", { name: "Movies", exact: true }).click();
   await gamesNav(page).click();
-  await expect(gameCard(page)).toContainText("PlayStation Completed");
+  await expect(gameCard(page)).toHaveAccessibleName(/PlayStation Completed/);
   const platformFilter = page.getByLabel("Filter by platform");
   await platformFilter.selectOption("xbox");
   await expect(gameCard(page)).toHaveCount(0);
@@ -375,7 +375,7 @@ test("adds one manual copy, restores it after reload and fresh sign-in, and mana
       fresh.getByRole("heading", { name: "Digital memories.", exact: true }),
     ).toBeVisible();
     await expect(gameCard(fresh)).toHaveCount(1);
-    await expect(gameCard(fresh)).toContainText("PlayStation Completed");
+    await expect(gameCard(fresh)).toHaveAccessibleName(/PlayStation Completed/);
     expect(state.sessions).toBe(2);
   } finally {
     await freshContext.close();
@@ -570,10 +570,11 @@ test("projects only manual games into dashboard queues and preserves keyboard de
     "Wishlist: 1 · Playing: 1 · Completed: 0",
   );
   await expect(playing).toContainText(game.title);
-  await expect(wishlist).toContainText("Xbox");
-  await expect(playing).toContainText("PlayStation");
+  await expect(wishlist.getByRole("img", { name: "Xbox" })).toBeVisible();
+  await expect(playing.getByRole("img", { name: "PlayStation" })).toBeVisible();
 
   if (info.project.name === "desktop") {
+    const viewport = page.viewportSize()!;
     for (const [width, height] of [
       [1440, 900],
       [390, 844],
@@ -587,9 +588,35 @@ test("projects only manual games into dashboard queues and preserves keyboard de
         fullPage: true,
       });
     }
+    await page.setViewportSize(viewport);
   }
 
   await gamesNav(page).click();
+  const density = page.getByLabel("Collection view");
+  for (const view of ["gallery", "compact"]) {
+    await density.selectOption(view);
+    for (const [platformName, status] of [
+      ["Xbox", "Wishlist"],
+      ["PlayStation", "Playing"],
+    ] as const) {
+      const logo = gameCard(page).getByRole("img", {
+        name: platformName,
+        exact: true,
+      });
+      await expect(logo).toBeVisible();
+      await expect(logo.locator("..")).toHaveText(status);
+      await expect
+        .poll(() =>
+          logo.evaluate((image) => (image as HTMLImageElement).naturalWidth),
+        )
+        .toBeGreaterThan(0);
+    }
+    await page.screenshot({
+      path: info.outputPath("dual-console-" + view + ".png"),
+      animations: "disabled",
+      fullPage: true,
+    });
+  }
   const filters = page.getByRole("combobox", { name: "Filter by status" });
   for (const status of ["Wishlist", "Completed", "Playing", "All"]) {
     await filters.selectOption(status);
@@ -603,6 +630,15 @@ test("projects only manual games into dashboard queues and preserves keyboard de
   await filters.selectOption("Playing");
   await gameCard(page).press("Enter");
   await expect(page.getByText(game.overview!)).toBeVisible();
+  const detail = page.getByRole("dialog");
+  await expect(
+    detail.getByRole("img", { name: "Xbox", exact: true }),
+  ).toBeVisible();
+  await expect(
+    detail.getByRole("img", { name: "PlayStation", exact: true }),
+  ).toBeVisible();
+  await expect(xbox(page)).toHaveValue("Wishlist");
+  await expect(playstation(page)).toHaveValue("Playing");
   await page.keyboard.press("Escape");
   await expect(gameCard(page)).toBeFocused();
   await expect(filters).toHaveValue("Playing");
@@ -623,14 +659,19 @@ test("sorts Xbox / PlayStation using saved release metadata and restores recent 
   const { connect, state } = fixture([
     {
       addedAt: "2026-03-01T00:00:00Z",
-      details: { ...game, id: 721, title: "Zulu fixture", releasedAt: null },
+      details: {
+        ...game,
+        id: 721,
+        title: "Resident Evil 10",
+        releasedAt: null,
+      },
     },
     {
       addedAt: "2026-02-01T00:00:00Z",
       details: {
         ...game,
         id: 722,
-        title: "Alpha fixture",
+        title: "resident evil 2",
         releasedAt: "2000-01-01",
       },
     },
@@ -639,7 +680,7 @@ test("sorts Xbox / PlayStation using saved release metadata and restores recent 
       details: {
         ...game,
         id: 723,
-        title: "Bravo fixture",
+        title: "RESIDENT EVIL 3",
         releasedAt: "2010-01-01",
       },
     },
@@ -650,28 +691,23 @@ test("sorts Xbox / PlayStation using saved release metadata and restores recent 
   await gamesNav(page).click();
   const titles = page.locator(".media-grid .media-tile strong");
   const sort = page.getByRole("combobox", { name: "Sort titles" });
+  await expect(sort).toHaveValue("Title");
   await expect(titles).toHaveText([
-    "Zulu fixture",
-    "Alpha fixture",
-    "Bravo fixture",
-  ]);
-  await sort.selectOption("Title");
-  await expect(titles).toHaveText([
-    "Alpha fixture",
-    "Bravo fixture",
-    "Zulu fixture",
+    "resident evil 2",
+    "RESIDENT EVIL 3",
+    "Resident Evil 10",
   ]);
   await sort.selectOption("Release date");
   await expect(titles).toHaveText([
-    "Bravo fixture",
-    "Alpha fixture",
-    "Zulu fixture",
+    "RESIDENT EVIL 3",
+    "resident evil 2",
+    "Resident Evil 10",
   ]);
   await sort.selectOption("Recent");
   await expect(titles).toHaveText([
-    "Zulu fixture",
-    "Alpha fixture",
-    "Bravo fixture",
+    "Resident Evil 10",
+    "resident evil 2",
+    "RESIDENT EVIL 3",
   ]);
   expect(state.catalogReads).toBe(0);
 });

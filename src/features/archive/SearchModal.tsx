@@ -1,3 +1,4 @@
+import { ConsolePlatformMark } from "./ConsolePlatformMark";
 import { personalPlatforms } from "../../services/consoleArchive";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Film, Gamepad2, TvMinimal, Search, X } from "lucide-react";
@@ -449,6 +450,7 @@ export function SearchModal({
               <div className="media-grid">
                 {localMatches.map((e) => {
                   const Icon = kindIcons[e.kind];
+                  const memberships = personalPlatforms(e);
                   return (
                     <button
                       key={e.id}
@@ -461,13 +463,19 @@ export function SearchModal({
                     >
                       <Icon size={18} aria-hidden="true" />
                       <strong>{e.title}</strong>
-                      <span>
-                        {e.kind === "game"
-                          ? personalPlatforms(e)
-                              .map(({ label }) => label)
-                              .join(" / ") || "Platform not assigned"
-                          : e.status}
-                      </span>
+                      {e.kind === "game" ? (
+                        <span className="console-records">
+                          {memberships.length
+                            ? memberships.map(({ id, status }) => (
+                                <span key={id} className="console-record">
+                                  <ConsolePlatformMark platform={id} /> {status}
+                                </span>
+                              ))
+                            : "Platform not assigned"}
+                        </span>
+                      ) : (
+                        <span>{e.status}</span>
+                      )}
                     </button>
                   );
                 })}

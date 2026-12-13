@@ -1,3 +1,4 @@
+import { compareCollectionTitles } from "./collectionTitle";
 import type { GameDetails } from "../../services/igdb";
 import type { Entry } from "../../services/database";
 import type { TmdbMetadataRow } from "../../services/collection";
@@ -32,7 +33,8 @@ export function sortManualGames(
   metadata: ReadonlyMap<string, GameDetails | undefined>,
 ) {
   // Stable sorts keep the query's added_at / entry ID order for ties.
-  if (sort === "Title") entries.sort((a, b) => a.title.localeCompare(b.title));
+  if (sort === "Title")
+    entries.sort((a, b) => compareCollectionTitles(a.title, b.title));
   if (sort === "Release date") {
     entries.sort((a, b) =>
       (metadata.get(b.id)?.releasedAt ?? "").localeCompare(

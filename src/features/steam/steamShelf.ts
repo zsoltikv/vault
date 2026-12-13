@@ -1,3 +1,4 @@
+import { compareCollectionTitles } from "../archive/collectionTitle";
 import type { loadSteamCollection } from "../../services/steam";
 import type { SteamLibraryRow, SteamStatus } from "../../services/steamRows";
 
@@ -79,7 +80,7 @@ export function steamShelf(
       }
       return (
         order ||
-        sortTitle(a).localeCompare(sortTitle(b), "en") ||
+        compareCollectionTitles(title(a), title(b)) ||
         a.app_id - b.app_id
       );
     });

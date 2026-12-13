@@ -515,6 +515,8 @@ test("archive density, full-archive filtering and keyboard-ready batches", async
   const tiles = page.locator(".gallery-grid .media-tile");
   const density = page.getByRole("combobox", { name: "Collection view" });
   await expect(tiles).toHaveCount(48);
+  await expect(tiles.first()).toHaveCSS("animation-name", "none");
+  await expect(tiles.first()).toContainText("Archive film 001");
   await expect(density).toHaveValue("gallery");
   await density.selectOption("compact");
   await page.getByRole("button", { name: "Show more titles" }).press("Enter");
@@ -547,6 +549,98 @@ test("archive density, full-archive filtering and keyboard-ready batches", async
   ).toBeFocused();
   await page.reload();
   await expect(density).toHaveValue("gallery");
+  expect(unexpected).toEqual([]);
+});
+
+test("collection entrances preserve controls and animate only new batch items", async ({
+  page,
+  context,
+}) => {
+  const unexpected = await mockArchive(context, true, false, true);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto(fixtureBase);
+  await signIn(page);
+  const navigation = page.getByRole("navigation", { name: "Archive" });
+  await navigation.getByRole("link", { name: "Movies" }).click();
+  const tiles = page.locator("[data-collection-results] .media-tile");
+  const search = page.getByRole("searchbox", { name: "Filter titles" });
+  const sort = page.getByRole("combobox", { name: "Sort titles" });
+  await expect(sort).toHaveValue("Title");
+  await expect(tiles.first()).toHaveCSS("animation-duration", "0.28s");
+  const entrance = () =>
+    tiles.first().evaluate((tile) => getComputedStyle(tile).animationName);
+  const initial = await entrance();
+  await sort.selectOption("Recent");
+  expect(await entrance()).not.toBe(initial);
+  const sorted = await entrance();
+  await page.getByLabel("Collection view").selectOption("compact");
+  expect(await entrance()).not.toBe(sorted);
+
+  await tiles.first().evaluate(async (tile) => {
+    await Promise.all(
+      tile.getAnimations().map((animation) => animation.finished),
+    );
+    tile.setAttribute("data-existing-tile", "");
+    tile.addEventListener("animationstart", () =>
+      tile.setAttribute("data-replayed", ""),
+    );
+    tile.parentElement?.addEventListener("animationstart", (event) => {
+      if (event.target instanceof HTMLElement) {
+        event.target.setAttribute("data-entered", "");
+      }
+    });
+  });
+  await page.getByRole("button", { name: "Show more titles" }).click();
+  await expect(tiles).toHaveCount(96);
+  await expect(tiles.nth(48)).toHaveAttribute("data-entered", "");
+  await expect(tiles.nth(48)).toBeFocused();
+  await expect(tiles.first()).toHaveAttribute("data-existing-tile", "");
+  await expect(tiles.first()).not.toHaveAttribute("data-replayed");
+
+  await search.fill("missing art");
+  await search.press("End");
+  await search.pressSequentially("work");
+  await expect(search).toBeFocused();
+  await expect(tiles).toHaveCount(1);
+  await search.fill("no synthetic title matches this");
+  await expect(tiles).toHaveCount(0);
+  await expect(page.getByText("No titles in this view.")).toBeVisible();
+  await search.fill("missing artwork");
+  await tiles.first().click();
+  await page.keyboard.press("Escape");
+  await expect(tiles.first()).toBeFocused();
+  await expect(search).toHaveValue("missing artwork");
+
+  await navigation.getByRole("link", { name: "TV Shows" }).click();
+  await expect(sort).toHaveValue("Recent");
+  await expect(tiles.first()).toHaveCSS("animation-duration", "0.28s");
+  await navigation.getByRole("link", { name: "Games", exact: true }).click();
+  const consoleFilter = page.getByRole("combobox", {
+    name: "Filter by platform",
+  });
+  await consoleFilter.selectOption("xbox");
+  await page
+    .getByRole("combobox", { name: "Filter by status" })
+    .selectOption("Playing");
+  await expect(tiles).toHaveCount(0);
+  await consoleFilter.selectOption("playstation");
+  await expect(tiles.first()).toHaveCSS("animation-duration", "0.28s");
+
+  for (const name of ["Steam Collection", "Perfect Games"]) {
+    await page.getByRole("link", { name, exact: true }).click();
+    await expect(page.getByRole("combobox", { name: "Sort by" })).toHaveValue(
+      "Title",
+    );
+    const row = page.locator("[data-collection-results] .steam-row").first();
+    await expect(row).toHaveCSS("animation-duration", "0.28s");
+  }
+
+  await navigation.getByRole("link", { name: "Settings" }).click();
+  await page
+    .getByRole("checkbox", { name: "Animate the Memory Core" })
+    .uncheck();
+  await navigation.getByRole("link", { name: "Movies" }).click();
+  await expect(tiles.first()).toHaveCSS("animation-name", "none");
   expect(unexpected).toEqual([]);
 });
 
@@ -687,8 +781,10 @@ test("safe mocked preview and visual capture", async ({
   ).toHaveCount(2);
   await snap(page, "after-steam");
   await page.getByRole("link", { name: "Xbox / PlayStation" }).click();
-  await expect(page.locator(".gallery-grid")).toContainText(
-    consoleCapture ? "Xbox Completed" : "Platform not assigned",
+  await expect(
+    page.locator(".gallery-grid .media-tile").first(),
+  ).toHaveAccessibleName(
+    consoleCapture ? /Xbox Completed/ : /Platform not assigned/,
   );
   await snap(page, "after-manual");
   if (capture || polishCapture || consoleCapture) {

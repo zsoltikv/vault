@@ -1,3 +1,4 @@
+import { ConsolePlatformMark } from "./ConsolePlatformMark";
 import { MemoryCore } from "../memory-core/MemoryCore";
 import { useEffect, useState } from "react";
 import { loadSteamOverview } from "../../services/steam";
@@ -90,6 +91,9 @@ export function Dashboard({
     const game = gamesByEntry.get(entry.id);
     const path = game?.cover ?? record?.poster_path ?? null;
     const year = (game?.releasedAt ?? record?.release_date)?.slice(0, 4);
+    const memberships = personalPlatforms(entry).filter(
+      (record) => record.status === status,
+    );
     return (
       <button
         key={entry.id}
@@ -114,14 +118,15 @@ export function Dashboard({
             <span className="sr-only"> {entry.status}</span>
           )}
           {entry.kind === "game" && (
-            <small className="editorial-year">
-              {" "}
-              ·{" "}
-              {personalPlatforms(entry)
-                .filter((record) => record.status === status)
-                .map(({ label }) => label)
-                .join(" / ") || "Platform not assigned"}
-            </small>
+            <span className="console-records editorial-year">
+              {memberships.length
+                ? memberships.map(({ id, status }) => (
+                    <span key={id} className="console-record">
+                      <ConsolePlatformMark platform={id} /> {status}
+                    </span>
+                  ))
+                : "Platform not assigned"}
+            </span>
           )}
           {year && <small className="editorial-year"> · {year}</small>}
         </span>

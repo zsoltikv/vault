@@ -1,3 +1,4 @@
+import { ConsolePlatformMark } from "./ConsolePlatformMark";
 import {
   consoles,
   gameStatuses,
@@ -18,7 +19,7 @@ export function ConsolePlatformFields({
       <legend>Personal platforms</legend>
       {consoles.map(({ id, label, slot }) => (
         <label key={id} data-assigned={value[slot] !== null}>
-          <span>{label}</span>
+          <ConsolePlatformMark platform={id} />
           <select
             aria-label={label + " status"}
             value={value[slot] ?? ""}

@@ -13,6 +13,9 @@ import { gameImageUrl } from "../../services/igdb";
 import type { GameDetails } from "../../services/igdb";
 import { MemoryCore } from "../memory-core/MemoryCore";
 import { GameCollections } from "../steam/GameCollections";
+import { ConsolePlatformMark } from "./ConsolePlatformMark";
+import { compareCollectionTitles } from "./collectionTitle";
+import { useCollectionEntrance } from "./useCollectionEntrance";
 import { PosterFrame } from "./PosterFrame";
 import { TmdbAttribution } from "./TmdbAttribution";
 import { sortManualGames } from "./dashboard";
@@ -86,7 +89,12 @@ export function CollectionShelf({
   );
   if (kind === "game") sortManualGames(matches, chosenSort, games);
   else if (chosenSort === "Title")
-    matches.sort((a, b) => a.title.localeCompare(b.title));
+    matches.sort((a, b) => compareCollectionTitles(a.title, b.title));
+
+  useCollectionEntrance(
+    grid,
+    JSON.stringify([chosenSort, density, matches.map(({ id }) => id)]),
+  );
 
   useLayoutEffect(() => {
     const index = firstRevealed.current;
@@ -169,7 +177,7 @@ export function CollectionShelf({
           }}
         >
           <option>Recent</option>
-          <option>Title</option>
+          <option value="Title">Title (A–Z)</option>
           {kind === "game" && <option>Release date</option>}
         </select>
         <select
@@ -205,6 +213,7 @@ export function CollectionShelf({
         <div
           className={`media-grid gallery-grid ${kind === "tv" ? "series-gallery" : kind === "game" ? "console-gallery" : ""}`}
           data-density={density}
+          data-collection-results
           ref={grid}
         >
           {matches.slice(0, limit).map((entry) => {
@@ -248,9 +257,9 @@ export function CollectionShelf({
                       {year && <span>{year}</span>}
                       {personal.length ? (
                         <span className="console-records">
-                          {personal.map(({ id, label, status }) => (
-                            <span key={id}>
-                              <b>{label}</b> {status}
+                          {personal.map(({ id, status }) => (
+                            <span key={id} className="console-record">
+                              <ConsolePlatformMark platform={id} /> {status}
                             </span>
                           ))}
                         </span>
