@@ -1,11 +1,12 @@
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import { client } from "./client";
 import {
-  addManualGame,
+  addConsoleGame,
   removeManualGame,
-  updateManualGame,
+  updateConsoleGame,
   type GameEntry,
 } from "./collection";
+import type { ConsoleMembership } from "./consoleArchive";
 import type {
   GameDetails,
   GameSearchPage,
@@ -81,7 +82,7 @@ export async function savedGameMetadata(id: number, signal?: AbortSignal) {
   return data;
 }
 
-export async function addGame(id: number, status: GameEntry["status"]) {
+export async function addGame(id: number, platforms: ConsoleMembership) {
   if (!client) throw new IgdbError(503);
   // Only the owner-authorized Edge Function can create missing catalog data.
   // Commit metadata first: a failed add can leave reusable metadata, never an
@@ -89,12 +90,15 @@ export async function addGame(id: number, status: GameEntry["status"]) {
   const saved = await savedGameMetadata(id);
   const game = saved?.metadata ?? (await refreshGameMetadata(id));
   if (game.id !== id) throw new IgdbError(502);
-  return addManualGame(client, game, status);
+  return addConsoleGame(client, game, platforms);
 }
 
-export async function setGameStatus(id: string, status: GameEntry["status"]) {
+export async function setConsoleMembership(
+  entry: GameEntry,
+  platforms: ConsoleMembership,
+) {
   if (!client) throw new IgdbError(503);
-  return updateManualGame(client, id, status);
+  return updateConsoleGame(client, entry, platforms);
 }
 
 export async function removeGame(id: string) {

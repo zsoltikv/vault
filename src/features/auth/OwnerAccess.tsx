@@ -91,7 +91,7 @@ export function OwnerAccess() {
       setView(result);
     }
     if (requireOwner && result.state !== "owner") {
-      throw new Error("Could not reload My Collection");
+      throw new Error("Could not reload Xbox / PlayStation");
     }
   };
   if (view.state === "owner")

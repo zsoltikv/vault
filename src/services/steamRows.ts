@@ -1,11 +1,10 @@
 export const steamStatuses = [
   "Unassigned",
   "Wishlist",
-  "Backlog",
   "Playing",
   "Completed",
 ] as const;
-export type SteamStatus = (typeof steamStatuses)[number];
+export type SteamStatus = (typeof steamStatuses)[number] | "Backlog";
 
 type Unavailable = "unknown" | "unsupported" | "failed" | "incomplete";
 type AchievementAvailability = Unavailable | "empty" | "complete";

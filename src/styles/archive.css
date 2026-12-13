@@ -329,7 +329,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 36px;
+  min-height: 44px;
   padding: 6px 12px;
   margin-bottom: 16px;
   border: 1px solid #ffffff22;
@@ -631,7 +631,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 38px;
+  min-height: 44px;
   padding: 6px 14px;
   border: 1px solid var(--line);
   background: var(--color-surface);
@@ -661,7 +661,7 @@
   align-items: center;
   gap: 8px;
 }
-.movie-utility-row .movie-remove-trigger {
+.movie-removal-row .movie-remove-trigger {
   background: transparent;
   color: var(--color-crimson-light);
 }
@@ -684,7 +684,7 @@
   flex-wrap: wrap;
 }
 .movie-confirm-actions button {
-  min-height: 36px;
+  min-height: 44px;
   padding: 6px 14px;
   border: 1px solid #ffffff26;
   background: var(--color-surface);
@@ -752,7 +752,7 @@
   min-width: 0;
 }
 .season-toggle {
-  min-height: 34px;
+  min-height: 44px;
   padding: 5px 10px;
   border: 1px solid #ffffff26;
   background: var(--color-surface);
@@ -777,7 +777,7 @@
   align-items: center;
   gap: 6px;
   align-self: flex-start;
-  min-height: 32px;
+  min-height: 44px;
   padding: 4px 10px;
   border: 1px solid #ffffff22;
   background: transparent;
@@ -836,14 +836,6 @@
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   gap: clamp(28px, 4vw, 62px);
-}
-.dashboard-index .queue-recent {
-  grid-column: 1 / -1;
-}
-.recent-index {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  column-gap: clamp(12px, 2vw, 24px);
 }
 .dashboard-index section {
   border-top: 1px solid var(--line);
@@ -908,13 +900,9 @@
   .workspace main {
     padding-bottom: calc(86px + env(safe-area-inset-bottom));
   }
-  .recent-index {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 @media (max-width: 640px) {
-  .dashboard-index,
-  .recent-index {
+  .dashboard-index {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -1019,6 +1007,9 @@
   margin: 0;
   padding: 0;
   border: 0;
+}
+.tmdb-movie-controls > .archive-badge {
+  align-self: flex-start;
 }
 @media (max-width: 640px) {
   .workspace .cinematic-detail {
@@ -1667,34 +1658,103 @@
   }
 }
 
-.game-membership {
+.workspace .console-actions {
+  display: grid;
+  gap: 12px;
+}
+.console-actions p {
   margin: 0;
-  color: var(--color-platinum);
+}
+.console-platform-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+}
+.console-platform-fields legend {
+  margin-bottom: 8px;
+  color: var(--silver);
   font-size: 13px;
 }
-
-.game-add-controls {
-  align-items: end;
-}
-.game-add-controls label {
+.console-platform-fields label {
   display: grid;
   gap: 6px;
-  color: var(--color-platinum);
+  border: 1px solid var(--line);
+  padding: 8px;
+  color: var(--silver);
   font-size: 13px;
 }
-.game-add-controls select {
+.console-platform-fields label[data-assigned="true"] {
+  border-color: var(--silver);
+  color: var(--ivory);
+}
+.workspace .console-platform-fields select {
+  width: 100%;
+  min-width: 0;
   min-height: 44px;
-  padding-inline: 10px;
-  border: 1px solid var(--line);
-  background: var(--color-surface);
-  color: var(--color-platinum);
   color-scheme: dark;
 }
-.game-add-controls button,
-.igdb-detail .movie-status-row button,
-.igdb-detail .movie-remove-trigger,
-.igdb-detail .movie-confirm-actions button {
-  min-height: 44px;
+.movie-removal-row:not(:empty) {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.workspace .gallery-grid.console-gallery:not([data-density="compact"]) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+.workspace .console-gallery:not([data-density="compact"]) .media-tile {
+  display: grid;
+  grid-template-columns: clamp(120px, 13vw, 182px) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(16px, 2vw, 28px);
+  padding-block: 12px;
+  border-top: 1px solid var(--line);
+}
+.workspace .console-gallery:not([data-density="compact"]) .media-tile-body {
+  padding: 0;
+  border-top: 0;
+}
+.console-gallery .media-tile-art {
+  background: var(--obsidian);
+}
+.console-gallery .media-tile-art img {
+  object-fit: contain;
+}
+.console-records {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.console-records b {
+  color: var(--ivory);
+  font-weight: 500;
+}
+
+@media (max-width: 700px) {
+  .workspace .collection-tabs {
+    column-gap: clamp(6px, 2vw, 14px);
+  }
+  .workspace .console-tools .results-count {
+    grid-row: auto;
+  }
+  .workspace .console-tools button {
+    grid-column: 1 / -1;
+  }
+  .workspace .gallery-grid.console-gallery:not([data-density="compact"]) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .workspace .console-gallery:not([data-density="compact"]) .media-tile {
+    grid-template-columns: clamp(104px, 30vw, 138px) minmax(0, 1fr);
+    gap: 16px;
+  }
+  .console-records {
+    flex-direction: column;
+  }
 }
 
 .workspace .backup-settings label {

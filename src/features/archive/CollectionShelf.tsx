@@ -1,7 +1,15 @@
 import { ArrowRight, Plus, Search } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Entry } from "../../services/database";
-import { gameStatuses, type TmdbMetadataRow } from "../../services/collection";
+import type { TmdbMetadataRow } from "../../services/collection";
+import {
+  consoles,
+  gameStatuses,
+  matchesConsole,
+  personalPlatforms,
+  type ConsolePlatform,
+} from "../../services/consoleArchive";
+import { gameImageUrl } from "../../services/igdb";
 import type { GameDetails } from "../../services/igdb";
 import { MemoryCore } from "../memory-core/MemoryCore";
 import { GameCollections } from "../steam/GameCollections";
@@ -60,6 +68,7 @@ export function CollectionShelf({
 }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All");
+  const [platform, setPlatform] = useState<ConsolePlatform | "All">("All");
   const [limit, setLimit] = useState(batch);
   const firstRevealed = useRef<number | null>(null);
   const grid = useRef<HTMLDivElement>(null);
@@ -70,7 +79,9 @@ export function CollectionShelf({
   const matches = entries.filter(
     (entry) =>
       entry.kind === kind &&
-      (filter === "All" || entry.status === filter) &&
+      (entry.kind === "game"
+        ? matchesConsole(entry, platform, filter)
+        : filter === "All" || entry.status === filter) &&
       entry.title.toLocaleLowerCase("en").includes(text),
   );
   if (kind === "game") sortManualGames(matches, chosenSort, games);
@@ -95,7 +106,11 @@ export function CollectionShelf({
       </header>
       {kind === "game" && <GameCollections current="game" />}
       <div
-        className="collection-tools"
+        className={
+          kind === "game"
+            ? "collection-tools console-tools"
+            : "collection-tools"
+        }
         role="group"
         aria-label="Filter and sort titles"
       >
@@ -125,6 +140,26 @@ export function CollectionShelf({
             <option key={status}>{status}</option>
           ))}
         </select>
+        {kind === "game" && (
+          <select
+            aria-label="Filter by platform"
+            value={platform}
+            onChange={(event) => {
+              setPlatform(
+                consoles.find(({ id }) => id === event.target.value)?.id ??
+                  "All",
+              );
+              setLimit(batch);
+            }}
+          >
+            <option value="All">All platforms</option>
+            {consoles.map(({ id, label }) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </select>
+        )}
         <select
           aria-label="Sort titles"
           value={chosenSort}
@@ -162,13 +197,13 @@ export function CollectionShelf({
       )}
       {!matches.length ? (
         <p className="quiet archive-empty">
-          {kind === "game" && filter === "All" && !text
-            ? "No games in My Collection yet. Search IGDB to add a game."
+          {kind === "game" && filter === "All" && platform === "All" && !text
+            ? "No games in Xbox / PlayStation yet. Search IGDB to add a game."
             : "No titles in this view."}
         </p>
       ) : (
         <div
-          className={`media-grid gallery-grid ${kind === "tv" ? "series-gallery" : ""}`}
+          className={`media-grid gallery-grid ${kind === "tv" ? "series-gallery" : kind === "game" ? "console-gallery" : ""}`}
           data-density={density}
           ref={grid}
         >
@@ -180,6 +215,8 @@ export function CollectionShelf({
             const fallbackPoster = backdrop
               ? (meta?.poster_path ?? null)
               : null;
+            const landscape = gameImageUrl(game?.artwork ?? null, "720p");
+            const personal = personalPlatforms(entry);
             const year = (game?.releasedAt ?? meta?.release_date)?.slice(0, 4);
             return (
               <button
@@ -193,22 +230,45 @@ export function CollectionShelf({
               >
                 <div className="media-tile-art" aria-hidden="true">
                   <PosterFrame
-                    key={JSON.stringify([path, fallbackPoster])}
+                    key={JSON.stringify([path, fallbackPoster, landscape])}
                     path={path}
                     title={entry.title}
                     kind={kind}
                     size={backdrop ? "w780" : "w500"}
                     backdrop={!!backdrop}
                     fallbackPosterPath={fallbackPoster}
+                    landscapeFallback={landscape}
                   />
                   <ArrowRight className="tile-arrow" size={17} />
                 </div>
                 <div className="media-tile-body">
                   <strong>{entry.title}</strong>
-                  <span>
-                    {entry.status}
-                    {year ? ` · ${year}` : ""}
-                  </span>
+                  {kind === "game" ? (
+                    <>
+                      {year && <span>{year}</span>}
+                      {personal.length ? (
+                        <span className="console-records">
+                          {personal.map(({ id, label, status }) => (
+                            <span key={id}>
+                              <b>{label}</b> {status}
+                            </span>
+                          ))}
+                        </span>
+                      ) : (
+                        <span>
+                          Platform not assigned
+                          {entry.status !== "Backlog"
+                            ? ` · ${entry.status}`
+                            : ""}
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <span>
+                      {entry.status}
+                      {year ? ` · ${year}` : ""}
+                    </span>
+                  )}
                 </div>
               </button>
             );

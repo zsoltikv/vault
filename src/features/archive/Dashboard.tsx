@@ -3,11 +3,12 @@ import { useEffect, useState } from "react";
 import { loadSteamOverview } from "../../services/steam";
 import { ArrowRight, Search } from "lucide-react";
 import type { GameDetails } from "../../services/igdb";
+import type { Season, TmdbMetadataRow } from "../../services/collection";
 import {
   gameStatuses,
-  type Season,
-  type TmdbMetadataRow,
-} from "../../services/collection";
+  matchesConsole,
+  personalPlatforms,
+} from "../../services/consoleArchive";
 import type { Entry } from "../../services/database";
 import { imageUrl } from "../../services/tmdb";
 import { PosterFrame } from "./PosterFrame";
@@ -72,21 +73,19 @@ export function Dashboard({
   }, []);
   const games = entries.filter((entry) => entry.kind === "game");
   const gamesByStatus = (status: string) =>
-    games.filter((entry) => entry.status === status);
+    games.filter((entry) => matchesConsole(entry, "All", status));
   const counts = {
     movie: entries.filter((entry) => entry.kind === "movie").length,
     tv: entries.filter((entry) => entry.kind === "tv").length,
   };
-  const recent = entries.slice(0, 6);
   const watchlist = entries.filter(
     (entry) => entry.kind !== "game" && entry.status === "Watchlist",
   );
   const gameQueues = [
     ["playing", "Currently playing", "Playing"],
     ["wishlist", "Game wishlist", "Wishlist"],
-    ["backlog", "Game backlog", "Backlog"],
   ] as const;
-  function row(entry: Entry, showArtwork = true) {
+  function row(entry: Entry, status?: string) {
     const record = records.get(entry.id);
     const game = gamesByEntry.get(entry.id);
     const path = game?.cover ?? record?.poster_path ?? null;
@@ -98,7 +97,7 @@ export function Dashboard({
         data-artwork-role="preview"
         onClick={(event) => open(entry, event.currentTarget)}
       >
-        {showArtwork && (entry.kind === "game" || record) && (
+        {(entry.kind === "game" || record) && (
           <span className="editorial-art">
             <PosterFrame
               key={path}
@@ -111,7 +110,19 @@ export function Dashboard({
         )}
         <span className="editorial-title">
           {entry.title}
-          <span className="sr-only"> {entry.status}</span>
+          {entry.kind !== "game" && (
+            <span className="sr-only"> {entry.status}</span>
+          )}
+          {entry.kind === "game" && (
+            <small className="editorial-year">
+              {" "}
+              ·{" "}
+              {personalPlatforms(entry)
+                .filter((record) => record.status === status)
+                .map(({ label }) => label)
+                .join(" / ") || "Platform not assigned"}
+            </small>
+          )}
           {year && <small className="editorial-year"> · {year}</small>}
         </span>
         <ArrowRight size={18} aria-hidden="true" />
@@ -209,6 +220,9 @@ export function Dashboard({
                     />
                     <span className="feature-title">
                       {entry.title}
+                      {entry.kind !== "game" && (
+                        <span className="sr-only"> {entry.status}</span>
+                      )}
                       <ArrowRight size={18} aria-hidden="true" />
                     </span>
                     <span className="watch-progress">
@@ -226,18 +240,6 @@ export function Dashboard({
           )}
         </section>
         <div className="dashboard-index">
-          <section className="queue-recent">
-            <h2>Recently added</h2>
-            {recent.length ? (
-              <div className="recent-index">
-                {recent.map((entry) => row(entry))}
-              </div>
-            ) : (
-              <p className="quiet">
-                Your archive is empty. Saved titles will appear here.
-              </p>
-            )}
-          </section>
           <section className="queue-watchlist">
             <h2>
               <a href="#movie">Watchlist</a>
@@ -255,7 +257,7 @@ export function Dashboard({
                   <h2>
                     <a href="#game">{title}</a>
                   </h2>
-                  {items.map((entry) => row(entry, id !== "backlog"))}
+                  {items.map((entry) => row(entry, status))}
                   {!items.length && (
                     <p className="quiet">No titles in this queue.</p>
                   )}
@@ -263,15 +265,16 @@ export function Dashboard({
               );
             })}
             <section aria-labelledby="game-status-summary">
-              <h2 id="game-status-summary">Game statuses</h2>
+              <h2 id="game-status-summary">Console title statuses</h2>
               <a className="manual-total" href="#game">
-                {games.length} {games.length === 1 ? "Game" : "Games"} · My
-                Collection
+                {games.length} {games.length === 1 ? "Game" : "Games"} · Xbox /
+                PlayStation
               </a>
               <p className="quiet">
                 {gameStatuses
                   .map((status) => `${status}: ${gamesByStatus(status).length}`)
                   .join(" · ")}
+                <br />A title can count in more than one status.
               </p>
             </section>
           </div>

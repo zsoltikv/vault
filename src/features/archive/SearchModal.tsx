@@ -1,3 +1,4 @@
+import { personalPlatforms } from "../../services/consoleArchive";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Film, Gamepad2, TvMinimal, Search, X } from "lucide-react";
 import type {
@@ -460,7 +461,13 @@ export function SearchModal({
                     >
                       <Icon size={18} aria-hidden="true" />
                       <strong>{e.title}</strong>
-                      <span>{e.status}</span>
+                      <span>
+                        {e.kind === "game"
+                          ? personalPlatforms(e)
+                              .map(({ label }) => label)
+                              .join(" / ") || "Platform not assigned"
+                          : e.status}
+                      </span>
                     </button>
                   );
                 })}

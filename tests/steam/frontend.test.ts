@@ -149,7 +149,7 @@ it("retains unmapped and shared-IGDB AppIDs and updates only one Steam status", 
   expect(data.recent).toBeNull();
   const html = renderToStaticMarkup(createElement(SteamLibrary, { data }));
   expect(html.match(/<strong>Shared catalog title<\/strong>/g)).toHaveLength(2);
-  expect(html).toContain("Steam App 12");
+  expect(html).toContain("Untitled Steam game");
   expect(html).toContain("/apps/12/");
   expect(html).toContain("0 min played");
   expect(html).toContain('value="Playing" selected');
@@ -188,9 +188,9 @@ it("identifies Steam detail history solely by a valid Steam AppID", async () => 
     expect(steamDetailAppId(state)).toBeNull();
   const data = await loadSteamCollection(signal(), fixture().db);
   const html = renderToStaticMarkup(createElement(SteamLibrary, { data }));
-  expect(html).toContain('aria-label="View Shared catalog title, AppID 10"');
-  expect(html).toContain('aria-label="View Shared catalog title, AppID 11"');
-  expect(html).toContain('aria-label="View Steam App 12, AppID 12"');
+  expect(html).toContain('aria-label="View Shared catalog title"');
+  expect(html).toContain('aria-label="View Shared catalog title"');
+  expect(html).toContain('aria-label="View Untitled Steam game"');
 });
 
 it("shows platform time without deriving total or treating missing as zero", () => {

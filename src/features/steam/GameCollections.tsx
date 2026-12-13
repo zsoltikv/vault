@@ -1,7 +1,7 @@
 import { Trophy } from "lucide-react";
 
 const shelves = [
-  ["game", "My Collection"],
+  ["game", "Xbox / PlayStation"],
   ["steam", "Steam Collection"],
   ["perfect", "Perfect Games"],
 ] as const;

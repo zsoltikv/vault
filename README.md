@@ -47,8 +47,8 @@ _Origin frames the owner sign-in without revealing any archive records._
 _Movies · Gallery puts the artwork first. [Open the original capture](docs/readme/movies-gallery.webp)._
 
 - **Movies & TV Shows.** Discover titles and retrieve artwork and metadata through TMDB. Keep a watchlist, record watched films and track television by season. Use **Gallery** for an artwork-led view or **Compact** to see more at once.
-- **My Collection.** Discover games through IGDB, then build and maintain a manual shelf. Wishlist, Backlog, Playing and Completed are owner choices, not conclusions drawn from telemetry.
-- **Steam Collection.** A separate Steam library holds imported games, playtime, recent activity and achievement progress where available. Server-side synchronization works in bounded, resumable batches even when the browser is closed. A title can appear in both games collections without sharing its status.
+- **Xbox / PlayStation.** Discover games through IGDB and manually choose Xbox, PlayStation or both. Each platform has its own Wishlist, Playing or Completed status. No console account or library import is connected.
+- **Steam Collection.** A separate Steam library holds imported games, playtime, recent activity and achievement progress where available. Server-side synchronization works in bounded, resumable batches even when the browser is closed. A title can appear in the console and Steam collections without sharing its status.
 - **Perfect Games.** A verified Perfect Game has all achievements unlocked against a complete, nonempty Steam achievement list. The archive distinguishes current observations from retained verified values: when a refresh cannot verify a source, the last verified record can remain visible and marked as retained. Missing data is not zero, and a Perfect Game does not set the manual status to Completed.
 
 <details>
@@ -73,9 +73,9 @@ _Game Details brings artwork, catalog metadata, manual controls and provider obs
 
 ### On iPhone
 
-![Three framed iPhone-profile screens: a manual game shelf, a verified Perfect Game, and Settings with appearance and backup controls](docs/readme/plate-iphone.webp)
+![Three framed iPhone-profile screens: a manual console shelf, a verified Perfect Game, and Settings with appearance and backup controls](docs/readme/plate-iphone.webp)
 
-_Synthetic browser captures, not physical-device or installed-mode screenshots. View the full-size [My Collection](docs/readme/iphone-collection.webp), [Perfect Games](docs/readme/iphone-perfect.webp) and [Settings](docs/readme/iphone-settings.webp) captures._
+_Synthetic browser captures, not physical-device or installed-mode screenshots. View the full-size [Xbox / PlayStation](docs/readme/iphone-collection.webp), [Perfect Games](docs/readme/iphone-perfect.webp) and [Settings](docs/readme/iphone-settings.webp) captures._
 
 The phone layout has its own composition, with single-column reading and bottom navigation. VAULT can be added to the iPhone Home Screen and opened as an installed PWA. Installation caches public shell assets, not the archive; authentication and private data still need a connection.
 

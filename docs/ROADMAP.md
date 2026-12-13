@@ -128,3 +128,7 @@ Preserve established application behavior, owner-only security, independent My C
 Complete the outstanding checks listed in the [security audit closure](SECURITY_AUDIT.md#phase-10b--executed-acceptance-and-deferred-checks), including actual expired-token rejection and controlled valid non-owner HTTP denial. Do not weaken production registration protection.
 
 Phase 6.9 usage review and post-automation manual synchronization acceptance remain separately tracked until verified.
+
+## Post-release maintenance — Console Archive Refinement
+
+Preserve the released Memory Core and owner-only architecture. Replace My Collection with a manual Xbox / PlayStation shelf, independent of Steam; remove Recently Added and active Backlog workflows; refine the game shelves and detail actions; and present durations, achievement completion and Last Played for everyday reading. Rehearse the additive migration and versioned backup flow locally before any separately authorized release. Physical iPhone and hosted verification follow the owner review.

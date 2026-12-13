@@ -1,15 +1,13 @@
+import { formatDuration, formatLastPlayed } from "../archive/archiveFormat";
 import { useEffect, useState, type ReactNode } from "react";
 import { loadSteamTelemetry } from "../../services/steam";
 import type { GameDetails } from "../../services/igdb";
 import type { SteamLibraryRow } from "../../services/steamRows";
 import { GameArtwork } from "../archive/IgdbDetailView";
-import {
-  SteamTimestamp,
-  SteamTelemetry,
-  type Telemetry,
-} from "./SteamTelemetry";
+import { SteamTelemetry, type Telemetry } from "./SteamTelemetry";
 
 export function SteamPlaytime({ game }: { game: SteamLibraryRow }) {
+  const lastPlayed = formatLastPlayed(game.last_played_at);
   const times = [
     ["Total", game.total_minutes],
     ["Last two weeks", game.recent_minutes],
@@ -25,17 +23,17 @@ export function SteamPlaytime({ game }: { game: SteamLibraryRow }) {
         {times.map(([label, minutes]) => (
           <div key={label}>
             <dt>{label}</dt>
-            <dd>
-              {minutes === null
-                ? "Unavailable"
-                : minutes.toLocaleString("en") + " min"}
-            </dd>
+            <dd>{formatDuration(minutes)}</dd>
           </div>
         ))}
         <div>
           <dt>Last played</dt>
           <dd>
-            <SteamTimestamp value={game.last_played_at} />
+            {lastPlayed && game.last_played_at ? (
+              <time dateTime={game.last_played_at}>{lastPlayed}</time>
+            ) : (
+              "Unavailable"
+            )}
           </dd>
         </div>
       </dl>
@@ -76,7 +74,6 @@ export function SteamGameDetail({
         openingArtwork={null}
         fallbackUrl={game.icon_url}
       >
-        <p className="archive-label">Steam Collection · AppID {game.app_id}</p>
         {children}
       </GameArtwork>
       <SteamPlaytime game={game} />

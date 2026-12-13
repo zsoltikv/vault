@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
-import { gameStatuses, type GameEntry } from "../../services/collection";
+import { type GameEntry } from "../../services/collection";
+import { noConsole, personalPlatforms } from "../../services/consoleArchive";
+import { ConsolePlatformFields } from "./ConsolePlatformFields";
 import { addGame, type GameDetails } from "../../services/igdb";
 import { DetailArtwork } from "./DetailArtwork";
 import {
@@ -68,9 +70,9 @@ export function GameArtwork({
           )}
           {!!details.platforms.length && (
             <div>
-              <dt>Platforms</dt>
+              <dt>Catalog platforms</dt>
               <dd>
-                <ul aria-label="Platforms" role="list">
+                <ul aria-label="Catalog platforms" role="list">
                   {details.platforms.map((name) => (
                     <li key={name}>{name}</li>
                   ))}
@@ -134,7 +136,8 @@ export function IgdbDetailView({
   onRefreshArchive: RefreshArchive;
 }) {
   const outcome = useGameDetails(saved ? null : id);
-  const [status, setStatus] = useState<GameEntry["status"] | "">("");
+  const [platforms, setPlatforms] = useState(noConsole);
+  const canAdd = personalPlatforms(platforms).length > 0;
   const [pending, setPending] = useState(false);
   const [reloadNeeded, setReloadNeeded] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -151,14 +154,14 @@ export function IgdbDetailView({
   }, [isSaved]);
 
   async function submit() {
-    if (busy.current || !status) return;
+    if (busy.current || (!canAdd && !reloadNeeded)) return;
     busy.current = true;
     setPending(true);
     setError(null);
     try {
       if (!reloadNeeded) {
         try {
-          await addGame(id, status);
+          await addGame(id, platforms);
         } catch (error) {
           if (!isDuplicateGame(error)) throw error;
           setError(gameMutationError(error));
@@ -167,10 +170,10 @@ export function IgdbDetailView({
       try {
         await onRefreshArchive(true);
         setReloadNeeded(false);
-        setStatus("");
+        setPlatforms(noConsole);
       } catch {
         setReloadNeeded(true);
-        setError("My Collection could not be reloaded after saving.");
+        setError("Xbox / PlayStation could not be reloaded after saving.");
       }
     } catch (error) {
       setError(gameMutationError(error));
@@ -234,31 +237,21 @@ export function IgdbDetailView({
                   void submit();
                 }}
               >
-                <div className="movie-add-row game-add-controls">
-                  <label>
-                    Initial status
-                    <select
-                      required
-                      disabled={pending || reloadNeeded}
-                      value={status}
-                      onChange={(event) =>
-                        setStatus(event.target.value as typeof status)
-                      }
-                    >
-                      <option value="" disabled>
-                        Choose a status
-                      </option>
-                      {gameStatuses.map((status) => (
-                        <option key={status}>{status}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <button type="submit" disabled={!status || pending}>
+                <ConsolePlatformFields
+                  value={platforms}
+                  onChange={setPlatforms}
+                  disabled={pending || reloadNeeded}
+                />
+                <div className="movie-add-row">
+                  <button
+                    type="submit"
+                    disabled={(!canAdd && !reloadNeeded) || pending}
+                  >
                     {pending
                       ? "Saving…"
                       : reloadNeeded
-                        ? "Reload My Collection"
-                        : "Add to My Collection"}
+                        ? "Reload Xbox / PlayStation"
+                        : "Add to Xbox / PlayStation"}
                   </button>
                 </div>
               </form>

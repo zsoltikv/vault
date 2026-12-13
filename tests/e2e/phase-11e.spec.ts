@@ -29,6 +29,7 @@ async function mockArchive(
   context: BrowserContext,
   large = false,
   retained = false,
+  consoleSample = false,
 ) {
   const filmTitles = large
     ? Array.from({ length: 264 }, (_, index) =>
@@ -44,6 +45,8 @@ async function mockArchive(
       title,
       id: "movie-" + index,
       collection_context: "manual" as const,
+      xbox_status: null,
+      playstation_status: null,
       primary_provider: "tmdb",
       primary_external_id: String(100 + index),
       added_at: timestamp,
@@ -54,6 +57,8 @@ async function mockArchive(
       title,
       id: "tv-" + index,
       collection_context: "manual" as const,
+      xbox_status: null,
+      playstation_status: null,
       primary_provider: "tmdb",
       primary_external_id: String(10 + index),
       added_at: timestamp,
@@ -64,6 +69,8 @@ async function mockArchive(
       title: "Lunar Station",
       id: "game-1",
       collection_context: "manual",
+      xbox_status: consoleSample ? "Completed" : null,
+      playstation_status: consoleSample ? "Playing" : null,
       primary_provider: "igdb",
       primary_external_id: "61",
       added_at: timestamp,
@@ -498,9 +505,9 @@ test("archive density, full-archive filtering and keyboard-ready batches", async
   await signIn(page);
   await expect(page.locator(".metrics b")).toHaveText(["264", "3", "2", "1"]);
   const overview = page.locator(".dashboard-index");
-  await expect(overview.locator(".queue-recent button")).toHaveCount(6);
+  await expect(overview.locator(".queue-recent")).toHaveCount(0);
   await expect(overview.locator(".queue-watchlist button")).toHaveCount(132);
-  await expect(overview.locator(".queue-backlog button")).toHaveCount(1);
+  await expect(overview.locator(".queue-backlog")).toHaveCount(0);
   await page
     .getByRole("navigation", { name: "Archive" })
     .getByRole("link", { name: "Movies" })
@@ -550,7 +557,8 @@ test("safe mocked preview and visual capture", async ({
 }) => {
   const interactive = process.env.VAULT_MOCK_PREVIEW === "1";
   test.setTimeout(interactive ? 0 : 120_000);
-  const unexpected = await mockArchive(context);
+  const consoleCapture = process.env.VAULT_CONSOLE_CAPTURE === "1";
+  const unexpected = await mockArchive(context, false, false, consoleCapture);
   const capture = process.env.VAULT_11E_CAPTURE === "1";
   const polishCapture = process.env.VAULT_11F_CAPTURE;
   const sizes =
@@ -559,10 +567,12 @@ test("safe mocked preview and visual capture", async ({
           [390, 844],
           [430, 932],
         ]
-      : [
-          [1440, 900],
-          [1920, 1080],
-        ];
+      : consoleCapture
+        ? [[1440, 900]]
+        : [
+            [1440, 900],
+            [1920, 1080],
+          ];
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {
@@ -589,14 +599,44 @@ test("safe mocked preview and visual capture", async ({
     expect(
       await target.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(width);
+    if (consoleCapture) {
+      const actions = await target.evaluate(() => {
+        const dialog = document.querySelector("dialog[open]");
+        return {
+          overflow: dialog ? dialog.scrollWidth - dialog.clientWidth : 0,
+          heights: Array.from(
+            dialog?.querySelectorAll(
+              ".movie-actions button, .movie-add-row button, .console-platform-fields select, .steam-status select, .tmdb-refresh-btn",
+            ) ?? [],
+            (element) => element.getBoundingClientRect().height,
+          ),
+        };
+      });
+      expect(actions.overflow).toBeLessThanOrEqual(1);
+      expect(actions.heights.every((height) => height >= 44)).toBe(true);
+    }
     await target.screenshot({
       scale: "css",
-      fullPage: !!polishCapture && tag === "after-overview",
-      path: `test-results/${polishCapture ? "phase-11f-" + polishCapture : "phase-11e"}/${width}x${height}/${tag}.png`,
+      fullPage: (!!polishCapture || consoleCapture) && tag === "after-overview",
+      path: `test-results/${consoleCapture ? "console-refinement" : polishCapture ? "phase-11f-" + polishCapture : "phase-11e"}/${width}x${height}/${tag}.png`,
     });
   };
   const snap = async (target: Page, tag: string) => {
-    if (!capture && !polishCapture) return;
+    if (consoleCapture) {
+      if (
+        ![
+          "after-overview",
+          "after-perfect",
+          "after-steam-detail",
+          "after-steam",
+          "after-manual",
+          "after-manual-detail",
+          "after-catalog-detail",
+          "after-tv-detail",
+        ].includes(tag)
+      )
+        return;
+    } else if (!capture && !polishCapture) return;
     for (const [width, height] of sizes) {
       await target.setViewportSize({ width: width!, height: height! });
       await snapAt(target, tag, width!, height!);
@@ -625,7 +665,7 @@ test("safe mocked preview and visual capture", async ({
   await expect(
     perfectList.getByText("Verified Perfect Game", { exact: true }),
   ).toBeVisible();
-  if (polishCapture) await snap(page, "after-perfect");
+  if (polishCapture || consoleCapture) await snap(page, "after-perfect");
   await perfectList.getByRole("button", { name: /Lunar Station/ }).click();
   const achievement = page.getByRole("dialog").getByText("First signal");
   await expect(achievement).toBeVisible();
@@ -646,16 +686,22 @@ test("safe mocked preview and visual capture", async ({
       .getByRole("listitem"),
   ).toHaveCount(2);
   await snap(page, "after-steam");
-  await page.getByRole("link", { name: "My Collection" }).click();
-  await expect(page.locator(".gallery-grid")).toContainText("Backlog");
+  await page.getByRole("link", { name: "Xbox / PlayStation" }).click();
+  await expect(page.locator(".gallery-grid")).toContainText(
+    consoleCapture ? "Xbox Completed" : "Platform not assigned",
+  );
   await snap(page, "after-manual");
-  if (capture || polishCapture) {
+  if (capture || polishCapture || consoleCapture) {
     await page.locator(".gallery-grid .media-tile").first().click();
     await expect(
       page
         .getByRole("dialog")
         .getByText("An expedition beyond the edge of the archive."),
     ).toBeVisible();
+    if (consoleCapture)
+      await page
+        .getByRole("group", { name: "Personal platforms" })
+        .scrollIntoViewIfNeeded();
     await snap(page, "after-manual-detail");
     await page.keyboard.press("Escape");
   }
@@ -663,7 +709,7 @@ test("safe mocked preview and visual capture", async ({
   await nav.getByRole("link", { name: "TV Shows" }).click();
   await expect(page.locator(".series-gallery .media-tile")).toHaveCount(3);
   await snap(page, "after-tv");
-  if (capture || polishCapture) {
+  if (capture || polishCapture || consoleCapture) {
     await page.locator(".series-gallery .media-tile").first().click();
     await expect(
       page
@@ -687,7 +733,7 @@ test("safe mocked preview and visual capture", async ({
     .selectOption("compact");
   await snap(page, "after-compact");
   await page.locator(".gallery-grid .media-tile").first().click();
-  await expect(page.getByRole("dialog").getByText("114 min")).toBeVisible();
+  await expect(page.getByRole("dialog").getByText("1 h 54 min")).toBeVisible();
   await snap(page, "after-movie-detail");
   await page.keyboard.press("Escape");
 
@@ -695,13 +741,15 @@ test("safe mocked preview and visual capture", async ({
   const search = page.getByRole("dialog").getByRole("searchbox");
   await expect(search).toBeFocused();
   await snap(page, "after-search");
-  if (polishCapture) {
+  if (polishCapture || consoleCapture) {
     await search.fill("distant light");
     await page
       .getByRole("dialog")
       .getByRole("button", { name: /A Distant Light/ })
       .click();
-    await expect(page.getByRole("dialog").getByText("114 min")).toBeVisible();
+    await expect(
+      page.getByRole("dialog").getByText("1 h 54 min"),
+    ).toBeVisible();
     await snap(page, "after-catalog-detail");
     await page.keyboard.press("Escape");
     await search.fill("");

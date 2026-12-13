@@ -1,5 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database, MediaState, Entry } from "./database";
+import type { Database, Entry } from "./database";
+import {
+  consoleMembership,
+  consoles,
+  type ConsoleMembership,
+} from "./consoleArchive";
 import type { GameDetails } from "./igdb";
 
 type Client = SupabaseClient<Database>;
@@ -7,12 +12,6 @@ export const manualContext = "manual" as const;
 export type CollectionEntry =
   Database["public"]["Tables"]["collection_entries"]["Row"];
 export type GameEntry = Extract<Entry, { kind: "game" }>;
-export const gameStatuses = [
-  "Wishlist",
-  "Backlog",
-  "Playing",
-  "Completed",
-] as const satisfies readonly GameEntry["status"][];
 export type Season = Pick<
   Database["public"]["Tables"]["season_progress"]["Row"],
   "entry_id" | "season_number" | "watched"
@@ -145,36 +144,39 @@ export function gameCatalogId(entry: Entry) {
     : null;
 }
 
-export async function addManualGame(
+export async function addConsoleGame(
   db: Client,
   game: GameDetails,
-  status: GameEntry["status"],
+  platforms: ConsoleMembership,
 ) {
-  // Both inserts in add_collection_entry use the schema's fixed 'manual'
-  // defaults. The invoker-rights RPC commits the canonical ID and entry together.
-  return addEntry(db, {
-    kind: "game",
-    title: game.title,
-    status,
-    provider: "igdb",
-    externalId: String(game.id),
+  const { data, error, status } = await db.rpc("add_console_game", {
+    p_title: game.title,
+    p_igdb_id: game.id,
+    p_xbox_status: platforms.xbox_status,
+    p_playstation_status: platforms.playstation_status,
   });
+  if (error) throw { ...error, status };
+  return data;
 }
 
-export async function updateManualGame(
+export async function updateConsoleGame(
   db: Client,
-  id: string,
-  status: GameEntry["status"],
+  entry: GameEntry,
+  platforms: ConsoleMembership,
 ) {
-  const { error, status: httpStatus } = await db
+  let write = db
     .from("collection_entries")
-    .update({ status })
+    .update(platforms)
     .eq("kind", "game")
     .eq("collection_context", manualContext)
-    .eq("id", id)
-    .select("id")
-    .single();
-  if (error) throw { ...error, status: httpStatus };
+    .eq("id", entry.id);
+  const before = consoleMembership(entry);
+  for (const { slot } of consoles) {
+    const expected = before[slot];
+    write = expected === null ? write.is(slot, null) : write.eq(slot, expected);
+  }
+  const { error, status } = await write.select("id").single();
+  if (error) throw { ...error, status };
 }
 
 export async function removeManualGame(db: Client, id: string) {
@@ -187,19 +189,4 @@ export async function removeManualGame(db: Client, id: string) {
     .select("id")
     .single();
   if (error) throw { ...error, status };
-}
-
-async function addEntry(
-  db: Client,
-  entry: MediaState & { title: string; provider: string; externalId: string },
-) {
-  const { data, error, status } = await db.rpc("add_collection_entry", {
-    p_kind: entry.kind,
-    p_status: entry.status,
-    p_title: entry.title,
-    p_provider: entry.provider,
-    p_external_id: entry.externalId,
-  });
-  if (error) throw { ...error, status };
-  return data;
 }

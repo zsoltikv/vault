@@ -1,3 +1,4 @@
+import { formatAchievementPercent } from "../archive/archiveFormat";
 import { Medal } from "lucide-react";
 import type { loadSteamTelemetry } from "../../services/steam";
 import { isCurrentAchievementSnapshot } from "../../services/steamRows";
@@ -38,7 +39,8 @@ export function SteamTelemetry({ data }: { data: Telemetry }) {
   );
   const byKey = new Map(progress.map((row) => [row.achievement_key, row]));
   const hasCompletion =
-    summary?.completion_percent != null &&
+    summary &&
+    summary.completion_percent !== null &&
     summary.unlocked_count !== null &&
     summary.achievement_total !== null &&
     summary.achievement_total > 0;
@@ -54,7 +56,12 @@ export function SteamTelemetry({ data }: { data: Telemetry }) {
           :{" "}
           <strong>
             {summary.unlocked_count} / {summary.achievement_total} (
-            {summary.completion_percent}%)
+            {formatAchievementPercent(
+              summary.completion_percent,
+              summary.unlocked_count,
+              summary.achievement_total,
+            )}
+            )
           </strong>
           {summary.perfect_game === true && (
             <span className="steam-completion-mark">

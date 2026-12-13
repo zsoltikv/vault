@@ -110,7 +110,7 @@ async function setupMovieFixture(
           title: options.longTitle
             ? "The Extraordinary Adventures of a Very Long Film Title"
             : "Solaris",
-          status: "Watched",
+          status: options.missingArtwork ? "Watchlist" : "Watched",
           added_at: "2026-01-01T00:00:00Z",
           primary_provider: "tmdb",
           primary_external_id: "593",
@@ -551,7 +551,7 @@ test("add identical-title movie with different TMDB ID, change status, remove wi
   );
   await watchlist.getByRole("button", { name: /Solaris Watchlist/ }).click();
   const dashboardDetail = page.getByRole("dialog");
-  await expect(dashboardDetail.getByText("99 min")).toBeVisible();
+  await expect(dashboardDetail.getByText("1 h 39 min")).toBeVisible();
   await dashboardDetail.getByRole("button", { name: "Close dialog" }).click();
 
   // Navigate to Movies view, verify saved posters & filtering
@@ -590,7 +590,7 @@ test("add identical-title movie with different TMDB ID, change status, remove wi
   await page.getByRole("button", { name: /Solaris Watchlist/ }).click();
 
   const detail = page.getByRole("dialog");
-  await expect(detail.getByText("99 min")).toBeVisible();
+  await expect(detail.getByText("1 h 39 min")).toBeVisible();
 
   // Change status to Watched
   await detail
@@ -609,8 +609,12 @@ test("add identical-title movie with different TMDB ID, change status, remove wi
   await expect(
     page.locator(".queue-watchlist").getByText("No titles in this queue."),
   ).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Archive" })
+    .getByRole("link", { name: "Movies" })
+    .click();
   await page.getByRole("button", { name: /Solaris Watched · 2002/ }).click();
-  await expect(detail.getByText("99 min")).toBeVisible();
+  await expect(detail.getByText("1 h 39 min")).toBeVisible();
 
   // Remove with explicit confirmation (Cancel keeps it, Confirm removal deletes it)
   await detail.getByRole("button", { name: "Remove", exact: true }).click();
@@ -628,6 +632,10 @@ test("add identical-title movie with different TMDB ID, change status, remove wi
     .click();
 
   await expect(detail).toHaveCount(0);
+  await page
+    .getByRole("navigation", { name: "Archive" })
+    .getByRole("link", { name: "Overview" })
+    .click();
   await expect(page.locator(".metrics b")).toHaveText(["1", "0", "0", "0"]);
   await expect(
     page.locator(".queue-watchlist").getByText("No titles in this queue."),
@@ -655,12 +663,9 @@ test("dashboard uses saved watching-show art and opens its detail without a cata
     /severance-bg\.jpg/,
   );
   const queue = page.locator(".queue-watching");
-  await expectLoadedArtwork(
-    page
-      .locator(".queue-recent")
-      .getByRole("button", { name: /Severance Watching/ }),
-    "severance.jpg",
-  );
+  await expect(
+    page.getByRole("heading", { name: "Recently Added" }),
+  ).toHaveCount(0);
   expect(catalogCalls()).toBe(0);
 
   for (const [width, height] of [
@@ -710,7 +715,7 @@ test("Alien detail keeps canonical poster and backdrop from every entry point", 
   }
 
   await page
-    .locator(".queue-recent")
+    .locator(".queue-watchlist")
     .getByRole("button", { name: /Alien: Romulus/ })
     .click();
   await expectCanonicalArtwork();
@@ -723,7 +728,7 @@ test("Alien detail keeps canonical poster and backdrop from every entry point", 
 
   await page.setViewportSize({ width: 375, height: 667 });
   await page
-    .locator(".queue-recent")
+    .locator(".queue-watchlist")
     .getByRole("button", { name: /Alien: Romulus/ })
     .click();
   await expectCanonicalArtwork();
@@ -796,7 +801,7 @@ test("missing and unavailable overview artwork use non-provider fallbacks", asyn
 
   await expect(page.locator(".feature-art img")).toHaveCount(0);
   await expect(
-    page.locator(".queue-recent .editorial-art .poster-fallback span"),
+    page.locator(".queue-watchlist .editorial-art .poster-fallback span"),
   ).toHaveText("Solaris");
   await expect(
     page.locator('.core[data-core-variant="overview"]'),
@@ -812,7 +817,7 @@ test("missing and unavailable overview artwork use non-provider fallbacks", asyn
     }),
   ).toBe(true);
   await page
-    .locator(".queue-recent")
+    .locator(".queue-watching")
     .getByRole("button", { name: /Severance/ })
     .click();
   const detail = page.getByRole("dialog", { name: "Severance" });
@@ -839,11 +844,11 @@ test("empty dashboard keeps the static gateway and plural zero counts", async ({
     "0 Perfect Games",
   ]);
   await expect(
-    page.getByText("Your archive is empty. Saved titles will appear here."),
-  ).toBeVisible();
+    page.getByRole("heading", { name: "Recently Added" }),
+  ).toHaveCount(0);
   await expect(
     page.locator(".dashboard-program").getByText("No titles in this queue."),
-  ).toHaveCount(5);
+  ).toHaveCount(4);
   await page.screenshot({
     path: info.outputPath("dashboard-empty-1440x900.png"),
   });
@@ -1246,7 +1251,7 @@ test("gallery keeps artwork identity, dialog history and focus", async ({
       await page.screenshot({ path: info.outputPath("gallery-flight.png") });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await expect(sequence).toHaveCount(0);
-    await expect(dialog.getByText("167 min")).toBeVisible();
+    await expect(dialog.getByText("2 h 47 min")).toBeVisible();
     expect(
       await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
     ).toBe(true);
@@ -1284,9 +1289,8 @@ test("gallery keeps artwork identity, dialog history and focus", async ({
     .getByRole("navigation", { name: "Archive" })
     .getByRole("link", { name: "Overview" })
     .click();
-  const featured = page.getByRole("button", {
-    name: "Severance Watching",
-    exact: true,
+  const featured = page.locator(".queue-watching").getByRole("button", {
+    name: /Severance Watching/,
   });
   await expectLoadedArtwork(featured, "severance-bg.jpg");
   await page.evaluate(() => {

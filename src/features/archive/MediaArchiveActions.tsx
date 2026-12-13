@@ -3,15 +3,19 @@ import { flushSync } from "react-dom";
 import { Trash2 } from "lucide-react";
 import type { Entry } from "../../services/database";
 import { removeMedia, updateStatus, type Kind } from "../../services/tmdb";
-import { removeGame, setGameStatus } from "../../services/igdb";
-import { gameStatuses } from "../../services/collection";
+import { removeGame, setConsoleMembership } from "../../services/igdb";
+import {
+  consoleMembership,
+  gameStatuses,
+  type ConsoleMembership,
+} from "../../services/consoleArchive";
+import { ConsolePlatformFields } from "./ConsolePlatformFields";
 import { gameMutationError } from "./igdbCatalog";
 import { mutationErrorMessage } from "./tmdbCatalog";
 
 const statusesByKind = {
   movie: ["Watchlist", "Watched"],
   tv: ["Watchlist", "Watching", "Completed"],
-  game: gameStatuses,
 } as const;
 
 type MediaEntry = Extract<Entry, { kind: Kind | "game" }>;
@@ -38,13 +42,16 @@ export function MediaArchiveActions({
     text: string;
   } | null>(null);
 
-  const statuses = statusesByKind[entry.kind];
   const game = entry.kind === "game";
-  const label = game
-    ? "Game status"
-    : entry.kind === "movie"
-      ? "Movie status"
-      : "TV show status";
+  const saved = consoleMembership(entry);
+  const revision = JSON.stringify(saved);
+  const [edit, setEdit] = useState<{
+    revision: string;
+    value: ConsoleMembership;
+  }>();
+  const draft = edit?.revision === revision ? edit.value : saved;
+  const platformless = !saved.xbox_status && !saved.playstation_status;
+  const label = entry.kind === "movie" ? "Movie status" : "TV show status";
 
   async function run(action: string, write: () => Promise<void>) {
     if (busy.current) return;
@@ -60,7 +67,7 @@ export function MediaArchiveActions({
         setReloadNeeded(action);
         setFeedback({
           kind: "error",
-          text: "My Collection could not be reloaded after saving.",
+          text: "Xbox / PlayStation could not be reloaded after saving.",
         });
         return;
       }
@@ -69,7 +76,14 @@ export function MediaArchiveActions({
         setConfirming(false);
         onRemoved?.();
       } else {
-        setFeedback({ kind: "status", text: `Status updated to ${action}.` });
+        setEdit(undefined);
+        setFeedback({
+          kind: "status",
+          text:
+            action === "platforms"
+              ? "Console platforms saved."
+              : `Status updated to ${action}.`,
+        });
       }
     } catch (error) {
       setFeedback({
@@ -83,55 +97,93 @@ export function MediaArchiveActions({
   }
 
   function handleStatus(status: MediaEntry["status"]) {
-    if (entry.status === status || reloadNeeded !== null) return;
+    if (
+      entry.kind === "game" ||
+      entry.status === status ||
+      reloadNeeded !== null
+    )
+      return;
     void run(status, () =>
-      game
-        ? setGameStatus(entry.id, status as (typeof gameStatuses)[number])
-        : updateStatus(
-            entry.id,
-            entry.kind === "movie"
-              ? {
-                  kind: "movie",
-                  status: status as "Watchlist" | "Watched",
-                }
-              : {
-                  kind: "tv",
-                  status: status as "Watchlist" | "Watching" | "Completed",
-                },
-          ),
+      updateStatus(
+        entry.id,
+        entry.kind === "movie"
+          ? {
+              kind: "movie",
+              status: status as "Watchlist" | "Watched",
+            }
+          : {
+              kind: "tv",
+              status: status as "Watchlist" | "Watching" | "Completed",
+            },
+      ),
     );
   }
 
   return (
     <div className="movie-actions">
-      {game && (
-        <p className="game-membership" role="status">
-          In My Collection
-        </p>
+      {game ? (
+        <form
+          className="console-actions"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (
+              JSON.stringify(draft) !== revision &&
+              reloadNeeded === null &&
+              !confirming
+            )
+              void run("platforms", () => setConsoleMembership(entry, draft));
+          }}
+        >
+          {platformless && (
+            <p className="quiet">
+              Platform not assigned
+              {gameStatuses.some((status) => status === entry.status)
+                ? ` · Saved status: ${entry.status}`
+                : ""}
+            </p>
+          )}
+          <ConsolePlatformFields
+            value={draft}
+            onChange={(value) => setEdit({ revision, value })}
+            disabled={pending !== null || reloadNeeded !== null || confirming}
+          />
+          <div className="movie-add-row">
+            <button
+              type="submit"
+              disabled={
+                JSON.stringify(draft) === revision ||
+                pending !== null ||
+                reloadNeeded !== null ||
+                confirming
+              }
+            >
+              {pending === "platforms" ? "Saving…" : "Save platforms"}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <div className="movie-status-row" role="group" aria-label={label}>
+          {statusesByKind[entry.kind].map((status) => (
+            <button
+              key={status}
+              type="button"
+              aria-pressed={entry.status === status}
+              disabled={
+                pending !== null ||
+                reloadNeeded !== null ||
+                entry.status === status
+              }
+              onClick={() => handleStatus(status)}
+            >
+              {pending === status ? "Saving…" : status}
+            </button>
+          ))}
+        </div>
       )}
-      <div className="movie-status-row" role="group" aria-label={label}>
-        {statuses.map((status) => (
-          <button
-            key={status}
-            type="button"
-            aria-pressed={entry.status === status}
-            disabled={
-              pending !== null ||
-              reloadNeeded !== null ||
-              entry.status === status
-            }
-            onClick={() => handleStatus(status)}
-          >
-            {pending === status ? "Saving…" : status}
-          </button>
-        ))}
-      </div>
-      <div
-        className="movie-utility-row"
-        role="group"
-        aria-label="Archive maintenance"
-      >
-        {secondaryAction}
+      {secondaryAction && (
+        <div className="movie-utility-row">{secondaryAction}</div>
+      )}
+      <div className="movie-removal-row">
         {!confirming && (
           <button
             type="button"
@@ -157,7 +209,7 @@ export function MediaArchiveActions({
         >
           <p>
             Remove &ldquo;{entry.title}&rdquo; from{" "}
-            {game ? "My Collection" : "your archive"}?
+            {game ? "Xbox / PlayStation" : "your archive"}?
           </p>
           <div className="movie-confirm-actions">
             <button
@@ -207,7 +259,7 @@ export function MediaArchiveActions({
           disabled={pending !== null}
           onClick={() => void run(reloadNeeded, async () => {})}
         >
-          Reload My Collection
+          Reload Xbox / PlayStation
         </button>
       )}
     </div>

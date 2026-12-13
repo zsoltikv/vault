@@ -569,3 +569,13 @@ Automatic Steam synchronization was verified. Manual Steam synchronization and r
 Feature development is complete. Final delivery remains subject to successful CI and deployment.
 
 Everything leaves a trace.
+
+## Post-release maintenance — Console Archive Refinement
+
+Xbox / PlayStation replaces My Collection. One manual title keeps its IGDB identity and optional, independently editable Xbox and PlayStation statuses. Existing platformless titles stay unassigned with their saved status intact. Backlog is retained for compatibility but removed from active workflows. Steam and Perfect Games remain independent; console completion is not Steam verification.
+
+Overview retains Currently Watching, the media watchlist, and console queues and summaries without Recently Added. Detail controls group personal choices and separate refresh from removal. Game artwork plates are larger; playtime and movie runtime use hours and minutes, completion percentages are whole numbers, and Last Played uses Budapest time. Steam AppIDs are internal. No renderer, provider, scheduler, authentication or service worker changes.
+
+The [backup and rollout guide](BACKUP_RESTORE.md#console-archive-rollout) describes the additive migration and conditional version 2 export. Production, hosted providers and physical iPhone were not accessed for this iteration.
+
+Local verification: strict TypeScript and the disconnected production build, ESLint, Prettier, 140 Vitest tests, and `git diff --check` passed. The targeted Playwright follow-up reported 30 passing cases across Chromium and iPhone-profile WebKit; the final console persistence and visual rerun passed 4/4. The PostgreSQL 16 rehearsal initialized all migrations from scratch and passed the two-connection backup/Steam lock test. The embedded PostgreSQL tests covered a populated upgrade, v1/v2 restore, owner/anonymous/non-owner boundaries and merge idempotence. Synthetic renders were reviewed at 1440 × 900, 390 × 844 and 430 × 932. Full GitHub CI and physical-device acceptance remain release steps.

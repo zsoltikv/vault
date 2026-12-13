@@ -1,3 +1,7 @@
+import {
+  formatAchievementPercent,
+  formatDuration,
+} from "../archive/archiveFormat";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Medal, Trophy } from "lucide-react";
 import { loadSteamCollection, saveSteamStatus } from "../../services/steam";
@@ -8,7 +12,7 @@ import {
   type SteamLibraryRow,
   type SteamStatus,
 } from "../../services/steamRows";
-import type { GameDetails } from "../../services/igdb";
+import { gameImageUrl, type GameDetails } from "../../services/igdb";
 import { ArchiveDialog } from "../archive/ArchiveDialog";
 import { SteamSyncPanel } from "./SteamSyncPanel";
 import {
@@ -381,13 +385,20 @@ function SteamGame({
     }
   }
 
+  const displayStatus = onStatus ? game.status : status;
+  const landscape = gameImageUrl(details?.artwork ?? null, "720p");
   const statusControl = (id: string) => (
-    <div className="steam-status">
-      <label htmlFor={id}>Status</label>
+    <div
+      className="steam-status"
+      data-assigned={
+        displayStatus !== "Backlog" && displayStatus !== "Unassigned"
+      }
+    >
+      <label htmlFor={id}>Personal status</label>
       <select
         id={id}
-        aria-label={"Status for " + title + ", AppID " + game.app_id}
-        value={onStatus ? game.status : status}
+        aria-label={"Status for " + title}
+        value={displayStatus}
         disabled={pending}
         onChange={(event) => {
           const next = steamStatuses.find(
@@ -396,6 +407,11 @@ function SteamGame({
           if (next !== undefined) void changeStatus(next);
         }}
       >
+        {displayStatus === "Backlog" && (
+          <option value="Backlog" disabled>
+            No active status
+          </option>
+        )}
         {steamStatuses.map((option) => (
           <option key={option} value={option}>
             {option}
@@ -417,6 +433,7 @@ function SteamGame({
           title={title}
           path={details?.cover ?? null}
           fallbackUrl={game.icon_url}
+          landscapeFallback={landscape}
         />
       </div>
       <div className="steam-title">
@@ -424,13 +441,12 @@ function SteamGame({
           type="button"
           className="steam-detail-trigger"
           aria-haspopup="dialog"
-          aria-label={"View " + title + ", AppID " + game.app_id}
+          aria-label={"View " + title}
           onClick={(event) => openDetail(game.app_id, event.currentTarget)}
         >
           <strong>{title}</strong>
           <ArrowRight size={17} aria-hidden="true" />
         </button>
-        <span>AppID {game.app_id}</span>
       </div>
       <div className="steam-row-telemetry">
         {summary?.perfect_game === true && (
@@ -444,11 +460,16 @@ function SteamGame({
         <span>
           {game.total_minutes === null
             ? "Playtime unavailable"
-            : game.total_minutes.toLocaleString("en") + " min played"}
+            : formatDuration(game.total_minutes) + " played"}
         </span>
         {summary?.completion_percent != null && (
           <span>
-            {summary.completion_percent}% achievements
+            {formatAchievementPercent(
+              summary.completion_percent,
+              summary.unlocked_count,
+              summary.achievement_total,
+            )}{" "}
+            achievements
             {!currentSnapshot && " · Last verified"}
           </span>
         )}

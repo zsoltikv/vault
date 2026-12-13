@@ -49,16 +49,24 @@ export function isDuplicateGame(error: unknown) {
 }
 
 export function gameMutationError(error: unknown) {
-  if (isDuplicateGame(error)) return "This game is already in My Collection.";
+  if (isDuplicateGame(error))
+    return "This game is already in Xbox / PlayStation.";
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "PGRST116"
+  )
+    return "This title has changed. Reload the archive before editing it again.";
   if (typeof error === "object" && error !== null && "status" in error) {
     if (error.status === 401)
-      return "Your session has expired. Sign in again to manage My Collection.";
+      return "Your session has expired. Sign in again to manage Xbox / PlayStation.";
     if (error.status === 403)
-      return "Owner authorization is required to manage My Collection.";
+      return "Owner authorization is required to manage Xbox / PlayStation.";
   }
   if (error instanceof IgdbError)
     return "Could not save IGDB metadata. No game was added. Try again.";
-  return "Could not confirm the change to My Collection. Try again.";
+  return "Could not confirm the change to Xbox / PlayStation. Try again.";
 }
 
 type DetailOutcome =

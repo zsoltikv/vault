@@ -250,9 +250,7 @@ export function SteamSyncPanel({
               (run.batch.total === undefined ? "" : " / " + run.batch.total) +
               " games processed."}
           {run.batch?.availability &&
-            " AppID " +
-              run.batch.appId +
-              ": " +
+            " Latest game: " +
               Object.entries(run.batch.availability)
                 .map(([source, value]) => source + " " + value)
                 .join(", ") +

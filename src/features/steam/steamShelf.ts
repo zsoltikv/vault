@@ -10,15 +10,21 @@ export const steamSorts = [
 ] as const;
 export type SteamSort = (typeof steamSorts)[number];
 
-export function steamTitle(
+function knownTitle(
   game: SteamLibraryRow,
   metadata: SteamShelfData["metadata"],
 ) {
   return (
     game.title ??
-    (game.igdb_id === null ? undefined : metadata.get(game.igdb_id)?.title) ??
-    "Steam App " + game.app_id
+    (game.igdb_id === null ? undefined : metadata.get(game.igdb_id)?.title)
   );
+}
+
+export function steamTitle(
+  game: SteamLibraryRow,
+  metadata: SteamShelfData["metadata"],
+) {
+  return knownTitle(game, metadata) ?? "Untitled Steam game";
 }
 
 function descending(a: number | null, b: number | null) {
@@ -37,11 +43,14 @@ export function steamShelf(
     data.achievements?.map((row) => [row.app_id, row.completion_percent]),
   );
   const title = (row: SteamLibraryRow) => steamTitle(row, data.metadata);
+  const sortTitle = (row: SteamLibraryRow) =>
+    knownTitle(row, data.metadata) ?? "Steam App " + row.app_id;
   return data.library
     .filter(
       (row) =>
         (filter === "All" || row.status === filter) &&
         (title(row).toLocaleLowerCase("en").includes(text) ||
+          sortTitle(row).toLocaleLowerCase("en").includes(text) ||
           String(row.app_id).includes(text) ||
           (row.igdb_id !== null &&
             data.metadata
@@ -69,7 +78,9 @@ export function steamShelf(
           break;
       }
       return (
-        order || title(a).localeCompare(title(b), "en") || a.app_id - b.app_id
+        order ||
+        sortTitle(a).localeCompare(sortTitle(b), "en") ||
+        a.app_id - b.app_id
       );
     });
 }

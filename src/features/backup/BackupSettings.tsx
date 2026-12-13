@@ -20,13 +20,16 @@ const labels: Record<BackupBucket, string> = {
   igdb: "IGDB details",
   ownership: "Legacy Steam links",
   steam_statuses: "Steam statuses",
+  console_platforms: "Console platform records",
 };
 
 function Summary({ preview }: { preview: RestorePreview }) {
   return (
     <ul className="backup-summary">
       {(Object.keys(labels) as BackupBucket[]).map((bucket) => {
-        const { add, match, keep, update } = preview.counts[bucket];
+        const counts = preview.counts[bucket];
+        if (!counts) return null;
+        const { add, match, keep, update } = counts;
         if (!add && !match && !keep && !update) return null;
         return (
           <li key={bucket}>

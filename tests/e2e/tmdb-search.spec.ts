@@ -870,7 +870,7 @@ test("IGDB details use canonical artwork and restore the paged search without wr
   ).toHaveText(detail.platforms);
   await expect(dialog.getByText("fixture-store-id")).toHaveCount(0);
   await expect(
-    dialog.getByRole("button", { name: "Add to My Collection" }),
+    dialog.getByRole("button", { name: "Add to Xbox / PlayStation" }),
   ).toBeDisabled();
   const cover = dialog.getByRole("img", { name: "Aster Vale poster" });
   await expect(cover).toHaveAttribute("src", /t_cover_big\/co_canonical\.jpg$/);

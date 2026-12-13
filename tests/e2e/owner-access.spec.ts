@@ -108,12 +108,13 @@ test("owner restoration reads from the server after reload and fresh login after
   }
   await login(page);
   await expect(page).toHaveURL(base);
-  const recentTitle = page
-    .locator(".queue-recent")
+  const savedTitle = page
+    .locator(".media-grid")
     .getByRole("button", { name: /Synthetic archive title/ });
-  await expect(recentTitle).toBeVisible();
+  await page.getByRole("link", { name: "Movies", exact: true }).click();
+  await expect(savedTitle).toBeVisible();
   await page.reload();
-  await expect(recentTitle).toBeVisible();
+  await expect(savedTitle).toBeVisible();
   const cached = await page.evaluate(async () =>
     (
       await Promise.all(
@@ -140,7 +141,8 @@ test("owner restoration reads from the server after reload and fresh login after
   ).toBeVisible();
   await expect(page.getByText("Synthetic archive title")).toHaveCount(0);
   await login(page);
-  await expect(recentTitle).toBeVisible();
+  await page.getByRole("link", { name: "Movies", exact: true }).click();
+  await expect(savedTitle).toBeVisible();
   expect(reads()).toBeGreaterThanOrEqual(3);
   await page.getByRole("link", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
@@ -167,9 +169,10 @@ test("OAuth cancellation and archive connectivity failure can recover without a 
   await expect(page.getByText("Synthetic archive title")).toHaveCount(0);
   unavailable = false;
   await page.getByRole("button", { name: "Try again" }).click();
+  await page.getByRole("link", { name: "Movies", exact: true }).click();
   await expect(
     page
-      .locator(".queue-recent")
+      .locator(".media-grid")
       .getByRole("button", { name: /Synthetic archive title/ }),
   ).toBeVisible();
 });
@@ -206,7 +209,7 @@ test("archive navigation, filters, keyboard detail and search", async ({
   await login(page);
   await expect(
     page.getByRole("heading", { name: "Recently added" }),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await page.screenshot({
     path: info.outputPath("dashboard.png"),
     fullPage: true,
@@ -247,7 +250,9 @@ test("archive navigation, filters, keyboard detail and search", async ({
     .getByRole("navigation", { name: "Archive" })
     .getByRole("link", { name: "Games" })
     .click();
-  await expect(page.getByText("No games in My Collection yet.")).toBeVisible();
+  await expect(
+    page.getByText("No games in Xbox / PlayStation yet."),
+  ).toBeVisible();
   await page.screenshot({ path: info.outputPath("games-tablet.png") });
   await page.reload();
   await expect(
@@ -289,7 +294,7 @@ test("empty archive shows real zeros, not invented titles", async ({
   );
   await login(page);
   await expect(
-    page.getByText("Your archive is empty. Saved titles will appear here."),
+    page.locator(".queue-watching").getByText("No titles in this queue."),
   ).toBeVisible();
   await expect(page.locator(".metrics b")).toHaveText(["0", "0", "0", "0"]);
   await expect(page.locator(".metrics a")).toHaveText([

@@ -1,3 +1,4 @@
+import { formatDuration } from "./archiveFormat";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Check, Plus, RefreshCw } from "lucide-react";
 import type {
@@ -239,11 +240,6 @@ export function TmdbDetailView({
               <span className="archive-label">
                 {details.kind === "movie" ? "Movie" : "TV Show"}
               </span>
-              {archiveMatch && (
-                <span className="archive-badge">
-                  In archive · {archiveMatch.status}
-                </span>
-              )}
             </div>
 
             {details.title !== initialTitle && (
@@ -260,7 +256,9 @@ export function TmdbDetailView({
               ) : details.year ? (
                 <span>{details.year}</span>
               ) : null}
-              {details.runtime !== null && <span>{details.runtime} min</span>}
+              {details.runtime !== null && (
+                <span>{formatDuration(details.runtime)}</span>
+              )}
             </div>
 
             {details.genres.length > 0 && (
@@ -276,6 +274,11 @@ export function TmdbDetailView({
             </p>
 
             <div className="tmdb-movie-controls">
+              {archiveMatch && (
+                <span className="archive-badge">
+                  In archive · {archiveMatch.status}
+                </span>
+              )}
               {!archiveMatch ? (
                 <div className="movie-add-row">
                   {details.kind === "movie" ? (

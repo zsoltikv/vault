@@ -20,6 +20,7 @@ const targetMovie = "10000000-0000-4000-8000-000000000007";
 const unsupported = "10000000-0000-4000-8000-000000000008";
 const stamp = "2024-01-02T03:04:05.001+00:00";
 const migrationDir = "supabase/migrations";
+const consoleMigration = "202612130013_console_archive.sql";
 let backup: BackupDocument;
 
 beforeAll(async () => {
@@ -30,7 +31,7 @@ beforeAll(async () => {
       select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
     insert into auth.users values ('${outsider}');`);
   for (const migration of (await readdir(migrationDir)).sort()) {
-    if (!migration.endsWith(".sql")) continue;
+    if (!migration.endsWith(".sql") || migration === consoleMigration) continue;
     await db.exec(await readFile(`${migrationDir}/${migration}`, "utf8"));
   }
   await db.exec(`
@@ -38,6 +39,25 @@ beforeAll(async () => {
     insert into auth.users values ('${owner}');
     insert into auth.identities values ('${owner}','github','101');`);
   await seed();
+  await db.exec(
+    `update public.collection_entries set status='Backlog' where id='${game}'`,
+  );
+  backup = await rpc("export_vault_backup()");
+  await db.exec(await readFile(`${migrationDir}/${consoleMigration}`, "utf8"));
+  const preserved = await db.query(
+    "select status, xbox_status, playstation_status from public.collection_entries where id=$1",
+    [game],
+  );
+  expect(preserved.rows).toEqual([
+    { status: "Backlog", xbox_status: null, playstation_status: null },
+  ]);
+  expect((await rpc<BackupDocument>("export_vault_backup()")).entries).toEqual(
+    backup.entries,
+  );
+  // Keep the original suite's fixture statuses after the preservation rehearsal.
+  await db.exec(
+    `update public.collection_entries set status='Wishlist' where id='${game}'`,
+  );
   backup = await rpc("export_vault_backup()");
 }, 30_000);
 
@@ -107,6 +127,161 @@ const apply = (revision: string, value: unknown = backup) =>
     JSON.stringify(value),
     revision,
   ]);
+
+test("adds Xbox, PlayStation and dual-platform titles atomically under owner RLS", async () => {
+  const add = "add_console_game($1,$2,$3,$4)";
+  const args = ["Synthetic console title", 99, "Playing", "Completed"];
+  await expect(rpc(add, args, "anon", outsider)).rejects.toThrow(
+    /permission denied/,
+  );
+  await expect(rpc(add, args, "authenticated", outsider)).rejects.toThrow(
+    /Owner access required/,
+  );
+  await expect(
+    rpc(add, ["Invalid", 88, "Backlog", "Completed"]),
+  ).rejects.toThrow(/console_xbox_status/);
+  await expect(rpc(add, ["Missing", 88, null, null])).rejects.toThrow(
+    /Choose at least one/,
+  );
+  const xbox = await rpc<string>(add, ["Xbox only", 88, "Wishlist", null]);
+  await rpc(add, ["PlayStation only", 89, null, "Playing"]);
+  const dual = await rpc<string>(add, args);
+  await expect(rpc(add, args)).rejects.toThrow(/duplicate key/);
+  await expect(
+    db.query(
+      "update public.collection_entries set playstation_status='Backlog' where id=$1",
+      [dual],
+    ),
+  ).rejects.toThrow(/console_playstation_status/);
+  await expect(
+    db.exec(
+      "insert into public.collection_entries(kind,title,status,primary_provider,primary_external_id,xbox_status) values ('game','Orphan','Playing','igdb','911','Playing')",
+    ),
+  ).rejects.toThrow(/foreign key/);
+
+  for (const role of ["anon", "authenticated"]) {
+    const check = db.transaction(async (tx) => {
+      await tx.exec("set local role " + role);
+      await tx.query("select set_config('request.jwt.claim.sub',$1,true)", [
+        outsider,
+      ]);
+      expect(
+        (await tx.query("select xbox_status from public.collection_entries"))
+          .rows,
+      ).toEqual([]);
+      expect(
+        (
+          await tx.query(
+            "update public.collection_entries set xbox_status=null returning id",
+          )
+        ).rows,
+      ).toEqual([]);
+    });
+    if (role === "anon")
+      await expect(check).rejects.toThrow(/permission denied/);
+    else await check;
+  }
+  await db.transaction(async (tx) => {
+    await tx.exec("set local role authenticated");
+    await tx.query("select set_config('request.jwt.claim.sub',$1,true)", [
+      owner,
+    ]);
+    await tx.query(
+      "update public.collection_entries set xbox_status=null where id=$1",
+      [dual],
+    );
+    await tx.query("delete from public.collection_entries where id=$1", [xbox]);
+  });
+  const snapshot = validateBackup(await rpc("export_vault_backup()"));
+  expect(snapshot.version).toBe(2);
+  expect(snapshot.console_platforms).toEqual(
+    expect.arrayContaining([
+      { entry_id: dual, platform: "playstation", status: "Completed" },
+    ]),
+  );
+  expect(snapshot.console_platforms).toHaveLength(2);
+});
+
+test("round-trips both consoles, remaps canonical IDs, keeps conflicts and rejects stale previews", async () => {
+  await seed();
+  await db.query(
+    "update public.collection_entries set xbox_status='Completed', playstation_status='Playing' where id=$1",
+    [game],
+  );
+  await expect(
+    db.query(
+      "update public.collection_entries set xbox_status='Playing' where id=$1",
+      [legacy],
+    ),
+  ).rejects.toThrow(/console_status_scope/);
+  const snapshot = validateBackup(await rpc("export_vault_backup()"));
+  expect(snapshot.version).toBe(2);
+  expect(snapshot.console_platforms).toEqual([
+    { entry_id: game, platform: "playstation", status: "Playing" },
+    { entry_id: game, platform: "xbox", status: "Completed" },
+  ]);
+  for (const console_platforms of [
+    [{ entry_id: game, platform: "switch", status: "Playing" }],
+    [{ entry_id: movie, platform: "xbox", status: "Playing" }],
+    [{ entry_id: game, platform: "xbox", status: "Backlog" }],
+    [snapshot.console_platforms, snapshot.console_platforms].flat(),
+  ]) {
+    const invalid = { ...snapshot, console_platforms };
+    expect(() => validateBackup(invalid)).toThrow();
+    await expect(preview(invalid)).rejects.toThrow();
+  }
+  const stale = await preview(snapshot);
+  await db.query(
+    "update public.collection_entries set xbox_status='Playing' where id=$1",
+    [game],
+  );
+  await expect(apply(stale.revision, snapshot)).rejects.toThrow(/stale/);
+
+  await db.query("delete from public.collection_entries where id=$1", [game]);
+  const dest = await rpc<string>("add_console_game($1,$2,$3,$4)", [
+    "Matching canonical title",
+    15,
+    "Wishlist",
+    null,
+  ]);
+  expect(dest).not.toBe(game);
+  const incoming = await preview(snapshot);
+  expect(incoming.counts.console_platforms).toEqual({
+    add: 1,
+    match: 0,
+    keep: 1,
+    update: 0,
+  });
+  await apply(incoming.revision, snapshot);
+  const restored = await rpc<BackupDocument>("export_vault_backup()");
+  expect(restored.console_platforms).toEqual([
+    { entry_id: dest, platform: "playstation", status: "Playing" },
+    { entry_id: dest, platform: "xbox", status: "Wishlist" },
+  ]);
+  const repeat = await preview(snapshot);
+  expect(repeat.counts.console_platforms).toEqual({
+    add: 0,
+    match: 1,
+    keep: 1,
+    update: 0,
+  });
+  await apply(repeat.revision, snapshot);
+  expect(
+    (await rpc<BackupDocument>("export_vault_backup()")).console_platforms,
+  ).toEqual(restored.console_platforms);
+  await apply((await preview(backup)).revision, backup);
+  expect(
+    (await rpc<BackupDocument>("export_vault_backup()")).console_platforms,
+  ).toEqual(restored.console_platforms);
+
+  await db.query("delete from public.collection_entries where id=$1", [dest]);
+  const missing = await preview(snapshot);
+  expect(missing.counts.console_platforms?.add).toBe(2);
+  await apply(missing.revision, snapshot);
+  expect(
+    (await rpc<BackupDocument>("export_vault_backup()")).console_platforms,
+  ).toEqual(snapshot.console_platforms);
+});
 
 test("validates ownership timestamp order at PostgreSQL precision", async () => {
   const link = (backup.ownership as Record<string, unknown>[])[0]!;

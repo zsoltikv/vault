@@ -22,6 +22,14 @@ Phase 4A adds a fixed-route TMDB Edge Function: Auth verifies the caller, a call
 
 For future Phase 4C rendering, keep the decorative Image Gateway independent of owner data and provider services. Mount it behind semantic UI as an optional enhancement to a static composition; a renderer failure must not unmount the workspace.
 
+## Manual Xbox / PlayStation archive
+
+The existing manual game entry remains the canonical title and sole IGDB relationship. Two nullable, checked slots (`xbox_status`, `playstation_status`) represent independent platform memberships. Each slot can occur only once per title; NULL is no membership. They are restricted to manual game rows and inherit collection owner RLS. The invoker-rights `add_console_game` RPC inserts the canonical title and both memberships atomically; editing updates the same row only when both loaded slots still match. The existing canonical key prevents duplicate titles, and deleting the row removes both slots with no orphan records. The title-wide status is retained and shown as a fallback when no platform is selected. New titles store their initial selected status as this compatibility value (Xbox first when both are selected); changing or clearing a platform never rewrites it. No status is inferred from IGDB or Steam. Legacy Backlog stays in storage and backups, not as a selectable status. No console account integration or Edge Function change.
+
+Overview counts unique console titles and unique titles per status; a title with differing console statuses can appear under more than one status. Platform and status filters match the same membership. The two Steam views read native Steam records only. See [migration rollout and backup contract](BACKUP_RESTORE.md#console-archive-rollout).
+
+## Historical phases
+
 ## Phase 5A: Game identity boundaries
 
 The old kind/provider/external-ID key was archive-wide, and ownership could reference aliases from multiple providers on one game entry. The additive migration scopes identifier uniqueness to kind, collection context, provider and ID. Film and TV retain the existing default namespace and keep their RPCs and foreign keys. Game contexts are `manual` (My Collection), `steam` and `xbox`. Ownership and platform aliases must reference the matching platform context. Existing single-provider game aliases identify the context of their existing row; ambiguous mixed-provider entries stop the transaction rather than silently splitting or merging data.

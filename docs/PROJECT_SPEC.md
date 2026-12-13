@@ -2,14 +2,14 @@
 
 VAULT — Your media. Your universe. One explicitly authorized owner tracks movies, television series and video games. English UI, Hungarian owner communication. Prioritize iPhone without compromising desktop, laptop or tablet. Host the public shell on GitHub Pages at /vault/; target zero recurring cost. Do not introduce paid services without permission.
 
-| Area          | Required behavior                                                                                                                                                                                |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Dashboard     | Collection overview, statistics, recently added titles, currently watching and playing.                                                                                                          |
-| Movies        | TMDB search/add, posters and backdrops, genres, description, release date and runtime. Watchlist or Watched.                                                                                     |
-| TV Shows      | TMDB search/add with artwork and metadata. Watchlist, Watching or Completed. Track individual seasons, never episodes.                                                                           |
-| Games         | Two independent contexts: My Collection (manual, IGDB-backed) and Steam Collection. Track Wishlist, Backlog, Playing or Completed independently. Never infer completion from provider telemetry. |
-| Global search | Find all three media types, show artwork and relevant metadata, add with a chosen status.                                                                                                        |
-| Settings      | GitHub sign-in, synchronization/account state, Steam integration, versioned JSON backup export/import and required API attribution.                                                              |
+| Area          | Required behavior                                                                                                                                          |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dashboard     | Collection overview, statistics, Currently Watching, media watchlist and console queues.                                                                   |
+| Movies        | TMDB search/add, posters and backdrops, genres, description, release date and runtime. Watchlist or Watched.                                               |
+| TV Shows      | TMDB search/add with artwork and metadata. Watchlist, Watching or Completed. Track individual seasons, never episodes.                                     |
+| Games         | Xbox / PlayStation (manual, IGDB-backed), Steam Collection and Perfect Games (verified Steam view). Never infer manual completion from provider telemetry. |
+| Global search | Find all three media types, show artwork and relevant metadata, add with a chosen status.                                                                  |
+| Settings      | GitHub sign-in, synchronization/account state, Steam integration, versioned JSON backup export/import and required API attribution.                        |
 
 Supabase Auth (GitHub OAuth), backend owner authorization, PostgreSQL and RLS guard every personal collection. Restore synced records after Safari website-data deletion and reauthentication. Browser storage must not be authoritative. Privileged API credentials stay server-side only. Private collection data must never enter the public repository.
 
@@ -23,11 +23,11 @@ Visual identity: follow the approved [Image Gateway design system](DESIGN_SYSTEM
 
 ## Game collection contexts
 
-My Collection is manually managed and IGDB-backed. Steam Collection owns its imported library. Xbox and PlayStation integrations are excluded. The same IGDB title may have a separate record and status in each context. Deduplicate within each context only; never automatically merge across contexts. Shared IGDB catalog metadata is encouraged, but ownership, playtime, achievements, activity and statistics remain separate. Provider authentication, synchronization, caching, errors and refreshes are independent; one provider failing or disconnecting must not affect another context. Movie and TV behavior is unchanged.
+Xbox / PlayStation is manual and IGDB-backed. Select either or both consoles and assign Wishlist, Playing or Completed per platform. Platform selection is personal, not inferred from IGDB catalog platforms. Existing unassigned titles and their saved statuses remain accessible. Clearing the last platform leaves the title unassigned; removing the title itself requires confirmation. Legacy Backlog values are readable by the system and replaceable, but are not an active status or filter. Steam Collection remains independent; a console status never changes Steam or creates a verified Perfect Game. No Xbox or PlayStation account, library or achievement integration exists.
 
 ## Approved Steam scope (future games phase)
 
-Using official Steam Web API data where available, display profile/avatar, owned games and supported free-to-play games, Steam App IDs and artwork. Record total and last-two-week playtime, last played time, and available Windows, Linux, macOS and Steam Deck playtime without assuming metrics are additive. Include locked/unlocked achievements, names, descriptions, icons, unlock times, global rarity, per-game completion and perfect games.
+Using official Steam Web API data where available, display profile/avatar, owned games and supported free-to-play games, and artwork (Steam AppIDs remain internal). Record total and last-two-week playtime, last played time, and available Windows, Linux, macOS and Steam Deck playtime without assuming metrics are additive. Include locked/unlocked achievements, names, descriptions, icons, unlock times, global rarity, per-game completion and perfect games.
 
 The gaming dashboard will show total games, aggregate playtime, unlocked achievements, perfect games, most/recently played games, completion progress and rarest unlocked achievements, with individual game pages. A perfect game means all known achievements unlocked with a complete nonempty denominator; it never sets the manual Completed status.
 

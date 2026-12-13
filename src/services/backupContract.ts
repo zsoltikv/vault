@@ -1,3 +1,4 @@
+import { consoles, gameStatuses } from "./consoleArchive";
 import schema from "./backupSchema.json";
 
 const backupMaxBytes = 8 * 1024 * 1024;
@@ -31,17 +32,24 @@ const keys = {
   igdb: ["igdb_id"],
   ownership: ["platform", "platform_game_id"],
   steam_statuses: ["app_id"],
+  console_platforms: ["entry_id", "platform"],
 } as const;
 
 export type BackupBucket = keyof typeof keys;
 export type RestorePreview = {
-  counts: Record<
-    BackupBucket,
-    { add: number; match: number; keep: number; update: number }
-  >;
+  counts: Record<Exclude<BackupBucket, "console_platforms">, BucketCounts> & {
+    console_platforms?: BucketCounts;
+  };
   blocked: number;
   missingSteamAppIds: number[];
   revision: string;
+};
+
+type BucketCounts = {
+  add: number;
+  match: number;
+  keep: number;
+  update: number;
 };
 
 function shape(value: unknown, rule: Rule, location: string): void {
@@ -118,14 +126,35 @@ function timestampMicros(value: string) {
 }
 
 export function validateBackup(input: unknown): BackupDocument {
-  shape(input, schema as unknown as Rule, "backup");
+  const v2 =
+    input !== null &&
+    typeof input === "object" &&
+    "version" in input &&
+    input.version === 2;
+  const contract = v2
+    ? {
+        ...schema,
+        version: { type: "enum", values: [2] },
+        console_platforms: {
+          type: "array",
+          max: 20000,
+          items: {
+            entry_id: schema.entries.items.id,
+            platform: { type: "enum", values: consoles.map(({ id }) => id) },
+            status: { type: "enum", values: gameStatuses },
+          },
+        },
+      }
+    : schema;
+  shape(input, contract as unknown as Rule, "backup");
   const document = input as BackupDocument;
   const rows = document as Record<BackupBucket, Row[]>;
   for (const bucket of Object.keys(keys) as BackupBucket[]) {
+    const records = rows[bucket] ?? [];
     const identities = new Set(
-      rows[bucket].map((item) => identity(item, keys[bucket])),
+      records.map((item) => identity(item, keys[bucket])),
     );
-    if (identities.size !== rows[bucket].length)
+    if (identities.size !== records.length)
       throw new Error(`Duplicate identity in ${bucket}.`);
   }
   const entries = new Map(rows.entries.map((item) => [item.id, item]));
@@ -183,6 +212,10 @@ export function validateBackup(input: unknown): BackupDocument {
         (item.provider === "tmdb" &&
           (item.kind === "game" || !/^[1-9][0-9]{0,8}$/.test(id)))
       );
+    }) ||
+    rows.console_platforms?.some((item) => {
+      const entry = entries.get(item.entry_id);
+      return entry?.kind !== "game" || entry.collection_context !== "manual";
     }) ||
     rows.seasons.some((item) => entries.get(item.entry_id)?.kind !== "tv") ||
     rows.tmdb.some(

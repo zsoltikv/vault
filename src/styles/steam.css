@@ -27,6 +27,8 @@
 
 .steam-detail .steam-status {
   max-width: 17rem;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
 }
 
 .steam-detail-section {
@@ -117,18 +119,18 @@
 
 .steam-row {
   display: grid;
-  grid-template-columns: 94px minmax(0, 1fr) minmax(120px, 0.45fr) minmax(
-      124px,
-      auto
-    );
+  grid-template-columns:
+    clamp(120px, 12vw, 172px) minmax(0, 1fr) minmax(148px, 0.6fr)
+    minmax(140px, 0.4fr);
   align-items: center;
   gap: clamp(10px, 1.5vw, 22px);
-  padding-block: 12px;
+  padding-block: 18px;
   border-bottom: 1px solid var(--line);
 }
 
 .steam-index .steam-row .media-tile-art {
-  aspect-ratio: 1.65;
+  aspect-ratio: 3 / 4;
+  background: var(--obsidian);
   border: 1px solid var(--line);
   overflow: hidden;
 }
@@ -136,7 +138,7 @@
 .steam-row .media-tile-art img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 
 .steam-row .media-tile-art .poster-icon {
@@ -161,7 +163,6 @@
 .steam-detail-trigger:hover svg {
   color: var(--crimson-text);
 }
-.steam-title > span,
 .steam-row-telemetry,
 .steam-status label {
   color: var(--silver);
@@ -190,17 +191,22 @@
   .steam-shelf-controls label:first-child {
     grid-column: 1 / -1;
   }
-  .steam-row {
-    grid-template-columns: 58px minmax(0, 1fr) minmax(95px, auto);
-    row-gap: 6px;
+  .steam-index > .steam-row {
+    grid-template-columns: clamp(104px, 29vw, 138px) minmax(0, 1fr);
+    gap: 8px 16px;
+    align-items: start;
+  }
+  .steam-index .steam-row .media-tile-art {
+    grid-row: 1 / span 2;
   }
   .steam-row-telemetry {
     grid-column: 2;
     grid-row: 2;
   }
-  .steam-row .steam-status {
-    grid-column: 3;
-    grid-row: 1 / span 2;
+  .steam-row > .steam-status {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    padding-top: 8px;
   }
   .steam-detail-trigger svg {
     display: none;
@@ -315,9 +321,6 @@
 }
 
 .perfect-index > .steam-row {
-  grid-template-columns:
-    clamp(72px, 10vw, 124px) minmax(0, 1fr) minmax(155px, 0.7fr)
-    minmax(122px, auto);
   padding: clamp(16px, 2vw, 28px);
   background: var(--obsidian);
 }
@@ -330,11 +333,6 @@
 
 .perfect-index .steam-detail-trigger strong {
   font-size: clamp(24px, 3vw, 40px);
-}
-
-.perfect-index .steam-title > span {
-  display: block;
-  font: 500 11px/1.5 var(--mono);
 }
 
 .perfect-index .steam-row-telemetry {
@@ -358,21 +356,13 @@
 }
 
 @media (max-width: 700px) {
-  .perfect-index > .steam-row {
-    grid-template-columns: 64px minmax(0, 1fr);
-    gap: 8px 14px;
-  }
-
-  .perfect-index .steam-row .media-tile-art {
-    grid-row: 1 / span 2;
-    align-self: start;
-  }
-
   .perfect-index .steam-row > .steam-status {
-    grid-column: 2;
-    grid-row: 3;
     padding: 10px 0 0;
     border-inline-start: 0;
     border-top: 1px solid var(--line);
   }
+}
+
+.workspace .steam-status[data-assigned="true"] select {
+  border-color: var(--silver);
 }

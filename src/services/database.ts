@@ -1,3 +1,4 @@
+import type { ConsoleMembership, ConsoleStatus } from "./consoleArchive";
 import type { BackupDocument, RestorePreview } from "./backupContract";
 import type { SteamAchievementSummary, SteamRows } from "./steamRows";
 import type { Details } from "../../supabase/functions/tmdb/contracts";
@@ -13,7 +14,7 @@ export type Entry = MediaState & {
   added_at: string;
   primary_provider: string;
   primary_external_id: string;
-};
+} & Partial<ConsoleMembership>;
 type Table<Row> = {
   Row: Row;
   Insert: Partial<Row>;
@@ -28,7 +29,9 @@ export type Database = {
         metadata: GameDetails;
         observed_at: string;
       }>;
-      collection_entries: Table<Entry & { collection_context: "manual" }>;
+      collection_entries: Table<
+        Entry & ConsoleMembership & { collection_context: "manual" }
+      >;
       tmdb_metadata: Table<{
         entry_id: string;
         kind: "movie" | "tv";
@@ -88,6 +91,15 @@ export type Database = {
         Returns: string;
       };
       is_vault_owner: { Args: Record<never, never>; Returns: boolean };
+      add_console_game: {
+        Args: {
+          p_title: string;
+          p_igdb_id: number;
+          p_xbox_status: ConsoleStatus | null;
+          p_playstation_status: ConsoleStatus | null;
+        };
+        Returns: string;
+      };
       add_collection_entry: {
         Args: {
           p_kind: MediaState["kind"];

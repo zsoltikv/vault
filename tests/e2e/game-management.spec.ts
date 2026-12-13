@@ -31,6 +31,8 @@ function entry(context: "manual" | "steam" | "xbox", status: string) {
     primary_external_id: String(game.id),
     collection_context: context,
     status,
+    xbox_status: null as string | null,
+    playstation_status: null as string | null,
     added_at: "2026-01-01T00:00:00Z",
   };
 }
@@ -137,20 +139,22 @@ function fixture(seeded: { addedAt: string; details: GameDetails }[] = []) {
             status: 500,
             json: { code: "fixture_failure" },
           });
-        if (method === "PATCH")
-          state.manual = entry("manual", request.postDataJSON().status);
-        else state.manual = undefined;
+        if (method === "PATCH") {
+          for (const slot of ["xbox_status", "playstation_status"] as const) {
+            const current = state.manual?.[slot];
+            expect(params.get(slot)).toBe(
+              current ? "eq." + current : "is.null",
+            );
+          }
+          state.manual = { ...state.manual!, ...request.postDataJSON() };
+        } else state.manual = undefined;
         return route.fulfill({ json: { id: "manual-fixture" } });
       }
-      if (pathname.endsWith("/add_collection_entry")) {
+      if (pathname.endsWith("/add_console_game")) {
         state.adds++;
-        const { p_status: status, ...args } = request.postDataJSON();
-        expect(args).toEqual({
-          p_kind: "game",
-          p_provider: "igdb",
-          p_external_id: String(game.id),
-          p_title: game.title,
-        });
+        const { p_xbox_status, p_playstation_status, ...args } =
+          request.postDataJSON();
+        expect(args).toEqual({ p_igdb_id: game.id, p_title: game.title });
         expect(state.saved).toBe(true);
         await state.finishAdd;
         if (state.manual)
@@ -160,7 +164,11 @@ function fixture(seeded: { addedAt: string; details: GameDetails }[] = []) {
             status: 503,
             json: { code: "fixture_failure" },
           });
-        state.manual = entry("manual", status);
+        state.manual = {
+          ...entry("manual", p_xbox_status ?? p_playstation_status),
+          xbox_status: p_xbox_status,
+          playstation_status: p_playstation_status,
+        };
         return route.fulfill({ json: state.manual.id });
       }
       if (pathname.endsWith("/igdb_metadata")) {
@@ -238,14 +246,20 @@ async function signIn(page: Page) {
 const gamesNav = (page: Page) =>
   page.getByRole("link", { name: "Games", exact: true });
 const addButton = (page: Page) =>
-  page.getByRole("button", { name: "Add to My Collection" });
+  page.getByRole("button", { name: "Add to Xbox / PlayStation" });
 const gameCard = (page: Page) =>
   page.getByRole("main").getByRole("button", { name: new RegExp(game.title) });
 
-const gameStatus = (page: Page, name: string) =>
-  page
-    .getByRole("group", { name: "Game status" })
-    .getByRole("button", { name, exact: true });
+const xbox = (page: Page) => page.getByLabel("Xbox status", { exact: true });
+const playstation = (page: Page) =>
+  page.getByLabel("PlayStation status", { exact: true });
+const savePlatforms = (page: Page) =>
+  page.getByRole("button", { name: "Save platforms" });
+
+async function setXbox(page: Page, status: string) {
+  await xbox(page).selectOption(status);
+  await savePlatforms(page).click();
+}
 
 async function openCatalogGame(page: Page) {
   await gamesNav(page).click();
@@ -268,11 +282,11 @@ test("adds one manual copy, restores it after reload and fresh sign-in, and mana
   await signIn(page);
   await gamesNav(page).click();
   await expect(
-    page.getByText("No games in My Collection yet.", { exact: false }),
+    page.getByText("No games in Xbox / PlayStation yet.", { exact: false }),
   ).toBeVisible();
   await openCatalogGame(page);
   await expect(addButton(page)).toBeDisabled();
-  await page.getByLabel("Initial status").selectOption("Backlog");
+  await xbox(page).selectOption("Playing");
   let finishAdd!: () => void;
   state.finishAdd = new Promise((resolve) => {
     finishAdd = resolve;
@@ -284,16 +298,12 @@ test("adds one manual copy, restores it after reload and fresh sign-in, and mana
     await expect(saving).toBeDisabled();
     await saving.dispatchEvent("click");
     expect(state.adds).toBe(1);
-    await expect(
-      page.getByText("In My Collection", { exact: true }),
-    ).toHaveCount(0);
+    await expect(savePlatforms(page)).toHaveCount(0);
   } finally {
     finishAdd();
   }
-  await expect(gameStatus(page, "Backlog")).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(xbox(page)).toHaveValue("Playing");
+  await expect(playstation(page)).toHaveValue("");
   await page.getByRole("button", { name: "Back to results" }).press("Enter");
   await expect(
     page.getByRole("searchbox", { name: "Search titles" }),
@@ -313,17 +323,33 @@ test("adds one manual copy, restores it after reload and fresh sign-in, and mana
   await page.reload();
   await gameCard(page).click();
   await expect(page.getByText(game.overview!)).toBeVisible();
-  for (const status of ["Playing", "Completed", "Wishlist", "Backlog"]) {
-    const button = gameStatus(page, status);
-    await button.click();
-    await expect(button).toHaveAttribute("aria-pressed", "true");
-  }
-  expect(state.updates).toBe(4);
+  await playstation(page).selectOption("Completed");
+  await savePlatforms(page).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Console platforms saved." }),
+  ).toBeVisible();
+  expect(state.manual).toMatchObject({
+    xbox_status: "Playing",
+    playstation_status: "Completed",
+  });
+  await setXbox(page, "Wishlist");
+  await expect.poll(() => state.manual?.xbox_status).toBe("Wishlist");
+  await expect(playstation(page)).toHaveValue("Completed");
+  await setXbox(page, "");
+  await expect
+    .poll(() => state.manual)
+    .toMatchObject({ xbox_status: null, playstation_status: "Completed" });
+  expect(state.updates).toBe(3);
   await page.keyboard.press("Escape");
   await expect(gameCard(page)).toBeFocused();
   await page.getByRole("link", { name: "Movies", exact: true }).click();
   await gamesNav(page).click();
-  await expect(gameCard(page)).toContainText("Backlog");
+  await expect(gameCard(page)).toContainText("PlayStation Completed");
+  const platformFilter = page.getByLabel("Filter by platform");
+  await platformFilter.selectOption("xbox");
+  await expect(gameCard(page)).toHaveCount(0);
+  await platformFilter.selectOption("playstation");
+  await expect(gameCard(page)).toHaveCount(1);
   if (info.project.name === "desktop") {
     const viewport = page.viewportSize()!;
     for (const [width, height] of [
@@ -349,7 +375,7 @@ test("adds one manual copy, restores it after reload and fresh sign-in, and mana
       fresh.getByRole("heading", { name: "Digital memories.", exact: true }),
     ).toBeVisible();
     await expect(gameCard(fresh)).toHaveCount(1);
-    await expect(gameCard(fresh)).toContainText("Backlog");
+    await expect(gameCard(fresh)).toContainText("PlayStation Completed");
     expect(state.sessions).toBe(2);
   } finally {
     await freshContext.close();
@@ -368,7 +394,7 @@ test("adds one manual copy, restores it after reload and fresh sign-in, and mana
         page.getByRole("button", { name: "Close dialog" }),
       ).toBeInViewport();
       await expect(
-        page.getByRole("group", { name: "Game status" }),
+        page.getByRole("group", { name: "Personal platforms" }),
       ).toBeInViewport();
       expect(
         await page
@@ -390,11 +416,22 @@ test("adds one manual copy, restores it after reload and fresh sign-in, and mana
   await expect(remove).toBeFocused();
   await remove.click();
   await page.getByRole("button", { name: "Confirm removal" }).click();
+  await platformFilter.selectOption("All");
   await expect(
-    page.getByText("No games in My Collection yet.", { exact: false }),
+    page.getByText("No games in Xbox / PlayStation yet.", { exact: false }),
   ).toBeVisible();
   expect(state.removes).toBe(1);
   expect(state.saved).toBe(true);
+
+  state.catalogOffline = false;
+  await openCatalogGame(page);
+  await playstation(page).selectOption("Wishlist");
+  await addButton(page).click();
+  await expect(savePlatforms(page)).toBeVisible();
+  expect(state.manual).toMatchObject({
+    xbox_status: null,
+    playstation_status: "Wishlist",
+  });
 });
 
 test("handles failed metadata, writes, and a duplicate from another client", async ({
@@ -405,7 +442,7 @@ test("handles failed metadata, writes, and a duplicate from another client", asy
   await connect(context);
   await signIn(page);
   await openCatalogGame(page);
-  await page.getByLabel("Initial status").selectOption("Wishlist");
+  await xbox(page).selectOption("Wishlist");
   state.fail = "metadata";
   await addButton(page).click();
   await expect(page.getByRole("alert")).toContainText("No game was added");
@@ -419,25 +456,32 @@ test("handles failed metadata, writes, and a duplicate from another client", asy
   state.fail = "";
   await addButton(page).click();
   await expect(page.getByRole("alert")).toContainText(
-    "already in My Collection",
+    "already in Xbox / PlayStation",
   );
-  const backlog = gameStatus(page, "Backlog");
-  await expect(backlog).toHaveAttribute("aria-pressed", "true");
+  await expect(xbox(page)).toHaveValue("");
+  await expect(
+    page
+      .locator(".console-actions")
+      .getByText("Platform not assigned", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("option", { name: "Backlog" })).toHaveCount(0);
   expect(state.refreshes).toBe(2);
 
   state.fail = "update";
-  await gameStatus(page, "Playing").click();
+  await setXbox(page, "Playing");
   await expect(
-    page.getByText("Could not confirm the change to My Collection. Try again."),
+    page.getByText(
+      "Could not confirm the change to Xbox / PlayStation. Try again.",
+    ),
   ).toBeVisible();
-  await expect(backlog).toHaveAttribute("aria-pressed", "true");
+  expect(state.manual?.xbox_status).toBeNull();
   state.fail = "remove";
   await page.getByRole("button", { name: "Remove", exact: true }).click();
   await page.getByRole("button", { name: "Confirm removal" }).click();
   await expect(
     page.getByRole("button", { name: "Confirm removal" }),
   ).toBeEnabled();
-  await expect(backlog).toHaveAttribute("aria-pressed", "true");
+  expect(state.manual?.xbox_status).toBeNull();
   expect(state.manual?.status).toBe("Backlog");
 
   await page.getByRole("button", { name: "Close dialog" }).click();
@@ -447,26 +491,23 @@ test("handles failed metadata, writes, and a duplicate from another client", asy
   await expect(
     page.getByText("Saved IGDB metadata is unavailable."),
   ).toBeVisible();
-  await expect(gameStatus(page, "Backlog")).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(xbox(page)).toHaveValue("");
   await expect(
     page.getByRole("dialog").locator(".poster-fallback"),
   ).toBeVisible();
 
   state.fail = "reload";
-  await gameStatus(page, "Playing").click();
+  await setXbox(page, "Playing");
   await expect(page.getByRole("alert")).toContainText(
     "could not be reloaded after saving",
   );
-  expect(state.manual?.status).toBe("Playing");
+  expect(state.manual).toMatchObject({
+    status: "Backlog",
+    xbox_status: "Playing",
+  });
   state.fail = "";
-  await page.getByRole("button", { name: "Reload My Collection" }).click();
-  await expect(gameStatus(page, "Playing")).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await page.getByRole("button", { name: "Reload Xbox / PlayStation" }).click();
+  await expect(xbox(page)).toHaveValue("Playing");
   expect(state.updates).toBe(2);
 });
 
@@ -479,35 +520,36 @@ test("projects only manual games into dashboard queues and preserves keyboard de
   await connect(context);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await signIn(page);
-  const recent = page.locator(".queue-recent");
+  const recent = page.getByRole("heading", { name: "Recently Added" });
   const playing = page.locator(".queue-playing");
   const wishlist = page.locator(".queue-wishlist");
   const summary = page.getByRole("region", {
-    name: "Game statuses",
+    name: "Console title statuses",
   });
   await expect(
-    page.getByRole("link", { name: "0 Games · My Collection" }),
+    page.getByRole("link", { name: "0 Games · Xbox / PlayStation" }),
   ).toBeVisible();
-  await expect(recent).toContainText("Your archive is empty");
+  await expect(recent).toHaveCount(0);
   await expect(summary).toContainText(
-    "Wishlist: 0 · Backlog: 0 · Playing: 0 · Completed: 0",
+    "Wishlist: 0 · Playing: 0 · Completed: 0",
   );
 
   await openCatalogGame(page);
-  await page.getByLabel("Initial status").selectOption("Wishlist");
+  await xbox(page).selectOption("Wishlist");
   await addButton(page).click();
-  await expect(
-    page.getByText("In My Collection", { exact: true }),
-  ).toBeVisible();
+  await expect(savePlatforms(page)).toBeVisible();
   await page.getByRole("button", { name: "Close dialog" }).click();
   await page.getByRole("link", { name: "Overview" }).click();
   await expect(
-    page.getByRole("link", { name: "1 Game · My Collection", exact: true }),
+    page.getByRole("link", {
+      name: "1 Game · Xbox / PlayStation",
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(summary).toContainText(
-    "Wishlist: 1 · Backlog: 0 · Playing: 0 · Completed: 0",
+    "Wishlist: 1 · Playing: 0 · Completed: 0",
   );
-  const saved = recent.getByRole("button", { name: /Synthetic Observatory/ });
+  const saved = wishlist.getByRole("button", { name: /Synthetic Observatory/ });
   await expect(saved).toHaveCount(1);
   await expect(wishlist).toContainText(game.title);
   await expect(playing).toContainText("No titles in this queue.");
@@ -517,19 +559,19 @@ test("projects only manual games into dashboard queues and preserves keyboard de
   await expect(
     page.getByRole("dialog").locator('img[src*="fixture_cover"]'),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Playing", exact: true }).click();
+  await playstation(page).selectOption("Playing");
+  await savePlatforms(page).click();
   await expect(
-    page
-      .getByRole("dialog")
-      .getByRole("button", { name: "Playing", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
+    page.getByRole("status").filter({ hasText: "Console platforms saved." }),
+  ).toBeVisible();
   await page.goBack();
   await expect(saved).toBeFocused();
   await expect(summary).toContainText(
-    "Wishlist: 0 · Backlog: 0 · Playing: 1 · Completed: 0",
+    "Wishlist: 1 · Playing: 1 · Completed: 0",
   );
   await expect(playing).toContainText(game.title);
-  await expect(wishlist).toContainText("No titles in this queue.");
+  await expect(wishlist).toContainText("Xbox");
+  await expect(playing).toContainText("PlayStation");
 
   if (info.project.name === "desktop") {
     for (const [width, height] of [
@@ -549,11 +591,14 @@ test("projects only manual games into dashboard queues and preserves keyboard de
 
   await gamesNav(page).click();
   const filters = page.getByRole("combobox", { name: "Filter by status" });
-  for (const status of ["Wishlist", "Backlog", "Completed", "Playing", "All"]) {
+  for (const status of ["Wishlist", "Completed", "Playing", "All"]) {
     await filters.selectOption(status);
-    await expect(gameCard(page)).toHaveCount(
-      status === "Playing" || status === "All" ? 1 : 0,
-    );
+    await expect(gameCard(page)).toHaveCount(status === "Completed" ? 0 : 1);
+  }
+  const platform = page.getByLabel("Filter by platform");
+  for (const id of ["xbox", "playstation"]) {
+    await platform.selectOption(id);
+    await expect(gameCard(page)).toHaveCount(1);
   }
   await filters.selectOption("Playing");
   await gameCard(page).press("Enter");
@@ -567,11 +612,11 @@ test("projects only manual games into dashboard queues and preserves keyboard de
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("link", { name: "Overview" }).click();
   await expect(page.getByRole("link", { name: "0 Games" })).toBeVisible();
-  await expect(recent).toContainText("Your archive is empty");
+  await expect(recent).toHaveCount(0);
   expect(state.catalogReads).toBe(catalogReads);
 });
 
-test("sorts My Collection using saved release metadata and restores recent order", async ({
+test("sorts Xbox / PlayStation using saved release metadata and restores recent order", async ({
   page,
   context,
 }) => {
@@ -722,12 +767,16 @@ test("Steam detail navigation and status are isolated by AppID", async ({
   await signIn(page);
   await gamesNav(page).click();
   await page.getByRole("link", { name: "Steam Collection" }).click();
-  const trigger = page.getByRole("button", {
-    name: "View " + game.title + ", AppID 11",
-  });
+  const trigger = page
+    .getByRole("button", {
+      name: "View " + game.title,
+      exact: true,
+    })
+    .nth(1);
   await trigger.click();
   const dialog = page.getByRole("dialog", { name: game.title });
-  await expect(dialog.getByText("Steam Collection · AppID 11")).toBeVisible();
+  await expect(dialog.getByText("AppID", { exact: false })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /AppID/ })).toHaveCount(0);
   const achievements = dialog.getByRole("region", { name: "Achievements" });
   const cards = achievements.locator("ul.steam-telemetry-list > li");
   await expect(cards).toHaveCount(2);
@@ -763,19 +812,23 @@ test("Steam detail navigation and status are isolated by AppID", async ({
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeFocused();
   await expect(
-    page.getByRole("combobox", {
-      name: "Status for " + game.title + ", AppID 10",
-    }),
+    page
+      .getByRole("combobox", {
+        name: "Status for " + game.title,
+        exact: true,
+      })
+      .first(),
   ).toHaveValue("Playing");
   await page.goForward();
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await page.getByRole("link", { name: "My Collection" }).click();
+  await page.getByRole("link", { name: "Xbox / PlayStation" }).click();
   await expect(
     page.getByRole("heading", { name: "Digital memories.", exact: true }),
   ).toBeVisible();
-  await expect(gameCard(page)).toContainText("Backlog");
+  await expect(gameCard(page)).toContainText("Platform not assigned");
+  await expect(gameCard(page)).not.toContainText("Backlog");
 });
 
 test("Steam sync pauses, resumes and refreshes the independent shelf", async ({
