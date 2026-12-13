@@ -347,7 +347,7 @@
       },
       "status": {
         "type": "enum",
-        "values": ["Wishlist", "Backlog", "Playing", "Completed"]
+        "values": ["Wishlist", "Backlog", "Playing", "Completed", "Ignored"]
       }
     }
   }

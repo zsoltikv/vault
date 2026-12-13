@@ -167,10 +167,13 @@ export function SteamLibrary({
   const search = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<SteamStatus | "All">("All");
+  const [hideIgnored, setHideIgnored] = useState(false);
   const [sort, setSort] = useState<SteamSort>("Title");
   const summaries = new Map(data.achievements?.map((row) => [row.app_id, row]));
-  const matches = steamShelf(data, query, filter, sort).filter(
-    (row) => !perfectOnly || summaries.get(row.app_id)?.perfect_game === true,
+  const matches = steamShelf(data, query, filter, sort).filter((row) =>
+    perfectOnly
+      ? summaries.get(row.app_id)?.perfect_game === true
+      : !hideIgnored || filter === "Ignored" || row.status !== "Ignored",
   );
   const selected = library.find((game) => game.app_id === detailId);
   const selectedFiltered =
@@ -304,7 +307,22 @@ export function SteamLibrary({
               ))}
             </select>
           </label>
+          {!perfectOnly && (
+            <label className="steam-hide-ignored">
+              <input
+                type="checkbox"
+                checked={hideIgnored}
+                onChange={(event) => setHideIgnored(event.target.checked)}
+              />
+              Hide ignored games
+            </label>
+          )}
         </div>
+      )}
+      {!perfectOnly && library.length > 0 && (
+        <p className="steam-result-count" role="status">
+          {matches.length} {matches.length === 1 ? "game" : "games"} shown
+        </p>
       )}
       {sort === "Achievement completion" && data.achievements === null && (
         <p role="status">
@@ -401,7 +419,9 @@ function SteamGame({
     <div
       className="steam-status"
       data-assigned={
-        displayStatus !== "Backlog" && displayStatus !== "Unassigned"
+        displayStatus !== "Backlog" &&
+        displayStatus !== "Unassigned" &&
+        displayStatus !== "Ignored"
       }
     >
       <label htmlFor={id}>Personal status</label>

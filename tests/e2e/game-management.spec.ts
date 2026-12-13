@@ -867,6 +867,147 @@ test("Steam detail navigation and status are isolated by AppID", async ({
   await expect(gameCard(page)).not.toContainText("Backlog");
 });
 
+test("Steam Ignored status persists and filters only the normal shelf", async ({
+  context,
+  page,
+}, info) => {
+  const { connect } = fixture([
+    { addedAt: "2026-01-01T00:00:00Z", details: game },
+  ]);
+  await connect(context);
+  await context.route("https://fixture.supabase.co/auth/v1/logout**", (route) =>
+    route.fulfill({ status: 204 }),
+  );
+  const library = [
+    {
+      app_id: 10,
+      title: "Orbit Demo",
+      status: "Unassigned",
+      total_minutes: 20,
+    },
+    { app_id: 11, title: "Orbit 2", status: "Playing", total_minutes: 10 },
+    { app_id: 12, title: "Orbit 3", status: "Backlog", total_minutes: 30 },
+  ].map((row) => ({ igdb_id: game.id, last_played_at: null, ...row }));
+  await context.route(
+    "https://fixture.supabase.co/rest/v1/steam_*",
+    async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      switch (url.pathname.split("/").at(-1)) {
+        case "steam_library":
+          if (request.method() === "PATCH") {
+            expect(url.searchParams.get("app_id")).toBe("eq.10");
+            expect(url.searchParams.get("removed_at")).toBe("is.null");
+            library[0]!.status = request.postDataJSON().status;
+            return route.fulfill({
+              json: { app_id: 10, status: library[0]!.status },
+            });
+          }
+          return route.fulfill({ json: library });
+        case "steam_profile":
+          return route.fulfill({
+            json: [{ display_name: "Synthetic profile" }],
+          });
+        case "steam_achievement_summary":
+          return route.fulfill({
+            json: [
+              {
+                app_id: 10,
+                perfect_game: true,
+                availability: { schema: "complete", progress: "complete" },
+                attempted_at: "2026-01-01T00:00:00Z",
+                definitions_at: "2026-01-01T00:00:00Z",
+                progress_at: "2026-01-01T00:00:00Z",
+              },
+            ],
+          });
+        default:
+          return route.fulfill({ json: [] });
+      }
+    },
+  );
+  const openSteam = async () => {
+    await gamesNav(page).click();
+    await page.getByRole("link", { name: "Steam Collection" }).click();
+  };
+  await signIn(page);
+  await openSteam();
+  const status = page.getByLabel("Status for Orbit Demo", { exact: true });
+  const controls = page.getByRole("group", { name: "Find Steam games" });
+  const filter = controls.getByRole("combobox", { name: /^Status\b/ });
+  const hide = controls.getByRole("checkbox", { name: "Hide ignored games" });
+  const rows = page
+    .getByRole("list", { name: "Imported Steam games" })
+    .getByRole("button");
+  await expect(status).toHaveValue("Unassigned");
+  await status.selectOption("Ignored");
+  await expect(status).toHaveValue("Ignored");
+  await page.reload();
+  await expect(status).toHaveValue("Ignored");
+  await expect(hide).not.toBeChecked();
+  await expect(rows).toHaveCount(3);
+  await expect(page.getByText("3 games shown", { exact: true })).toBeVisible();
+  await expect(
+    page.getByLabel("Status for Orbit 3").locator("option:checked"),
+  ).toHaveText("No active status");
+  await expect(filter.getByRole("option", { name: "Backlog" })).toHaveCount(0);
+  await hide.evaluate((input) => input.scrollIntoView({ block: "center" }));
+  await page.screenshot({
+    path: info.outputPath("steam-ignored.png"),
+    fullPage: info.project.name === "desktop",
+    animations: "disabled",
+  });
+
+  const search = controls.getByRole("searchbox");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  if (info.project.name === "iphone") {
+    await controls.getByText("Hide ignored games", { exact: true }).tap();
+  } else {
+    await hide.focus();
+    await hide.press("Space");
+  }
+  await expect(hide).toBeChecked();
+  await search.fill("orbit");
+  await controls.getByLabel("Sort by").selectOption("Playtime");
+  await expect(rows).toHaveText(["Orbit 3", "Orbit 2"]);
+  await expect(page.getByText("2 games shown", { exact: true })).toBeVisible();
+  await search.fill("demo");
+  await expect(
+    page.getByText("No Steam games match these filters."),
+  ).toBeVisible();
+  await expect(page.getByText("0 games shown", { exact: true })).toBeVisible();
+  await filter.selectOption("Ignored");
+  await expect(rows).toHaveText(["Orbit Demo"]);
+  await expect(page.getByText("1 game shown", { exact: true })).toBeVisible();
+  await filter.selectOption("All");
+  await hide.uncheck();
+  await expect(rows).toHaveText(["Orbit Demo"]);
+  await hide.check();
+  await page.getByRole("link", { name: "Perfect Games", exact: true }).click();
+  await expect(hide).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "View Orbit Demo" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Verified Perfect Game", { exact: true }),
+  ).toBeVisible();
+
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(
+    page.getByRole("button", { name: "Continue with GitHub" }),
+  ).toBeVisible();
+  await signIn(page);
+  await openSteam();
+  await expect(status).toHaveValue("Ignored");
+  for (const next of ["Unassigned", "Wishlist", "Playing", "Completed"]) {
+    await status.selectOption(next);
+    await expect(status).toHaveValue(next);
+    await status.selectOption("Ignored");
+    await expect(status).toHaveValue("Ignored");
+  }
+});
+
 test("Steam sync pauses, resumes and refreshes the independent shelf", async ({
   context,
   page,

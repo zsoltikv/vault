@@ -3,6 +3,7 @@ export const steamStatuses = [
   "Wishlist",
   "Playing",
   "Completed",
+  "Ignored",
 ] as const;
 export type SteamStatus = (typeof steamStatuses)[number] | "Backlog";
 

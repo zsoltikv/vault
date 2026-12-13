@@ -112,6 +112,14 @@ beforeAll(async () => {
       "utf8",
     ),
   );
+  for (const migration of [
+    "202612100011_archive_backup",
+    "202612130013_console_archive",
+    "202612130014_steam_ignored_status",
+  ])
+    await db.exec(
+      await readFile(`supabase/migrations/${migration}.sql`, "utf8"),
+    );
   expect((await db.query("select * from steam_library")).rows).toEqual(
     libraryBefore.rows,
   );
@@ -679,7 +687,7 @@ it("commits normalized playtime and authoritative recent activity without inferr
   ]);
   await queryRole(
     "authenticated",
-    "update steam_library set status='Completed' where app_id=1",
+    "update steam_library set status='Ignored' where app_id=1",
   );
   const preserved = await library();
   for (const invalid of [
@@ -1484,6 +1492,10 @@ it("resumes batches in fresh scheduler workers and stays idle after both travers
   await db.exec("update vault_private.steam_schedule set enabled = true");
   edge.setIds(Array.from({ length: 11 }, (_, i) => i + 1));
   expect(await tick()).toEqual({ state: "running" });
+  await queryRole(
+    "authenticated",
+    "update steam_library set status='Ignored' where app_id=1",
+  );
   expect(await tick()).toEqual({ state: "succeeded" });
   expect(await tick()).toEqual({ state: "running" });
   const readActual = async () =>
@@ -1505,6 +1517,9 @@ it("resumes batches in fresh scheduler workers and stays idle after both travers
     "update vault_private.steam_schedule set batch_started_at = '{}', library_interval = interval '1 second'; update steam_sync_runs set started_at = started_at - interval '25 hours', updated_at = updated_at - interval '25 hours', finished_at = finished_at - interval '25 hours' where state = 'succeeded'",
   );
   expect(await tick()).toEqual({ state: "running" });
+  expect(
+    (await db.query("select status from steam_library where app_id=1")).rows,
+  ).toEqual([{ status: "Ignored" }]);
 });
 
 it("records authoritative empty library and achievement traversals without repeatedly restarting them", async () => {

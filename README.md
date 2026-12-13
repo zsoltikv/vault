@@ -48,7 +48,7 @@ _Movies · Gallery puts the artwork first. [Open the original capture](docs/read
 
 - **Movies & TV Shows.** Discover titles and retrieve artwork and metadata through TMDB. Keep a watchlist, record watched films and track television by season. Use **Gallery** for an artwork-led view or **Compact** to see more at once.
 - **Xbox / PlayStation.** Discover games through IGDB and manually choose Xbox, PlayStation or both. Each platform has its own Wishlist, Playing or Completed status. No console account or library import is connected.
-- **Steam Collection.** A separate Steam library holds imported games, playtime, recent activity and achievement progress where available. Server-side synchronization works in bounded, resumable batches even when the browser is closed. A title can appear in the console and Steam collections without sharing its status.
+- **Steam Collection.** A separate Steam library holds imported games, playtime, recent activity and achievement progress where available. Mark unwanted entries **Ignored** and optionally hide them from the Steam shelf without changing library membership, synchronization or Perfect Games. Server-side synchronization works in bounded, resumable batches even when the browser is closed. A title can appear in the console and Steam collections without sharing its status.
 - **Perfect Games.** A verified Perfect Game has all achievements unlocked against a complete, nonempty Steam achievement list. The archive distinguishes current observations from retained verified values: when a refresh cannot verify a source, the last verified record can remain visible and marked as retained. Missing data is not zero, and a Perfect Game does not set the manual status to Completed.
 
 <details>

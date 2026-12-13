@@ -21,6 +21,7 @@ const unsupported = "10000000-0000-4000-8000-000000000008";
 const stamp = "2024-01-02T03:04:05.001+00:00";
 const migrationDir = "supabase/migrations";
 const consoleMigration = "202612130013_console_archive.sql";
+const ignoredMigration = "202612130014_steam_ignored_status.sql";
 let backup: BackupDocument;
 
 beforeAll(async () => {
@@ -31,7 +32,11 @@ beforeAll(async () => {
       select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
     insert into auth.users values ('${outsider}');`);
   for (const migration of (await readdir(migrationDir)).sort()) {
-    if (!migration.endsWith(".sql") || migration === consoleMigration) continue;
+    if (
+      !migration.endsWith(".sql") ||
+      [consoleMigration, ignoredMigration].includes(migration)
+    )
+      continue;
     await db.exec(await readFile(`${migrationDir}/${migration}`, "utf8"));
   }
   await db.exec(`
@@ -59,6 +64,16 @@ beforeAll(async () => {
     `update public.collection_entries set status='Wishlist' where id='${game}'`,
   );
   backup = await rpc("export_vault_backup()");
+  const libraryBefore = (await db.query("select * from public.steam_library"))
+    .rows;
+  await db.exec(await readFile(`${migrationDir}/${ignoredMigration}`, "utf8"));
+  expect((await db.query("select * from public.steam_library")).rows).toEqual(
+    libraryBefore,
+  );
+  expect(validateBackup(await rpc("export_vault_backup()"))).toEqual({
+    ...backup,
+    exported_at: expect.any(String),
+  });
 }, 30_000);
 
 afterAll(() => db.close());
@@ -367,6 +382,64 @@ test("remaps canonical matches, preserves edits and unrelated rows, and rejects 
     (await db.query("select status from public.steam_library")).rows,
   ).toEqual([{ status: "Playing" }]);
 });
+
+test.each([1, 2])(
+  "round trips Ignored in backup v%i without overwriting conflicting statuses",
+  async (version) => {
+    await seed();
+    if (version === 2)
+      await db.exec(`update public.collection_entries set xbox_status='Playing',
+      playstation_status='Completed' where id='${game}'`);
+    const change = (status: string, subject = owner) =>
+      db.transaction(async (tx) => {
+        await tx.exec("set local role authenticated");
+        await tx.query("select set_config('request.jwt.claim.sub',$1,true)", [
+          subject,
+        ]);
+        return (
+          await tx.query(
+            "update public.steam_library set status=$1 where app_id=42 returning status",
+            [status],
+          )
+        ).rows;
+      });
+    expect(await change("Ignored", outsider)).toEqual([]);
+    await expect(change("Invalid")).rejects.toMatchObject({ code: "23514" });
+    expect(await change("Ignored")).toEqual([{ status: "Ignored" }]);
+    const exported = validateBackup(await rpc("export_vault_backup()"));
+    expect(exported.version).toBe(version);
+    expect(exported.steam_statuses).toEqual([
+      { app_id: 42, status: "Ignored" },
+    ]);
+    await change("Wishlist");
+    const conflict = await preview(exported);
+    expect(conflict.counts.steam_statuses.keep).toBe(1);
+    await apply(conflict.revision, exported);
+    expect(
+      (await db.query("select status from public.steam_library")).rows,
+    ).toEqual([{ status: "Wishlist" }]);
+    await change("Unassigned");
+    if (version === 2)
+      await db.exec(`update public.collection_entries set xbox_status='Wishlist',
+      playstation_status=null where id='${game}'`);
+    const ready = await preview(exported);
+    expect(ready.counts.steam_statuses.update).toBe(1);
+    await apply(ready.revision, exported);
+    expect(
+      (await db.query("select status,total_minutes from public.steam_library"))
+        .rows,
+    ).toEqual([{ status: "Ignored", total_minutes: 432 }]);
+    if (version === 2)
+      expect(
+        (
+          await db.query(
+            "select xbox_status,playstation_status from public.collection_entries where id=$1",
+            [game],
+          )
+        ).rows,
+      ).toEqual([{ xbox_status: "Wishlist", playstation_status: "Completed" }]);
+  },
+);
 
 test("rolls back earlier writes if a later restore step fails", async () => {
   await steamPrerequisite();

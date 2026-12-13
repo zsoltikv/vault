@@ -102,6 +102,8 @@ Definitions and values match by AppID and exact case-sensitive API key. The sync
 
 The owner-only Steam route reads persisted Supabase rows independently of My Collection. Active library rows are paged by Steam AppID; shared IGDB metadata is optional and never controls identity or status. Status writes target only the active Steam AppID and require confirmation. The collection shows persisted playtime and recent activity without deriving purchase or completion. Artwork falls back from the IGDB cover to the Steam icon, then to the archive placeholder.
 
+Ignored is an owner-assigned Steam status, not a provider instruction. The normal shelf shows ignored entries by default. Its in-memory hide toggle narrows the visible results unless the status filter is explicitly set to Ignored. It does not change library totals, telemetry, synchronization, or Perfect Games membership. Backlog remains valid for legacy records but is not selectable.
+
 AppID-scoped achievement reads keep definitions, observations and availability separate. The current import RPC creates a Steam profile row but does not populate its display name or avatar. The collection shows a neutral profile label unless those fields are persisted, with no live lookup or backend changes in this slice.
 
 ## Phase 6.7C–D: Steam game details and telemetry

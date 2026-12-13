@@ -110,6 +110,29 @@
   max-width: 100%;
 }
 
+.steam-shelf-controls .steam-hide-ignored {
+  display: flex;
+  align-items: center;
+  align-self: end;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.workspace .steam-hide-ignored input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px var(--silver);
+  accent-color: var(--crimson);
+}
+
+.steam-result-count {
+  color: var(--silver);
+  font-size: 13px;
+}
+
 .steam-index {
   margin-block: 18px 0;
   padding: 0;
@@ -188,7 +211,7 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .steam-shelf-controls label:first-child {
+  .steam-shelf-controls :is(label:first-child, .steam-hide-ignored) {
     grid-column: 1 / -1;
   }
   .steam-index > .steam-row {

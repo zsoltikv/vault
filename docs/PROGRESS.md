@@ -587,3 +587,7 @@ Personal console memberships use local ivory [Xbox](https://github.com/simple-ic
 Movies, TV Shows, Xbox / PlayStation, Steam Collection and Perfect Games default to natural Title (A–Z). Shelf results enter over 280ms with a 7px rise; existing cards do not replay when revealing the next batch. The system reduced-motion setting and the existing in-workspace motion preference disable the entrance.
 
 Local verification used synthetic fixtures and a build with empty production Supabase settings. Prettier, ESLint, all 141 Vitest tests, strict TypeScript/Vite build and `git diff --check` passed. The targeted Playwright suites passed 24 cases in Chromium and 23 in iPhone-profile WebKit, with the desktop-only renderer test intentionally skipped on WebKit. Gallery and Compact captures were visually checked in both profiles. No physical iPhone, hosted provider or GitHub CI verification was performed.
+
+### Steam Ignored status
+
+The Steam Collection supports the manual Ignored status, an opt-in hide control and an independent visible result count. Explicit Ignored filtering overrides the hide setting. Library totals, verified Perfect Games and provider synchronization remain independent. The additive migration preserves existing statuses and accepts Ignored in both backup formats without changing restore conflict rules. See the [migration-first rollout](BACKUP_RESTORE.md#steam-ignored-rollout). No production access, migration or deployment was performed.
