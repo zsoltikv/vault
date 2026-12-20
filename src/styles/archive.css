@@ -126,7 +126,9 @@
     80dvh,
     calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))
   );
-  max-width: calc(100% - var(--side-inset) - var(--side-inset) - 16px);
+  max-width: calc(
+    100% - 2 * max(env(safe-area-inset-left), env(safe-area-inset-right))
+  );
   overflow: auto;
 }
 .workspace dialog::backdrop {
@@ -155,8 +157,8 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .workspace article {
-    animation: archive-cut 150ms ease-out;
+  .workspace:not([data-collection-motion="paused"]) article {
+    animation: archive-cut 210ms var(--ease-archive);
   }
   @keyframes archive-cut {
     from {
@@ -280,10 +282,16 @@
   color: var(--color-platinum);
   overflow-wrap: anywhere;
 }
-.tmdb-card-skeleton {
+.tmdb-card-skeleton,
+.tmdb-detail-skeleton-poster {
   aspect-ratio: 2 / 3;
-  background: var(--color-surface);
-  border: 1px solid #ffffff12;
+  background: linear-gradient(
+    130deg,
+    var(--obsidian),
+    var(--plate) 48%,
+    var(--obsidian)
+  );
+  border: var(--hairline);
 }
 .tmdb-pagination {
   display: flex;
@@ -341,30 +349,47 @@
 }
 .tmdb-backdrop {
   position: relative;
-  height: 140px;
-  margin-bottom: -48px;
+  height: clamp(196px, 25vw, 315px);
+  margin-inline: calc(-1 * var(--detail-pad));
   overflow: hidden;
-  border: 1px solid #ffffff12;
-  mask-image: linear-gradient(to bottom, black 25%, transparent 100%);
+  mask-image: linear-gradient(transparent, black 21%, black 57%, transparent);
 }
 .tmdb-backdrop img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.35;
 }
 .tmdb-detail-layout {
   position: relative;
   display: grid;
-  grid-template-columns: 185px 1fr;
-  gap: 24px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.85fr);
+  gap: var(--detail-pad);
   align-items: start;
 }
 .tmdb-detail-poster {
   aspect-ratio: 2 / 3;
-  background: var(--color-obsidian);
-  border: 1px solid var(--line);
+  background: var(--obsidian);
+  border: 1px solid #f0ede77a;
+  box-shadow: 0 8px 26px rgb(0 0 0 / 0.48);
   overflow: hidden;
+}
+.tmdb-backdrop + .tmdb-detail-layout .tmdb-detail-poster {
+  margin-top: clamp(-104px, -7vw, -42px);
+}
+.tmdb-detail-meta,
+.detail-inscription {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.detail-inscription {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-bottom: 16px;
+}
+.detail-inscription :is(h3, p) {
+  flex-basis: 100%;
 }
 .tmdb-detail-poster img {
   width: 100%;
@@ -393,34 +418,27 @@
   color: var(--muted);
   margin: 0 0 10px;
 }
-.tmdb-facts {
-  display: flex;
-  gap: 14px;
-  flex-wrap: wrap;
-  font-size: 13px;
-  color: var(--muted);
-  margin-bottom: 12px;
-}
+.tmdb-facts,
 .tmdb-genres {
   display: flex;
+  gap: 6px 12px;
   flex-wrap: wrap;
-  gap: 6px;
-  list-style: none;
-  padding: 0;
-  margin: 0 0 14px;
+  color: var(--paper);
+  font: 400 17px/1.26 var(--display);
 }
-.tmdb-genres li {
-  border: 1px solid #ffffff1e;
-  background: var(--color-surface);
-  padding: 3px 10px;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  color: var(--color-platinum);
+.tmdb-facts:empty {
+  display: none;
 }
-.tmdb-overview {
-  font-size: 14px;
+.tmdb-genres li + li::before {
+  content: "·";
+  margin-inline-end: 12px;
+  color: var(--silver);
+}
+.workspace .tmdb-overview {
+  max-width: 68ch;
+  font-size: clamp(15px, 1.2vw, 17px);
   line-height: 1.6;
-  color: var(--color-platinum);
+  color: var(--paper);
   margin: 0;
 }
 .tmdb-seasons {
@@ -429,29 +447,24 @@
   border-top: 1px solid #ffffff18;
 }
 .tmdb-seasons h4 {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--muted);
-  margin: 0 0 12px;
+  font: 400 clamp(27px, 3vw, 38px)/1.1 var(--display);
+  color: var(--ivory);
 }
 .tmdb-season-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
   list-style: none;
   padding: 0;
   margin: 0;
 }
 .tmdb-season-item {
   display: grid;
-  grid-template-columns: 44px 1fr;
-  gap: 12px;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  gap: 14px;
   align-items: center;
-  padding: 8px;
-  background: var(--color-surface);
-  border: 1px solid #ffffff14;
+  padding-block: 12px;
+  border-top: var(--hairline);
+  overflow-wrap: anywhere;
 }
 .tmdb-season-poster {
   aspect-ratio: 2 / 3;
@@ -472,7 +485,7 @@
 }
 .tmdb-season-item strong {
   display: block;
-  font-size: 13px;
+  font: 400 20px/1.15 var(--display);
   color: var(--color-platinum);
 }
 .tmdb-season-item span,
@@ -487,11 +500,7 @@
   gap: 24px;
   align-items: start;
 }
-.tmdb-detail-skeleton-poster {
-  aspect-ratio: 2 / 3;
-  background: var(--color-surface);
-  border: 1px solid #ffffff12;
-}
+
 .tmdb-attribution {
   display: flex;
   align-items: center;
@@ -527,12 +536,10 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
-  .tmdb-detail-layout,
   .tmdb-detail-loading {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
-  .tmdb-detail-poster,
   .tmdb-detail-skeleton-poster {
     max-width: 170px;
   }
@@ -624,26 +631,31 @@
   gap: 8px;
   align-items: center;
 }
-.movie-add-row button,
-.movie-status-row button,
-.movie-remove-trigger {
+.workspace :is(.movie-status-row, .movie-add-row) button,
+.workspace :is(.season-toggle, .tmdb-refresh-btn, .movie-remove-trigger) {
   display: inline-flex;
+  justify-content: center;
   align-items: center;
   gap: 6px;
   min-height: 44px;
-  padding: 6px 14px;
+  padding: 7px 14px;
   border: 1px solid var(--line);
-  background: var(--color-surface);
-  color: var(--color-crimson-light);
-  font-size: 12px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  cursor: pointer;
+  background: transparent;
+  color: var(--paper);
+  font: 500 14px/1.3 var(--interface);
 }
-.movie-status-row button[aria-pressed="true"] {
-  border-color: var(--color-crimson-light);
-  background: #d904291a;
-  color: var(--color-platinum);
+.workspace :is(.movie-status-row, .movie-add-row) button {
+  flex: 1;
+  font: 400 18px/1.2 var(--display);
+}
+.workspace :is(.movie-status-row, .movie-add-row) button:hover:not(:disabled),
+.workspace .season-toggle:hover:not(:disabled) {
+  border-color: var(--silver);
+}
+.workspace .movie-status-row button[aria-pressed="true"] {
+  border-color: var(--ivory);
+  background: var(--ivory);
+  color: var(--black);
 }
 .movie-add-row button:disabled,
 .movie-status-row button:disabled:not([aria-pressed="true"]),
@@ -660,9 +672,18 @@
   align-items: center;
   gap: 8px;
 }
-.movie-removal-row .movie-remove-trigger {
-  background: transparent;
-  color: var(--color-crimson-light);
+.workspace :is(.tmdb-refresh-btn, .movie-remove-trigger) {
+  color: var(--silver);
+  border-color: transparent;
+  padding-inline: 0;
+  font-size: 13px;
+}
+.workspace .movie-removal-row .movie-remove-trigger {
+  color: var(--crimson-text);
+}
+.workspace :is(.tmdb-refresh-btn, .movie-remove-trigger):hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 .movie-confirm {
   border: 1px solid var(--line);
@@ -728,8 +749,8 @@
   margin: 0;
 }
 .tmdb-season-progress-summary {
-  font-size: 12px;
-  color: var(--color-crimson-light);
+  font: italic 17px/1.3 var(--display);
+  color: var(--paper);
 }
 .tmdb-specials {
   margin-top: 18px;
@@ -744,48 +765,18 @@
   color: var(--muted);
   margin: 0 0 10px;
 }
-.tmdb-season-item {
-  grid-template-columns: 44px 1fr auto;
+.workspace .season-toggle {
+  font-size: 13px;
 }
-.tmdb-season-info {
-  min-width: 0;
+.workspace .season-toggle[aria-pressed="true"] {
+  color: var(--ivory);
+  border-color: transparent;
 }
-.season-toggle {
-  min-height: 44px;
-  padding: 5px 10px;
-  border: 1px solid #ffffff26;
-  background: var(--color-surface);
-  color: var(--muted);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  cursor: pointer;
-  white-space: nowrap;
+.season-toggle[aria-pressed="true"]::before {
+  content: "✓";
+  color: var(--crimson-text);
 }
-.season-toggle[aria-pressed="true"] {
-  border-color: var(--color-crimson-light);
-  background: var(--color-surface);
-  color: var(--color-crimson-light);
-}
-.season-toggle:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-.tmdb-refresh-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  align-self: flex-start;
-  min-height: 44px;
-  padding: 4px 10px;
-  border: 1px solid #ffffff22;
-  background: transparent;
-  color: var(--muted);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
+.season-toggle:disabled,
 .tmdb-refresh-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
@@ -937,34 +928,55 @@
   outline-offset: 4px;
 }
 .workspace .cinematic-detail {
-  --detail-pad: clamp(20px, 3.5vw, 48px);
-  width: min(940px, calc(100vw - 56px));
-  height: min(860px, 89dvh);
+  --detail-pad: clamp(20px, 3.2vw, 42px);
+  width: min(100% - 40px, 1020px);
+  height: min(920px, 91dvh);
   max-height: calc(
     100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)
   );
   overscroll-behavior: contain;
-  padding: var(--detail-pad);
-  scroll-padding-block-start: 124px;
-  background: var(--color-obsidian);
+  padding: 0 var(--detail-pad) var(--detail-pad);
+  scroll-padding-block-start: calc(22dvh + 44px);
+  overflow-wrap: anywhere;
 }
-.cinematic-detail header {
+.workspace .cinematic-detail > header {
   position: sticky;
   top: 0;
   z-index: 4;
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 14px;
-  margin-bottom: 20px;
-  background: var(--color-obsidian);
-  box-shadow: 0 calc(-1 * var(--detail-pad)) var(--color-obsidian);
+  align-items: center;
+  margin-inline: calc(-1 * var(--detail-pad));
+  padding: clamp(16px, 2vw, 24px) var(--detail-pad);
+  background: var(--black);
+  border-bottom: var(--hairline);
+}
+.workspace .cinematic-detail:has(> .tmdb-detail > .tmdb-backdrop) > header {
+  border-color: transparent;
+}
+.cinematic-detail > .tmdb-detail > .tmdb-backdrop {
+  margin-top: -14px;
 }
 .workspace .cinematic-detail header h2 {
-  font: 400 clamp(36px, 5vw, 76px)/0.98 var(--display);
+  font: 400 clamp(36px, 4.5vw, 62px)/1.03 var(--display);
+  letter-spacing: -0.035em;
   margin: 0;
+  text-wrap: balance;
+}
+.workspace :is(.cinematic-detail, .search-dialog) header h2 {
+  max-height: 22dvh;
+  overflow: auto;
   overflow-wrap: anywhere;
 }
-.cinematic-detail header button {
+.workspace :is(.cinematic-detail > header, .search-mast) button {
   flex: none;
+  padding: 0;
+  justify-content: center;
+  width: 44px;
+  border: 1px solid var(--line);
+  background: transparent;
+  border-radius: 50%;
+}
+.workspace :is(.cinematic-detail > header, .search-mast) button:hover {
+  border-color: var(--silver);
 }
 .detail-opening-art {
   display: block;
@@ -985,22 +997,9 @@
   transform-origin: top left;
   pointer-events: none;
 }
-:is(.cinematic-detail, .search-detail) .tmdb-backdrop {
-  height: clamp(130px, 25vw, 300px);
-  margin: 0 0 clamp(16px, 2.5vw, 24px);
-  mask-image: none;
-  border: 0;
-}
-:is(.cinematic-detail, .search-detail) .tmdb-backdrop img {
-  opacity: 1;
-}
 .cinematic-detail .tmdb-detail-title {
-  color: var(--color-platinum);
+  color: var(--ivory);
   font: 400 clamp(24px, 3vw, 42px)/1.12 var(--display);
-}
-:is(.cinematic-detail, .search-detail) .tmdb-overview {
-  max-width: 66ch;
-  line-height: 1.65;
 }
 .tmdb-movie-controls > .movie-actions {
   margin: 0;
@@ -1009,39 +1008,85 @@
 }
 .tmdb-movie-controls > .archive-badge {
   align-self: flex-start;
+  background: transparent;
+  padding: 0;
+  border: 0;
+  font: var(--caption);
+  color: var(--paper);
+}
+.tmdb-movie-controls .movie-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 16px;
+}
+.tmdb-movie-controls
+  .movie-actions
+  > :not(.movie-removal-row, .movie-utility-row) {
+  grid-column: 1/-1;
+}
+.tmdb-movie-controls .movie-removal-row:not(:empty) {
+  border: 0;
+  padding: 0;
+  justify-self: end;
 }
 @media (max-width: 640px) {
   .workspace .cinematic-detail {
-    --detail-pad: 16px;
-    width: calc(100vw - 24px);
+    --detail-pad: clamp(16px, 5vw, 26px);
+    width: 100%;
     height: calc(
-      100dvh - max(14px, env(safe-area-inset-top)) -
-        max(14px, env(safe-area-inset-bottom))
+      100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)
     );
+  }
+  .workspace .cinematic-detail > header {
+    padding-block: 10px;
   }
   .detail-opening-art.wide {
     aspect-ratio: 2 / 1;
   }
-  :is(.cinematic-detail, .search-detail) .tmdb-detail-layout {
-    display: flow-root;
+  .tmdb-detail-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
+    gap: 16px;
   }
-  :is(.cinematic-detail, .search-detail) .tmdb-detail-poster {
-    float: left;
-    width: clamp(70px, 22vw, 110px);
-    margin: 0 14px 8px 0;
+  .tmdb-detail:not(.igdb-detail) .tmdb-detail-meta {
+    display: contents;
   }
-  .tmdb-detail :is(.tmdb-overview, .tmdb-movie-controls) {
-    clear: both;
+  .tmdb-movie-controls {
+    margin-top: 0;
   }
-  .tmdb-detail .tmdb-movie-controls button {
-    min-height: 44px;
+  .tmdb-detail-layout .tmdb-detail-poster {
+    width: 100%;
   }
-  .tmdb-detail .movie-status-row button {
-    padding-inline: 9px;
-    letter-spacing: 0.045em;
+  .detail-inscription {
+    align-self: center;
+    flex-direction: column;
+    align-items: start;
+    gap: 8px;
+    margin: 0;
+  }
+  .tmdb-detail-badges .archive-label {
+    flex-direction: column;
+    align-items: start;
+    gap: 8px;
+  }
+  .tmdb-detail-meta > :is(.tmdb-overview, .tmdb-movie-controls) {
+    grid-column: 1 / -1;
+  }
+  .tmdb-detail :is(.movie-add-row, .movie-status-row) {
+    flex-direction: column;
+    align-items: stretch;
   }
   .workspace .cinematic-detail header h2 {
-    font-size: clamp(27px, 7vw, 38px);
+    font-size: clamp(27px, 7.8vw, 38px);
+  }
+  .tmdb-seasons-head {
+    gap: 6px;
+    align-items: center;
+  }
+  .tmdb-season-item {
+    gap: 8px;
+  }
+  .workspace .season-toggle {
+    padding-inline: 8px;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -1055,7 +1100,7 @@
     }
   }
   :is(.media-tile-art, .editorial-art, .feature-art) img {
-    transition: transform 230ms cubic-bezier(0.22, 0.75, 0.22, 1);
+    transition: transform var(--motion-scene);
   }
   :is(.media-tile, .editorial-row, .feature-link):focus-visible img {
     transform: scale(1.025);
@@ -1108,16 +1153,9 @@
   margin: 0;
   min-width: 0;
 }
-.workspace .search-mast button {
-  flex: none;
-  width: 44px;
-  padding: 0;
-  justify-content: center;
-  border: 0;
-  background: transparent;
-  color: var(--color-platinum);
-}
+
 .search-scroll {
+  --detail-pad: var(--search-gutter);
   overflow: auto;
   overscroll-behavior: contain;
   padding: 0 max(var(--search-gutter), env(safe-area-inset-right))
@@ -1473,9 +1511,9 @@
 .workspace .search-dialog .tmdb-card-actions button {
   min-height: 44px;
   padding-inline: 8px;
-  border-color: #713040;
-  background: transparent;
-  color: var(--color-crimson-light);
+  border-color: var(--line);
+  background: var(--obsidian);
+  color: var(--paper);
   font: 600 11px/1.25 var(--interface);
   letter-spacing: 0.045em;
   white-space: normal;
@@ -1574,44 +1612,15 @@
 .igdb-detail .tmdb-back {
   min-height: 44px;
 }
-.igdb-detail .tmdb-detail-meta {
-  min-width: 0;
-}
-.workspace :is(.cinematic-detail, .search-detail) .igdb-detail .tmdb-backdrop {
-  height: clamp(110px, 24vw, 260px);
-  margin-bottom: 0;
-  outline: 0;
-  mask-image: linear-gradient(black 42%, transparent);
-}
-.igdb-detail .tmdb-backdrop + .tmdb-detail-layout {
-  margin-top: clamp(-52px, -4vw, -20px);
-}
 .workspace .igdb-detail .tmdb-detail-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr);
-  gap: clamp(16px, 4vw, 48px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.3fr);
+  padding-top: 16px;
 }
-.workspace .igdb-detail .tmdb-detail-poster {
-  float: none;
-  width: 100%;
-  margin: 0;
+.igdb-detail .tmdb-detail-poster {
   aspect-ratio: 3 / 4;
-  border-color: var(--silver);
-  outline: 1px solid var(--line);
-  outline-offset: 4px;
-  box-shadow: 0 12px 28px rgb(0 0 0 / 0.4);
 }
-.igdb-detail .tmdb-detail-meta {
-  padding-top: clamp(8px, 2vw, 24px);
-}
-.workspace .cinematic-detail:has(> .igdb-detail) > header {
-  padding-bottom: clamp(14px, 2.6vw, 30px);
-  margin-bottom: clamp(20px, 3vw, 36px);
-}
-.workspace .cinematic-detail:has(> .igdb-detail) > header h2 {
-  max-width: 22ch;
-  line-height: 1.03;
-  text-wrap: balance;
+.igdb-detail .tmdb-detail-poster img:not(.poster-icon) {
+  object-fit: contain;
 }
 .game-catalog-facts {
   display: grid;
@@ -1652,8 +1661,43 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .workspace .igdb-detail .tmdb-detail-poster {
-    width: min(44%, 160px);
+    width: min(47%, 180px);
     justify-self: center;
+  }
+  .igdb-detail .tmdb-detail-layout:has(.game-catalog-facts:not(:empty)) {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr);
+  }
+  .igdb-detail
+    .tmdb-detail-layout:has(.game-catalog-facts:not(:empty))
+    .tmdb-detail-poster {
+    width: 100%;
+  }
+  .igdb-detail .tmdb-detail-meta:has(.game-catalog-facts:not(:empty)) {
+    display: contents;
+  }
+  .igdb-detail .tmdb-detail-meta > :not(.game-catalog-facts) {
+    grid-column: 1/-1;
+  }
+  .igdb-detail .game-catalog-facts:not(:empty) {
+    grid-area: 1 / 2;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    align-self: center;
+  }
+  .game-catalog-facts > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .game-catalog-facts ul {
+    gap: 4px 8px;
+  }
+  .game-catalog-facts li {
+    padding: 0;
+    border: 0;
+  }
+  .steam-detail .tmdb-detail-meta > .steam-status {
+    max-width: none;
   }
 }
 
@@ -1663,6 +1707,10 @@
 }
 .console-actions p {
   margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  font-size: 14px;
 }
 .console-platform-fields {
   display: grid;
@@ -1672,6 +1720,12 @@
   padding: 0;
   min-width: 0;
   border: 0;
+}
+.console-platform-fields label > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--paper);
 }
 .console-platform-fields legend {
   margin-bottom: 8px;
@@ -1687,10 +1741,14 @@
   font-size: 13px;
 }
 .console-platform-fields label[data-assigned="true"] {
+  background: var(--obsidian);
   border-color: var(--silver);
   color: var(--ivory);
 }
 .workspace .console-platform-fields select {
+  padding: 6px;
+  border-radius: 3px;
+  background: var(--plate);
   width: 100%;
   min-width: 0;
   min-height: 44px;
@@ -1701,23 +1759,8 @@
   border-top: 1px solid var(--line);
 }
 
-.workspace .gallery-grid.console-gallery:not([data-density="compact"]) {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: stretch;
-}
-.workspace .console-gallery:not([data-density="compact"]) .media-tile {
-  display: grid;
-  grid-template-columns: clamp(120px, 13vw, 182px) minmax(0, 1fr);
-  align-items: center;
-  gap: clamp(16px, 2vw, 28px);
-  padding-block: 12px;
-  border-top: 1px solid var(--line);
-}
-.workspace .console-gallery:not([data-density="compact"]) .media-tile-body {
-  padding: 0;
-  border-top: 0;
-}
 .console-gallery .media-tile-art {
+  aspect-ratio: 3/4;
   background: var(--obsidian);
 }
 .console-gallery .media-tile-art img {
@@ -1743,19 +1786,13 @@
   .workspace .collection-tabs {
     column-gap: clamp(6px, 2vw, 14px);
   }
-  .workspace .console-tools .results-count {
-    grid-row: auto;
-  }
   .workspace .console-tools button {
-    grid-column: 1 / -1;
+    grid-column: 2;
+    grid-row: 4;
   }
-  .workspace .gallery-grid.console-gallery:not([data-density="compact"]) {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
-  }
-  .workspace .console-gallery:not([data-density="compact"]) .media-tile {
-    grid-template-columns: clamp(104px, 30vw, 138px) minmax(0, 1fr);
-    gap: 16px;
+  .workspace .console-tools .results-count {
+    grid-column: 1;
+    grid-row: 4;
   }
   .console-records {
     flex-direction: column;

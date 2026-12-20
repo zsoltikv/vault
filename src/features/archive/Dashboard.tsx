@@ -2,7 +2,15 @@ import { ConsolePlatformMark } from "./ConsolePlatformMark";
 import { MemoryCore } from "../memory-core/MemoryCore";
 import { useEffect, useState } from "react";
 import { loadSteamOverview } from "../../services/steam";
-import { ArrowRight, Search } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Search,
+  Film,
+  TvMinimal,
+  Gamepad2,
+  Medal,
+} from "lucide-react";
 import type { GameDetails } from "../../services/igdb";
 import type { Season, TmdbMetadataRow } from "../../services/collection";
 import {
@@ -143,7 +151,6 @@ export function Dashboard({
             <br />
             leaves a <em>trace.</em>
           </h1>
-          <p className="archive-label">The Living Archive</p>
         </div>
         <MemoryCore variant="overview" />
         <div className="hero-search">
@@ -160,12 +167,23 @@ export function Dashboard({
       <nav className="metrics" aria-label="Collection statistics">
         {(
           [
-            ["#movie", counts.movie, counts.movie === 1 ? "Movie" : "Movies"],
-            ["#tv", counts.tv, counts.tv === 1 ? "TV Show" : "TV Shows"],
+            [
+              "#movie",
+              counts.movie,
+              counts.movie === 1 ? "Movie" : "Movies",
+              Film,
+            ],
+            [
+              "#tv",
+              counts.tv,
+              counts.tv === 1 ? "TV Show" : "TV Shows",
+              TvMinimal,
+            ],
             [
               "#steam",
               typeof steam === "object" ? steam.games : null,
               "Steam Games",
+              Gamepad2,
             ],
             [
               "#perfect",
@@ -173,10 +191,12 @@ export function Dashboard({
               typeof steam === "object" && steam.includesPreviouslyVerified
                 ? "Perfect Games (includes last verified)"
                 : "Perfect Games",
+              Medal,
             ],
           ] as const
-        ).map(([href, count, label]) => (
+        ).map(([href, count, label, Icon]) => (
           <a key={href} href={href}>
+            <Icon className="metric-icon" size={21} aria-hidden="true" />
             <b className="metric-number">
               {count ?? (
                 <>
@@ -188,14 +208,20 @@ export function Dashboard({
               )}
             </b>{" "}
             <span className="metric-label">{label}</span>
-            <ArrowRight size={16} aria-hidden="true" />
+            <ArrowUpRight
+              className="metric-link"
+              size={16}
+              aria-hidden="true"
+            />
           </a>
         ))}
       </nav>
       <div className="dashboard-program">
         <section className="queue-watching">
           <div className="watch-heading">
-            <h2>Currently Watching</h2>
+            <h2>
+              Currently <em>Watching</em>
+            </h2>
             <a href="#tv">
               View TV Shows <ArrowRight size={15} aria-hidden="true" />
             </a>
@@ -209,6 +235,9 @@ export function Dashboard({
                   (season) =>
                     season.entry_id === entry.id && season.season_number > 0,
                 );
+                const watched = tracked.filter(
+                  (season) => season.watched,
+                ).length;
                 return (
                   <button
                     key={entry.id}
@@ -223,18 +252,28 @@ export function Dashboard({
                       path={artwork}
                       eager={index < 3}
                     />
-                    <span className="feature-title">
-                      {entry.title}
-                      {entry.kind !== "game" && (
-                        <span className="sr-only"> {entry.status}</span>
+                    <span className="feature-caption">
+                      <span className="feature-title">
+                        {entry.title}
+                        {entry.kind !== "game" && (
+                          <span className="sr-only"> {entry.status}</span>
+                        )}
+                        <ArrowRight size={18} aria-hidden="true" />
+                      </span>
+                      <span className="watch-progress">
+                        Watching
+                        {tracked.length
+                          ? ` · ${watched} / ${tracked.length} tracked seasons watched`
+                          : ""}
+                      </span>
+                      {tracked.length > 0 && (
+                        <progress
+                          aria-hidden="true"
+                          className="trace-progress"
+                          value={watched}
+                          max={tracked.length}
+                        />
                       )}
-                      <ArrowRight size={18} aria-hidden="true" />
-                    </span>
-                    <span className="watch-progress">
-                      Watching
-                      {tracked.length
-                        ? ` · ${tracked.filter((season) => season.watched).length} / ${tracked.length} tracked seasons watched`
-                        : ""}
                     </span>
                   </button>
                 );

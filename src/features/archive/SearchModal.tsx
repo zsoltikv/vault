@@ -1,7 +1,14 @@
 import { ConsolePlatformMark } from "./ConsolePlatformMark";
 import { personalPlatforms } from "../../services/consoleArchive";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Film, Gamepad2, TvMinimal, Search, X } from "lucide-react";
+import {
+  ArrowUpRight,
+  Film,
+  Gamepad2,
+  TvMinimal,
+  Search,
+  X,
+} from "lucide-react";
 import type {
   ExternalIdentifierRow,
   GameEntry,
@@ -434,7 +441,7 @@ export function SearchModal({
                       onClose();
                     }}
                   >
-                    {label}
+                    {label} <ArrowUpRight size={15} aria-hidden="true" />
                   </a>
                 ))}
               </nav>

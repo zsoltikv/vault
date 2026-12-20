@@ -23,19 +23,31 @@ import { sortManualGames } from "./dashboard";
 const collections = {
   movie: {
     label: "Movies",
-    heading: "Cinematic memories.",
+    heading: (
+      <>
+        Cinematic <em>memories.</em>
+      </>
+    ),
     core: "movies",
     statuses: ["Watchlist", "Watched"],
   },
   tv: {
     label: "TV Shows",
-    heading: "Continuing stories.",
+    heading: (
+      <>
+        Continuing <em>stories.</em>
+      </>
+    ),
     core: "tv",
     statuses: ["Watchlist", "Watching", "Completed"],
   },
   game: {
     label: "Games",
-    heading: "Digital memories.",
+    heading: (
+      <>
+        Digital <em>memories.</em>
+      </>
+    ),
     core: "games",
     statuses: gameStatuses,
   },
@@ -273,7 +285,7 @@ export function CollectionShelf({
                       )}
                     </>
                   ) : (
-                    <span>
+                    <span className="tile-status" data-status={entry.status}>
                       {entry.status}
                       {year ? ` · ${year}` : ""}
                     </span>

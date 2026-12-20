@@ -236,39 +236,40 @@ export function TmdbDetailView({
             backdrop={details.backdrop}
             openingArtwork={openingArtwork}
           >
-            <div className="tmdb-detail-badges">
-              <span className="archive-label">
-                {details.kind === "movie" ? "Movie" : "TV Show"}
-              </span>
-            </div>
+            <div className="detail-inscription">
+              <div className="tmdb-detail-badges">
+                <span className="archive-label">
+                  {details.kind === "movie" ? "Movie" : "TV Show"}
+                </span>
+              </div>
 
-            {details.title !== initialTitle && (
-              <h3 className="tmdb-detail-title">{details.title}</h3>
-            )}
-            {details.originalTitle &&
-              details.originalTitle !== details.title && (
-                <p className="tmdb-original-title">{details.originalTitle}</p>
+              {details.title !== initialTitle && (
+                <h3 className="tmdb-detail-title">{details.title}</h3>
               )}
+              {details.originalTitle &&
+                details.originalTitle !== details.title && (
+                  <p className="tmdb-original-title">{details.originalTitle}</p>
+                )}
 
-            <div className="tmdb-facts">
-              {details.date ? (
-                <span>{details.date}</span>
-              ) : details.year ? (
-                <span>{details.year}</span>
-              ) : null}
-              {details.runtime !== null && (
-                <span>{formatDuration(details.runtime)}</span>
+              <div className="tmdb-facts">
+                {details.date ? (
+                  <span>{details.date}</span>
+                ) : details.year ? (
+                  <span>{details.year}</span>
+                ) : null}
+                {details.runtime !== null && (
+                  <span>{formatDuration(details.runtime)}</span>
+                )}
+              </div>
+
+              {details.genres.length > 0 && (
+                <ul className="tmdb-genres" aria-label="Genres">
+                  {details.genres.map((g) => (
+                    <li key={g.id}>{g.name}</li>
+                  ))}
+                </ul>
               )}
             </div>
-
-            {details.genres.length > 0 && (
-              <ul className="tmdb-genres" aria-label="Genres">
-                {details.genres.map((g) => (
-                  <li key={g.id}>{g.name}</li>
-                ))}
-              </ul>
-            )}
-
             <p className="tmdb-overview">
               {details.overview || "No overview available."}
             </p>
