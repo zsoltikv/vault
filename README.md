@@ -4,7 +4,7 @@
     <img src="docs/readme/entrance-desktop.webp" width="1040" alt="VAULT — The Living Archive. Everything leaves a trace. A folded sculpture of crimson and silver grains on black.">
   </picture>
 
-  <br><br>
+<br><br>
 
   <h1>VAULT</h1>
   <h3>The Living Archive</h3>
@@ -27,7 +27,7 @@
     <a href="#run-locally">Run locally</a>
   </p>
 
-  <sub>The entrance is public. The hosted archive is restricted to its provisioned owner; there is no public registration.<br>The motion study is five seconds and plays once. The README itself stays still.</sub>
+<sub>The entrance is public. The hosted archive is restricted to its provisioned owner; there is no public registration.<br>The motion study is five seconds and plays once. The README itself stays still.</sub>
 </div>
 
 <br>
@@ -48,14 +48,14 @@ The archive is **living** because its records change as you return to them. The 
 
 ## At a glance
 
-| Shelf | What it holds |
-| :-- | :-- |
-| **Movies & TV Shows** | A watchlist, watched films and season-by-season television, with artwork and metadata from TMDB |
+| Shelf                  | What it holds                                                                                                          |
+| :--------------------- | :--------------------------------------------------------------------------------------------------------------------- |
+| **Movies & TV Shows**  | A watchlist, watched films and season-by-season television, with artwork and metadata from TMDB                        |
 | **Xbox / PlayStation** | Games discovered through IGDB, with platforms you choose by hand and a status for each: Wishlist, Playing or Completed |
-| **Steam Collection** | An imported library with playtime, recent activity and achievement progress, synchronized server-side |
-| **Perfect Games** | Verified 100% achievement records, retained and marked when a refresh cannot verify them |
-| **Memory Core** | A generative sculpture of crimson and silver grains that folds differently in every room |
-| **Backup & Restore** | A versioned JSON snapshot with a restore preview, revalidated by the database |
+| **Steam Collection**   | An imported library with playtime, recent activity and achievement progress, synchronized server-side                  |
+| **Perfect Games**      | Verified 100% achievement records, retained and marked when a refresh cannot verify them                               |
+| **Memory Core**        | A generative sculpture of crimson and silver grains that folds differently in every room                               |
+| **Backup & Restore**   | A versioned JSON snapshot with a restore preview, revalidated by the database                                          |
 
 ---
 
@@ -179,10 +179,10 @@ The phone layout has its own composition, with single-column reading and bottom 
   <img alt="GitHub Actions" src="https://img.shields.io/badge/GitHub%20Actions-0b0b0d?style=flat-square&logo=githubactions&logoColor=c8102e">
 </p>
 
-| Layer | Built with |
-| :-- | :-- |
-| **Interface** | React, TypeScript, Vite, Tailwind CSS and WebGL |
-| **Private data** | Supabase Auth and Edge Functions, PostgreSQL and row-level security |
+| Layer                       | Built with                                                                                                     |
+| :-------------------------- | :------------------------------------------------------------------------------------------------------------- |
+| **Interface**               | React, TypeScript, Vite, Tailwind CSS and WebGL                                                                |
+| **Private data**            | Supabase Auth and Edge Functions, PostgreSQL and row-level security                                            |
 | **Verification & delivery** | Vitest and Playwright in GitHub Actions; a validated main-branch build is eligible for GitHub Pages deployment |
 
 <p align="center">
@@ -234,9 +234,9 @@ Open the printed local URL under `/vault/`.
 
 **Connecting a real owner environment.** To connect a real, explicitly provisioned owner environment, follow [Supabase setup](docs/SUPABASE_SETUP.md). Copy [.env.example](.env.example) to `.env.local` and set both:
 
-| Variable | Value |
-| :-- | :-- |
-| `VITE_SUPABASE_URL` | The HTTPS project URL |
+| Variable                        | Value                    |
+| :------------------------------ | :----------------------- |
+| `VITE_SUPABASE_URL`             | The HTTPS project URL    |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | The publishable key only |
 
 Leave both empty for the disconnected shell. Catalog providers have separate [TMDB](docs/TMDB_SETUP.md) and [IGDB](docs/IGDB_SETUP.md) setup.
@@ -281,12 +281,12 @@ The build includes strict typechecking. Use `npm run preview` to inspect `dist` 
 
 ## Documentation
 
-| Area | Documents |
-| :-- | :-- |
-| **Product** | [Product contract](docs/PROJECT_SPEC.md) · [Design system](docs/DESIGN_SYSTEM.md) · [Roadmap](docs/ROADMAP.md) · [Progress](docs/PROGRESS.md) |
-| **Architecture & security** | [Architecture](docs/ARCHITECTURE.md) · [Security record](docs/SECURITY_AUDIT.md) · [Backup and restore](docs/BACKUP_RESTORE.md) |
-| **Setup & operations** | [Supabase](docs/SUPABASE_SETUP.md) · [TMDB](docs/TMDB_SETUP.md) · [IGDB](docs/IGDB_SETUP.md) · [Steam scheduler](docs/STEAM_SCHEDULER_ROLLOUT.md) |
-| **Contributing** | [Contributor guide](AGENTS.md) · [Phase 12A record](docs/PHASE_12A.md) |
+| Area                        | Documents                                                                                                                                         |
+| :-------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Product**                 | [Product contract](docs/PROJECT_SPEC.md) · [Design system](docs/DESIGN_SYSTEM.md) · [Roadmap](docs/ROADMAP.md) · [Progress](docs/PROGRESS.md)     |
+| **Architecture & security** | [Architecture](docs/ARCHITECTURE.md) · [Security record](docs/SECURITY_AUDIT.md) · [Backup and restore](docs/BACKUP_RESTORE.md)                   |
+| **Setup & operations**      | [Supabase](docs/SUPABASE_SETUP.md) · [TMDB](docs/TMDB_SETUP.md) · [IGDB](docs/IGDB_SETUP.md) · [Steam scheduler](docs/STEAM_SCHEDULER_ROLLOUT.md) |
+| **Contributing**            | [Contributor guide](AGENTS.md) · [Phase 12A record](docs/PHASE_12A.md)                                                                            |
 
 <br>
 
