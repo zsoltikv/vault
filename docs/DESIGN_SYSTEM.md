@@ -1,5 +1,16 @@
 # VAULT — The Living Archive
 
+## Astral — frontend review
+
+The visual reference remains the [11D.2 Memory Core](../prototypes/memory-core/README.md#phase-11d2--signature-experience), not the historical Gateway. Keep its rendering, controls and stills independent of the interface. Use the existing STIX faces: roman for titles, italic for the final phrase of a section heading. A short crimson rule introduces collection and media labels. Reserve bright crimson for emphasis, active navigation, focus and progress; ivory fills identify the primary action or selected status. Use silver for secondary information and graphite for separators.
+
+- **Entrance.** Keep the horizontal masthead and iPhone safe-area tabs. Frame the Core beside the statement on desktop, between statement and search on phones. Four linked totals remain in reading order. Currently Watching uses one wide still, a pair, or a lead with two companions on wide screens; on phones it is a touch-scrollable strip. Season lines use only the existing tracked-season fraction, never an estimate.
+- **Shelves.** Film posters, landscape TV stills and uncropped console covers share a caption baseline and a denser Compact option. Status text stays below the artwork. Steam keeps its separate index, editable statuses, sync disclosure and independent filters. The Perfect Games plate distinguishes verified and previously verified progress. Never render an achievement bar without the known counts and positive total used by the text.
+- **Details.** Keep the close button and title reachable in a scrolling sheet. A portrait may rise into the fade of its canonical backdrop. On phones the poster and inscription share a row, with the synopsis and actions below. The archive label flows above status choices, never over artwork or facts. Keep refresh and removal apart, with the existing explicit confirmation. Search retains its own scrollport and viewport sizing; Settings uses numbered sections.
+- **Motion.** Brief scene fades and artwork transitions accompany the existing 280 ms collection entrance. Neither filtering nor opening a dialog waits for motion. Both system reduced motion and the workspace pause suppress transitions and artwork flights.
+
+For local review use the [safe mocked owner preview](../README.md#run-locally) with empty production configuration. The review does not change data, provider behavior, installation or deployment.
+
 ## Phase 11E — The Memory Core
 
 The approved [11D.2 Signature Experience](../prototypes/memory-core/README.md#phase-11d2--signature-experience) is the authoritative reference. The earlier Image Gateway guidance below is historical. Keep the approved palette: Absolute Black `#050505`, Obsidian `#101012`, Crimson `#D21335`, Ivory `#F0EDE7`, Silver `#A0A0A5` and Graphite `#28282C`. Use locally bundled STIX Two Text regular and italic ([SIL Open Font License](../public/STIX-OFL.txt)) with system sans-serif for controls and monospace for archival labels. The install mark comes from the approved prototype.

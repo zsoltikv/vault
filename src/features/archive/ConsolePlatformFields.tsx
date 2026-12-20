@@ -19,7 +19,10 @@ export function ConsolePlatformFields({
       <legend>Personal platforms</legend>
       {consoles.map(({ id, label, slot }) => (
         <label key={id} data-assigned={value[slot] !== null}>
-          <ConsolePlatformMark platform={id} />
+          <span>
+            <ConsolePlatformMark platform={id} />{" "}
+            <span aria-hidden="true">{label}</span>
+          </span>
           <select
             aria-label={label + " status"}
             value={value[slot] ?? ""}

@@ -78,7 +78,17 @@ export function SteamCollection({ perfectOnly }: { perfectOnly: boolean }) {
         <p className="archive-label">
           {perfectOnly ? "Steam · Achievement archive" : "Games"}
         </p>
-        <h1>{perfectOnly ? "Perfect Games." : "Steam Collection."}</h1>
+        <h1>
+          {perfectOnly ? (
+            <>
+              Perfect <em>Games.</em>
+            </>
+          ) : (
+            <>
+              Steam <em>Collection.</em>
+            </>
+          )}
+        </h1>
       </header>
       <GameCollections current={perfectOnly ? "perfect" : "steam"} />
       {view === null ? (
@@ -215,59 +225,62 @@ export function SteamLibrary({
   }
   return (
     <>
-      {profile && (
-        <div className="steam-profile">
-          {profile.avatar_url && (
-            <img
-              key={profile.avatar_url}
-              src={profile.avatar_url}
-              alt=""
-              width="48"
-              height="48"
-              referrerPolicy="no-referrer"
-              onError={(event) => {
-                event.currentTarget.hidden = true;
-              }}
-            />
-          )}
-          <h2>{profile.display_name ?? "Steam profile"}</h2>
-        </div>
-      )}
-      {!profile ? (
-        <p>No Steam profile has been imported.</p>
-      ) : (
-        <>
-          <p>
-            {library.length} {library.length === 1 ? "game" : "games"} in the
-            imported library ·{" "}
-            {recent === null
-              ? "Recent activity unavailable"
-              : recent.games.length + " recently played"}
-          </p>
-          {syncRun?.state === "running" && (
-            <p role="status">
-              Library import is unfinished. This list may be incomplete.
+      <div className="steam-identity">
+        {profile && (
+          <div className="steam-profile">
+            {profile.avatar_url && (
+              <img
+                key={profile.avatar_url}
+                src={profile.avatar_url}
+                alt=""
+                width="48"
+                height="48"
+                referrerPolicy="no-referrer"
+                onError={(event) => {
+                  event.currentTarget.hidden = true;
+                }}
+              />
+            )}
+            <h2>{profile.display_name ?? "Steam profile"}</h2>
+          </div>
+        )}
+        {!profile ? (
+          <p>No Steam profile has been imported.</p>
+        ) : (
+          <>
+            <p>
+              {library.length} {library.length === 1 ? "game" : "games"} in the
+              imported library ·{" "}
+              {recent === null
+                ? "Recent activity unavailable"
+                : recent.games.length + " recently played"}
             </p>
-          )}
-          {(syncRun?.state === "partial" || syncRun?.state === "failed") && (
-            <p role="status">
-              The latest library import did not finish. Showing saved games.
-            </p>
-          )}
-          {library.length === 0 && <p>No Steam games have been imported.</p>}
-        </>
-      )}
+            {syncRun?.state === "running" && (
+              <p role="status">
+                Library import is unfinished. This list may be incomplete.
+              </p>
+            )}
+            {(syncRun?.state === "partial" || syncRun?.state === "failed") && (
+              <p role="status">
+                The latest library import did not finish. Showing saved games.
+              </p>
+            )}
+            {library.length === 0 && <p>No Steam games have been imported.</p>}
+          </>
+        )}
+      </div>
       {library.length > 0 && (
         <div
           className="steam-shelf-controls"
           role="group"
           aria-label="Find Steam games"
         >
-          <label>
-            Search Steam games{" "}
+          <label className="steam-search">
+            <span>Search Steam games</span>
             <input
               ref={search}
               type="search"
+              placeholder="Search Steam games…"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
@@ -317,12 +330,12 @@ export function SteamLibrary({
               Hide ignored games
             </label>
           )}
+          {!perfectOnly && (
+            <p className="steam-result-count" role="status">
+              {matches.length} {matches.length === 1 ? "game" : "games"} shown
+            </p>
+          )}
         </div>
-      )}
-      {!perfectOnly && library.length > 0 && (
-        <p className="steam-result-count" role="status">
-          {matches.length} {matches.length === 1 ? "game" : "games"} shown
-        </p>
       )}
       {sort === "Achievement completion" && data.achievements === null && (
         <p role="status">

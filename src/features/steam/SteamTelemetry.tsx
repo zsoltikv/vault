@@ -38,17 +38,15 @@ export function SteamTelemetry({ data }: { data: Telemetry }) {
       row.definition_observed_at === summary.definitions_at,
   );
   const byKey = new Map(progress.map((row) => [row.achievement_key, row]));
-  const hasCompletion =
-    summary &&
-    summary.completion_percent !== null &&
-    summary.unlocked_count !== null &&
-    summary.achievement_total !== null &&
-    summary.achievement_total > 0;
   const currentCompletion = summary && isCurrentAchievementSnapshot(summary);
   return (
     <section className="steam-detail-section" aria-label="Achievements">
       <h3>Achievements</h3>
-      {hasCompletion ? (
+      {summary &&
+      summary.completion_percent !== null &&
+      summary.unlocked_count !== null &&
+      summary.achievement_total !== null &&
+      summary.achievement_total > 0 ? (
         <p className="steam-completion">
           {currentCompletion
             ? "Achievement progress"
@@ -63,6 +61,12 @@ export function SteamTelemetry({ data }: { data: Telemetry }) {
             )}
             )
           </strong>
+          <progress
+            aria-hidden="true"
+            className="trace-progress"
+            value={summary.unlocked_count}
+            max={summary.achievement_total}
+          />
           {summary.perfect_game === true && (
             <span className="steam-completion-mark">
               <Medal size={18} aria-hidden="true" />

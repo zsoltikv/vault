@@ -116,7 +116,7 @@ async function mockArchive(
     title: "Lunar Station",
     releasedAt: "2025-04-04",
     cover: "fixture_6",
-    backdrop: "fixture_9",
+    artwork: consoleSample ? "fixture_9" : null,
     overview: "An expedition beyond the edge of the archive.",
     genres: ["Adventure"],
     platforms: ["PC"],
@@ -445,7 +445,7 @@ test("collection headings and toolbar controls fit at the layout breakpoints", a
   await page.goto(fixtureBase);
   await signIn(page);
   await expect(page.locator(".overview-hero .core-print")).toBeVisible();
-  for (const width of [390, 700, 701, 900, 1440]) {
+  for (const width of [320, 390, 700, 701, 768, 900, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     for (const [route, title] of [
       ["movie", "Cinematic memories."],
@@ -641,6 +641,78 @@ test("collection entrances preserve controls and animate only new batch items", 
     .uncheck();
   await navigation.getByRole("link", { name: "Movies" }).click();
   await expect(tiles.first()).toHaveCSS("animation-name", "none");
+  await tiles.first().click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator(".tmdb-detail-poster")).toBeVisible();
+  await expect(dialog).toHaveCSS("animation-name", "none");
+  await expect(dialog.locator(".artwork-flight")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(tiles.first()).toBeFocused();
+  expect(unexpected).toEqual([]);
+});
+
+test("narrow and tablet layouts keep archive controls clear of the artwork", async ({
+  page,
+  context,
+}, info) => {
+  const unexpected = await mockArchive(context, false, false, true);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(fixtureBase);
+  await signIn(page);
+  const nav = page.getByRole("navigation", { name: "Archive" });
+  const modal = page.getByRole("dialog");
+  for (const [width, height] of [
+    [320, 568],
+    [768, 1024],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await nav.getByRole("link", { name: "Overview" }).click();
+    await expect(page.locator(".watch-rail progress")).toHaveCount(3);
+    const overview = page.locator(".editorial-dashboard");
+    expect(
+      await overview.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+    ).toBe(true);
+    await page.screenshot({
+      path: info.outputPath("overview-" + width + ".png"),
+      scale: "css",
+    });
+    await nav.getByRole("link", { name: "Games", exact: true }).click();
+    const tile = page.locator(".console-gallery button").first();
+    await expect(tile).toHaveAccessibleName(
+      /Xbox Completed.*PlayStation Playing/,
+    );
+    await tile.click();
+    await expect(modal.locator(".tmdb-backdrop img")).toBeVisible();
+    await expect(modal.locator(".console-platform-fields select")).toHaveCount(
+      2,
+    );
+    expect(
+      await modal.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+    ).toBe(true);
+    await page.screenshot({
+      path: info.outputPath("console-" + width + ".png"),
+      scale: "css",
+    });
+    await page.keyboard.press("Escape");
+    await expect(tile).toBeFocused();
+    await page.getByRole("link", { name: "Steam Collection" }).click();
+    const steam = page.locator(".steam-collection");
+    await expect(steam.locator(".steam-row")).toHaveCount(2);
+    expect(
+      await steam.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+    ).toBe(true);
+    await page.getByRole("button", { name: "View Lunar Station" }).click();
+    const progress = modal.locator("progress");
+    await expect(progress).toHaveAttribute("value", "1");
+    await expect(progress).toHaveAttribute("max", "1");
+    await progress.scrollIntoViewIfNeeded();
+    await expect(progress).toBeInViewport();
+    await expect(
+      modal.getByRole("button", { name: "Close dialog" }),
+    ).toBeInViewport();
+    await page.keyboard.press("Escape");
+    await expect(modal).toHaveCount(0);
+  }
   expect(unexpected).toEqual([]);
 });
 

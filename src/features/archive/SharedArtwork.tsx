@@ -39,7 +39,13 @@ export function SharedArtwork({
   useLayoutEffect(() => {
     const preference = matchMedia("(prefers-reduced-motion: reduce)");
     const target = targetRef?.current;
-    if (!target || preference.matches || !Element.prototype.animate) return;
+    if (
+      !target ||
+      preference.matches ||
+      target.closest('[data-collection-motion="paused"]') ||
+      !Element.prototype.animate
+    )
+      return;
     let animation: Animation | undefined;
     const sameAsset = (url: string) =>
       url.replace(/\/t\/p\/(?:w\d+|original)\//, "/t/p/");

@@ -19,7 +19,13 @@
   --obsidian: #101012;
   --crimson: #d21335;
   --ivory: #f0ede7;
-  --silver: #a0a0a5;
+  --silver: #b1b1b7;
+  --paper: #d7d4cf;
+  --plate: #161618;
+  --accent: #e72b49;
+  --hairline: 1px solid var(--graphite);
+  --caption: 500 11px/1.45 var(--mono);
+  --plate-gap: clamp(14px, 1.6vw, 28px);
   --graphite: #28282c;
   --crimson-text: #ff5671;
   --line: #343437;
@@ -41,7 +47,7 @@
   --gutter: clamp(24px, 5.2vw, 106px);
   --ease-archive: cubic-bezier(0.2, 0.65, 0.28, 1);
   --motion-control: 240ms var(--ease-archive);
-  --motion-scene: 580ms var(--ease-archive);
+  --motion-scene: 380ms var(--ease-archive);
   color-scheme: dark;
   color: var(--ivory);
   background: var(--black);

@@ -303,7 +303,9 @@ export function Archive({
           aria-keyshortcuts="Control+k Meta+k"
           onClick={(event) => openSearch(event.currentTarget)}
         >
-          <Search size={20} aria-hidden="true" />
+          <Search size={18} aria-hidden="true" />
+          <span>Search</span>
+          {page !== "dashboard" && <kbd aria-hidden="true">Ctrl / ⌘ K</kbd>}
         </button>
       </header>
       <main id="content" ref={main} tabIndex={-1}>
@@ -338,7 +340,9 @@ export function Archive({
               <header className="collection-heading core-heading">
                 <MemoryCore variant="settings" />
                 <p className="archive-label">Settings</p>
-                <h1>Archive Control.</h1>
+                <h1>
+                  Archive <em>Control.</em>
+                </h1>
               </header>
               <section className="settings-section">
                 <h2>Private archive</h2>

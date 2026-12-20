@@ -1350,6 +1350,25 @@ test("archive status has its own row in movie and TV details", async ({
       .getByRole("list", { name: "Genres" })
       .evaluate((el) => el.getBoundingClientRect().bottom);
     expect(top).toBeGreaterThan(genresBottom);
+    const overlaps = await badge.evaluate((el) => {
+      const row = el.getBoundingClientRect();
+      return Array.from(
+        el
+          .closest("dialog")!
+          .querySelectorAll(
+            ".tmdb-detail-poster, .tmdb-facts, .tmdb-genres, .tmdb-overview, .movie-status-row",
+          ),
+      ).some((other) => {
+        const rect = other.getBoundingClientRect();
+        return (
+          rect.left < row.right &&
+          rect.right > row.left &&
+          rect.top < row.bottom &&
+          rect.bottom > row.top
+        );
+      });
+    });
+    expect(overlaps).toBe(false);
     await badge.scrollIntoViewIfNeeded();
     await page.screenshot({ path: info.outputPath(status + ".png") });
     const remove = dialog.getByRole("button", { name: "Remove", exact: true });

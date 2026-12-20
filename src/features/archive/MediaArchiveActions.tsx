@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { Trash2 } from "lucide-react";
+import { Check, Trash2 } from "lucide-react";
 import type { Entry } from "../../services/database";
 import { removeMedia, updateStatus, type Kind } from "../../services/tmdb";
 import { removeGame, setConsoleMembership } from "../../services/igdb";
@@ -175,6 +175,9 @@ export function MediaArchiveActions({
               }
               onClick={() => handleStatus(status)}
             >
+              {entry.status === status && (
+                <Check size={16} aria-hidden="true" />
+              )}
               {pending === status ? "Saving…" : status}
             </button>
           ))}
