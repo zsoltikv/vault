@@ -448,8 +448,12 @@ async function setupMovieFixture(
             overview: "Mark leads a team of office workers.",
             poster: "/severance.jpg",
             backdrop: "/severance-bg.jpg",
-            genreIds: [18],
-            genres: [{ id: 18, name: "Drama" }],
+            genreIds: [18, 9648, 10765],
+            genres: [
+              { id: 18, name: "Drama" },
+              { id: 9648, name: "Mystery" },
+              { id: 10765, name: "Sci-Fi & Fantasy" },
+            ],
             runtime: null,
             seasons: [],
           },
@@ -1314,4 +1318,44 @@ test("gallery keeps artwork identity, dialog history and focus", async ({
   await expect(tv).toHaveCount(0);
   await expect(featured).toBeFocused();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scroll);
+});
+
+test("archive status has its own row in movie and TV details", async ({
+  page,
+  context,
+}, info) => {
+  await setupMovieFixture(context, { longTitle: true, watchingShow: true });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await login(page);
+  for (const [section, title, status] of [
+    ["Movies", /The Extraordinary Adventures/, "Watched"],
+    ["TV Shows", /Severance/, "Watching"],
+  ] as const) {
+    await page
+      .getByRole("navigation", { name: "Archive" })
+      .getByRole("link", { name: section })
+      .click();
+    await page
+      .locator(".media-grid")
+      .getByRole("button", { name: title })
+      .click();
+    const dialog = page.getByRole("dialog");
+    const badge = dialog.getByText("In archive · " + status);
+    await expect(badge).toBeVisible();
+    if (section === "TV Shows")
+      await expect(dialog.getByText("Mystery")).toBeVisible();
+    await expect(badge).toHaveCSS("position", "static");
+    const top = await badge.evaluate((el) => el.getBoundingClientRect().top);
+    const genresBottom = await dialog
+      .getByRole("list", { name: "Genres" })
+      .evaluate((el) => el.getBoundingClientRect().bottom);
+    expect(top).toBeGreaterThan(genresBottom);
+    await badge.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath(status + ".png") });
+    const remove = dialog.getByRole("button", { name: "Remove", exact: true });
+    await remove.scrollIntoViewIfNeeded();
+    await expect(remove).toBeInViewport();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+  }
 });

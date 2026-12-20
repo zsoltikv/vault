@@ -591,3 +591,5 @@ Local verification used synthetic fixtures and a build with empty production Sup
 ### Steam Ignored status
 
 The Steam Collection supports the manual Ignored status, an opt-in hide control and an independent visible result count. Explicit Ignored filtering overrides the hide setting. Library totals, verified Perfect Games and provider synchronization remain independent. The additive migration preserves existing statuses and accepts Ignored in both backup formats without changing restore conflict rules. See the [migration-first rollout](BACKUP_RESTORE.md#steam-ignored-rollout). No production access, migration or deployment was performed.
+
+Movie and TV details keep the archive status in its own row above the status controls. Only catalog result cards overlay the badge on artwork.

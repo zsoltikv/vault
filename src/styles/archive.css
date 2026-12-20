@@ -247,9 +247,6 @@
   overflow-wrap: anywhere;
 }
 .archive-badge {
-  position: absolute;
-  top: 8px;
-  left: 8px;
   background: #080809e6;
   border: 1px solid var(--line);
   color: var(--color-crimson-light);
@@ -259,8 +256,10 @@
   text-transform: uppercase;
   padding: 3px 7px;
 }
-.tmdb-detail-badges .archive-badge {
-  position: static;
+.tmdb-card-poster > .archive-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
 }
 .tmdb-card-info {
   padding: 10px 12px 12px;
