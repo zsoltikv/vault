@@ -230,6 +230,11 @@ function fixture(seeded: { addedAt: string; details: GameDetails }[] = []) {
         )
       )
         return route.fulfill({ json: [] });
+      if (pathname === "/functions/v1/vault-push") {
+        expect(request.method()).toBe("POST");
+        expect(request.postDataJSON()).toEqual({ action: "config" });
+        return route.fulfill({ json: { key: null } });
+      }
       throw new Error("Unexpected fixture request: " + pathname);
     });
   }

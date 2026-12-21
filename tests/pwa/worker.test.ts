@@ -23,8 +23,12 @@ function harness() {
     delete: vi.fn().mockResolvedValue(true),
   };
   const self = {
-    registration: { scope },
-    clients: { claim: vi.fn() },
+    registration: { scope, showNotification: vi.fn() },
+    clients: {
+      claim: vi.fn(),
+      matchAll: vi.fn().mockResolvedValue([]),
+      openWindow: vi.fn(),
+    },
     skipWaiting: vi.fn(),
     addEventListener: (name: string, handler: (event: unknown) => void) =>
       handlers.set(name, handler),
@@ -66,8 +70,81 @@ function harness() {
     });
     return respondWith.mock.calls[0]?.[0];
   };
-  return { lifetime, dispatchFetch, caches, addAll, self, fetch, old, current };
+  return {
+    lifetime,
+    dispatchFetch,
+    caches,
+    addAll,
+    self,
+    fetch,
+    old,
+    current,
+    handlers,
+  };
 }
+
+test("announces push support and displays only a generic, tagged test", async () => {
+  const { handlers, self, caches } = harness();
+  const postMessage = vi.fn();
+  handlers.get("message")!({
+    data: "vault-push-capability",
+    ports: [{ postMessage }],
+  });
+  expect(postMessage).toHaveBeenCalledWith(1);
+  const waitUntil = vi.fn();
+  handlers.get("push")!({
+    data: { json: () => ({ type: "unrelated" }) },
+    waitUntil,
+  });
+  expect(self.registration.showNotification).not.toHaveBeenCalled();
+  const id = "10000000-0000-4000-8000-000000000001";
+  handlers.get("push")!({
+    data: {
+      json: () => ({
+        type: "vault-test",
+        id,
+        title: "Private data",
+        url: "https://evil.test",
+      }),
+    },
+    waitUntil,
+  });
+  expect(waitUntil).toHaveBeenCalledOnce();
+  expect(self.registration.showNotification).toHaveBeenCalledWith("VAULT", {
+    body: "Test notification from VAULT.",
+    icon: scope + "icon-192.png",
+    tag: "vault-test:" + id,
+    data: "vault-test",
+  });
+  expect(caches.open).not.toHaveBeenCalled();
+});
+
+test("notification clicks only focus or open the scoped Settings page", async () => {
+  const { handlers, self } = harness();
+  const focus = vi.fn();
+  const navigate = vi.fn().mockResolvedValue({ focus });
+  const close = vi.fn();
+  const waitUntil = vi.fn();
+  self.clients.matchAll.mockResolvedValueOnce([
+    { url: "https://evil.test/vault/", navigate: vi.fn() },
+    { url: scope + "?code=fixture-only", navigate: vi.fn() },
+    { url: scope + "#movie", navigate },
+  ]);
+  const click = () =>
+    handlers.get("notificationclick")!({
+      notification: { data: "vault-test", close },
+      waitUntil,
+    });
+  click();
+  await waitUntil.mock.calls[0]![0];
+  expect(navigate).toHaveBeenCalledExactlyOnceWith(scope + "#settings");
+  expect(focus).toHaveBeenCalledOnce();
+  click();
+  await waitUntil.mock.calls[1]![0];
+  expect(self.clients.openWindow).toHaveBeenCalledExactlyOnceWith(
+    scope + "#settings",
+  );
+});
 
 test("precaches only build assets anonymously and waits until natural activation to retire old releases", async () => {
   const { lifetime, caches, addAll, self, current, old } = harness();

@@ -98,3 +98,64 @@ self.addEventListener("fetch", (event) => {
     );
   }
 });
+
+// An older waiting/active worker must not advertise push support.
+self.addEventListener("message", (event) => {
+  if (event.data === "vault-push-capability") event.ports[0]?.postMessage(1);
+});
+
+self.addEventListener("push", (event) => {
+  let payload;
+  try {
+    payload = event.data?.json();
+  } catch {
+    return;
+  }
+  if (
+    payload?.type !== "vault-test" ||
+    typeof payload.id !== "string" ||
+    !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(payload.id)
+  )
+    return;
+  event.waitUntil(
+    self.registration.showNotification("VAULT", {
+      body: "Test notification from VAULT.",
+      icon: new URL("icon-192.png", scope).href,
+      tag: "vault-test:" + payload.id,
+      data: "vault-test",
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  if (event.notification.data !== "vault-test") return;
+  event.notification.close();
+  event.waitUntil(
+    (async () => {
+      const target = new URL("#settings", scope);
+      const windows = await self.clients.matchAll({
+        type: "window",
+        includeUncontrolled: true,
+      });
+      for (const client of windows) {
+        const current = new URL(client.url);
+        if (
+          current.origin !== target.origin ||
+          current.pathname !== target.pathname ||
+          current.search
+        )
+          continue;
+        try {
+          const ready =
+            current.href === target.href
+              ? client
+              : await client.navigate(target.href);
+          if (ready) return await ready.focus();
+        } catch {
+          // The window may have closed while we were selecting it.
+        }
+      }
+      await self.clients.openWindow(target.href);
+    })(),
+  );
+});

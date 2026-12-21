@@ -1,5 +1,11 @@
 import { readFile } from "node:fs/promises";
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import {
+  expect,
+  test,
+  type BrowserContext,
+  type Page,
+  type TestInfo,
+} from "@playwright/test";
 
 const base = "http://127.0.0.1:4174/vault/";
 const user = {
@@ -68,6 +74,7 @@ async function providerFixture(
       body = path.endsWith("/logout") ? {} : [];
     else if (path.endsWith("/functions/v1/igdb"))
       body = { page: 1, hasMore: false, results: [] };
+    else if (path.endsWith("/functions/v1/vault-push")) body = { key: null };
     else if (
       ["/rest/v1/steam_library", "/rest/v1/steam_achievement_summary"].includes(
         path,
@@ -84,6 +91,193 @@ async function providerFixture(
     return route.fulfill({ status, json: body });
   });
   return () => reads;
+}
+
+test("owner can enable, send a test and disable push on this device", ({
+  page,
+  context,
+}, info) => exercisePush(page, context, info, false));
+
+test("a delayed push registration from another tab cannot undo disable", ({
+  page,
+  context,
+}, info) => exercisePush(page, context, info, true));
+
+async function exercisePush(
+  page: Page,
+  context: BrowserContext,
+  info: TestInfo,
+  multiTab: boolean,
+) {
+  await providerFixture(context, true);
+  const key = Buffer.from([4, ...new Uint8Array(64)]).toString("base64url");
+  const endpoint = "https://fcm.googleapis.com/fcm/send/fixture";
+  const device = "10000000-0000-4000-8000-000000000001";
+  const actions: string[] = [];
+  let enabled = false;
+  let epoch = "10000000-0000-4000-8000-000000000010";
+  let holdNext = false;
+  let markHeld = () => {};
+  let allowRegistration = () => {};
+  const held = new Promise<void>((resolve) => {
+    markHeld = resolve;
+  });
+  const resume = new Promise<void>((resolve) => {
+    allowRegistration = resolve;
+  });
+  await context.route(
+    "https://fixture.supabase.co/functions/v1/vault-push",
+    async (route) => {
+      const body = route.request().postDataJSON();
+      actions.push(body.action);
+      if (body.action === "config")
+        return route.fulfill({ json: { key, epoch } });
+      if (body.action === "status")
+        return route.fulfill({
+          json: enabled
+            ? { state: "active", id: device, key }
+            : { state: "inactive" },
+        });
+      if (body.action === "subscribe") {
+        expect(body).toMatchObject({ endpoint, key, expires: null });
+        if (holdNext) {
+          holdNext = false;
+          markHeld();
+          await resume;
+        }
+        if (body.epoch !== epoch)
+          return route.fulfill({ json: { state: "stale" } });
+        enabled = true;
+        return route.fulfill({ json: { state: "active", id: device, key } });
+      }
+      if (body.action === "test") {
+        expect(enabled).toBe(true);
+        expect(body).toEqual({
+          action: "test",
+          device,
+          id: expect.any(String),
+        });
+        return route.fulfill({ json: { state: "accepted" } });
+      }
+      expect(body).toEqual({ action: "disable", endpoint });
+      enabled = false;
+      epoch = "10000000-0000-4000-8000-000000000011";
+      return route.fulfill({ json: { state: "inactive" } });
+    },
+  );
+  // Only this test replaces the browser push APIs. The actual worker's
+  // handlers are exercised separately; this cannot certify real delivery.
+  await context.addInitScript(
+    ({ endpoint }) => {
+      Object.defineProperty(AbortSignal, "any", { value: undefined });
+      let subscription: object | null = null;
+      let permission = "default";
+      const registration = {
+        active: {
+          postMessage: (_: string, [port]: MessagePort[]) =>
+            port?.postMessage(1),
+        },
+        pushManager: {
+          getSubscription: async () => subscription,
+          subscribe: async ({
+            applicationServerKey,
+          }: PushSubscriptionOptionsInit) => {
+            permission = "granted";
+            subscription = {
+              endpoint,
+              expirationTime: null,
+              options: { applicationServerKey },
+              toJSON: () => ({ keys: { p256dh: "fixture", auth: "fixture" } }),
+              unsubscribe: async () => {
+                subscription = null;
+                return true;
+              },
+            };
+            return subscription;
+          },
+        },
+      };
+      const serviceWorker = Object.assign(new EventTarget(), {
+        ready: Promise.resolve(registration),
+        register: async () => registration,
+      });
+      Object.defineProperty(navigator, "standalone", { value: true });
+      Object.defineProperty(navigator, "serviceWorker", {
+        value: serviceWorker,
+      });
+      Object.defineProperty(window, "PushManager", { value: {} });
+      Object.defineProperty(window, "Notification", {
+        value: {
+          get permission() {
+            return permission;
+          },
+        },
+      });
+    },
+    { endpoint },
+  );
+  await login(page);
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  const notifications = page.getByRole("region", { name: "Notifications" });
+  const enable = notifications.getByRole("button", {
+    name: "Enable on this device",
+  });
+  await expect(enable).toBeEnabled();
+  expect(actions).toEqual(["config"]);
+  await enable.click();
+  await expect(
+    notifications.getByText("Enabled on this device.", { exact: true }),
+  ).toBeVisible();
+  await notifications
+    .getByRole("button", { name: "Send test notification" })
+    .click();
+  await expect(
+    notifications.getByText("Accepted by the push service.", { exact: false }),
+  ).toBeVisible();
+  await notifications.screenshot({
+    path: info.outputPath("push-settings.png"),
+    animations: "disabled",
+  });
+  if (multiTab) {
+    const other = await context.newPage();
+    await other.goto(base + "#settings");
+    const otherSettings = other.getByRole("region", { name: "Notifications" });
+    const otherEnable = otherSettings.getByRole("button", {
+      name: "Enable on this device",
+    });
+    await expect(otherEnable).toBeEnabled();
+    holdNext = true;
+    await otherEnable.click();
+    await held;
+    try {
+      await notifications
+        .getByRole("button", { name: "Disable on this device" })
+        .click();
+      await expect(enable).toBeEnabled();
+    } finally {
+      allowRegistration();
+    }
+    await expect(
+      otherSettings.getByText("A subscription was disabled", { exact: false }),
+    ).toBeVisible();
+    await expect(otherEnable).toBeEnabled();
+    expect(enabled).toBe(false);
+    await otherEnable.click();
+    await expect(
+      otherSettings.getByText("Enabled on this device.", { exact: true }),
+    ).toBeVisible();
+    expect(enabled).toBe(true);
+    return;
+  }
+  await notifications
+    .getByRole("button", { name: "Disable on this device" })
+    .click();
+  await expect(enable).toBeEnabled();
+  expect(
+    actions.filter((action) =>
+      ["subscribe", "test", "disable"].includes(action),
+    ),
+  ).toEqual(["subscribe", "test", "disable"]);
 }
 async function login(page: Page) {
   await page.goto(base);

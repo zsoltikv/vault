@@ -1,3 +1,4 @@
+import { PushSettings } from "../notifications/PushSettings";
 import { BackupSettings } from "../backup/BackupSettings";
 import { flushSync } from "react-dom";
 import {
@@ -365,6 +366,7 @@ export function Archive({
                 <p>System reduced motion always takes precedence.</p>
               </section>
               <BackupSettings refreshArchive={refreshArchive} />
+              <PushSettings />
               <section className="settings-section">
                 <h2>About &amp; Credits</h2>
                 <p>

@@ -1462,7 +1462,8 @@
   color: var(--muted);
   line-height: 1.6;
 }
-.settings-section > button {
+.settings-section > button,
+.push-actions > button {
   justify-self: start;
   margin-top: 2px;
   border: 0;
@@ -1886,4 +1887,10 @@
       translate: 0 7px;
     }
   }
+}
+
+.push-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
 }

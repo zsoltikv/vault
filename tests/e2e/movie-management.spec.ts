@@ -475,6 +475,11 @@ async function setupMovieFixture(
       )
     )
       return route.fulfill({ json: [] });
+    if (path === "/functions/v1/vault-push") {
+      expect(route.request().method()).toBe("POST");
+      expect(route.request().postDataJSON()).toEqual({ action: "config" });
+      return route.fulfill({ json: { key: null } });
+    }
     throw new Error("Unexpected fixture request: " + path);
   });
   return () => catalogCalls;

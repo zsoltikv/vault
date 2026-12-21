@@ -345,6 +345,10 @@ async function mockArchive(
           return route.fulfill({
             json: { page: 1, hasMore: false, results: [] },
           });
+        case "vault-push":
+          expect(req.method()).toBe("POST");
+          expect(req.postDataJSON()).toEqual({ action: "config" });
+          return route.fulfill({ json: { key: null } });
       }
     }
     unexpected.push(url.origin + url.pathname);

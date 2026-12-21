@@ -11,3 +11,6 @@ verify_jwt = false
 
 [functions.steam-scheduler]
 verify_jwt = false
+
+[functions.vault-push]
+verify_jwt = false
