@@ -909,6 +909,8 @@ test("safe mocked preview and visual capture", async ({
   await snap(page, "after-movie-detail");
   await page.keyboard.press("Escape");
 
+  // The shortcut ignores keypresses while the detail dialog is still open.
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
   await page.keyboard.press("Control+k");
   const search = page.getByRole("dialog").getByRole("searchbox");
   await expect(search).toBeFocused();
