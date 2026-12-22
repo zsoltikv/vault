@@ -669,22 +669,6 @@ test("narrow and tablet layouts keep archive controls clear of the artwork", asy
     await nav.getByRole("link", { name: "Overview" }).click();
     await expect(page.locator(".watch-rail progress")).toHaveCount(3);
     const overview = page.locator(".editorial-dashboard");
-    if (width === 320) {
-      const label = nav
-        .getByRole("link", { name: "Overview" })
-        .locator(".terminal-nav-label");
-      await expect(label).toBeVisible();
-      expect(
-        await label.evaluate((element) => {
-          const labelBounds = element.getBoundingClientRect();
-          const linkBounds = element.closest("a")!.getBoundingClientRect();
-          return (
-            labelBounds.left >= linkBounds.left &&
-            labelBounds.right <= linkBounds.right
-          );
-        }),
-      ).toBe(true);
-    }
     expect(
       await overview.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
     ).toBe(true);

@@ -419,11 +419,13 @@ test("editorial navigation preserves focus, active route and browser history", a
   await login(page);
   const nav = page.getByRole("navigation", { name: "Archive" });
   const links = nav.getByRole("link");
-  const names = ["Overview", "Movies", "TV Shows", "Games", "Settings"];
-  await expect(links).toHaveCount(names.length);
-  for (const [index, name] of names.entries()) {
-    await expect(links.nth(index)).toHaveAccessibleName(name);
-  }
+  await expect(links).toHaveText([
+    "Overview",
+    "Movies",
+    "TV Shows",
+    "Games",
+    "Settings",
+  ]);
   await expect(nav).toHaveCSS("position", "static");
   const movies = nav.getByRole("link", { name: "Movies" });
   await movies.focus();

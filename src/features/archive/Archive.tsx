@@ -258,7 +258,6 @@ export function Archive({
       <a
         key={key}
         href={"#" + key}
-        aria-label={pages[key]}
         aria-current={
           page === key ||
           ((page === "steam" || page === "perfect") && key === "game")
@@ -267,11 +266,7 @@ export function Archive({
         }
       >
         <Icon size={21} aria-hidden="true" />
-        <span className="terminal-nav-label" aria-hidden="true">
-          <span className="terminal-bracket">[ </span>
-          {pages[key]}
-          <span className="terminal-bracket"> ]</span>
-        </span>
+        {pages[key]}
       </a>
     );
   });
@@ -309,7 +304,7 @@ export function Archive({
           onClick={(event) => openSearch(event.currentTarget)}
         >
           <Search size={18} aria-hidden="true" />
-          <span aria-hidden="true">&gt; SEARCH_</span>
+          <span>Search</span>
           {page !== "dashboard" && <kbd aria-hidden="true">Ctrl / ⌘ K</kbd>}
         </button>
       </header>
