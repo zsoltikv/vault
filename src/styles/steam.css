@@ -41,17 +41,6 @@
   object-fit: scale-down;
 }
 
-.steam-detail .steam-status {
-  max-width: 19rem;
-  border-top: 1px solid var(--line);
-  padding-top: 14px;
-}
-
-.steam-detail-section {
-  margin-block: 1.5rem;
-  min-width: 0;
-}
-
 .steam-facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
@@ -85,15 +74,6 @@
   align-items: flex-start;
   gap: 0.75rem;
   min-width: 0;
-}
-
-.steam-detail .steam-telemetry-list > li > img {
-  flex: 0 0 48px;
-  width: 48px;
-  height: 48px;
-  object-fit: contain;
-  padding: 3px;
-  border: 1px solid var(--line);
 }
 
 .steam-achievement-copy {
@@ -333,101 +313,6 @@
   font-size: 14px;
 }
 
-.steam-detail .steam-detail-section {
-  margin-block: clamp(26px, 4vw, 48px);
-  padding-top: 18px;
-  border-top: 1px solid var(--line);
-}
-
-.steam-detail-section > h3 {
-  margin: 0 0 16px;
-  font: 400 clamp(29px, 4vw, 44px)/1 var(--display);
-}
-
-.steam-detail .steam-facts {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
-  gap: 16px;
-  overflow-wrap: anywhere;
-}
-
-.steam-detail-section > .steam-facts > :has(time) {
-  grid-column: 1/-1;
-}
-.steam-detail-section:first-of-type .steam-facts > :first-child dd {
-  font-size: 30px;
-  color: var(--ivory);
-}
-.steam-completion + .steam-facts {
-  margin-block: 18px;
-}
-
-.steam-detail .steam-facts > div {
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
-}
-
-.steam-detail .steam-facts dt,
-.steam-completion,
-.steam-achievement-copy .achievement-state {
-  color: var(--silver);
-  font: 500 11px/1.5 var(--mono);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.steam-detail .steam-facts dd {
-  margin-top: 4px;
-  font: 400 20px/1.15 var(--display);
-  font-variant-numeric: tabular-nums;
-}
-
-.steam-completion {
-  display: grid;
-  gap: 10px;
-  padding: clamp(14px, 3vw, 26px);
-  border-inline-start: 2px solid var(--crimson);
-  background: var(--obsidian);
-}
-
-.steam-completion strong {
-  color: var(--ivory);
-  font: 400 clamp(32px, 5vw, 55px)/1 var(--display);
-  letter-spacing: -0.02em;
-}
-
-.steam-completion-mark {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--ivory);
-}
-
-.steam-detail .steam-telemetry-list > li {
-  padding: 14px;
-  background: var(--obsidian);
-}
-
-.steam-achievement-copy h4 {
-  font: 400 23px/1.15 var(--display);
-}
-
-.steam-achievement-copy p {
-  color: var(--silver);
-  font-size: 13px;
-}
-
-.steam-achievement-copy .achievement-state {
-  margin-top: 10px;
-}
-
-.achievement-unlocked .steam-achievement-copy .achievement-state {
-  color: var(--ivory);
-}
-
-.steam-detail .achievement-unlocked > img {
-  border-color: var(--silver);
-}
-
 .perfect-index > .steam-row {
   padding: clamp(14px, 2vw, 28px);
   background: linear-gradient(110deg, #211015, var(--obsidian) 44%);
@@ -440,12 +325,6 @@
   }
 }
 @media (max-width: 700px) {
-  .steam-detail .steam-facts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .steam-detail .steam-facts > :last-child {
-    grid-column: 1/-1;
-  }
   .steam-identity {
     font-size: 13px;
   }

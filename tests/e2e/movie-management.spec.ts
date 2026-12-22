@@ -1243,6 +1243,14 @@ test("gallery keeps artwork identity, dialog history and focus", async ({
   ] as const) {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: "no-preference" });
+    // The flight deliberately cancels on resize. Let WebKit deliver the
+    // emulated viewport change before exercising a stationary opening.
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise<void>((ready) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => ready())),
+      );
+    });
     await page.screenshot({ path: info.outputPath(`gallery-${width}.png`) });
     await tile.focus();
     const scroll = await page.evaluate(() => window.scrollY);

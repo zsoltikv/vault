@@ -207,6 +207,12 @@ async function mockArchive(
     }
     if (url.hostname === "fixture.supabase.co") {
       const endpoint = url.pathname.split("/").at(-1);
+      if (
+        endpoint?.startsWith("steam_achievement_") &&
+        url.searchParams.get("app_id") === "eq.22"
+      ) {
+        return route.fulfill({ json: [] });
+      }
       const slice = <T>(rows: T[]) => {
         const offset = Number(url.searchParams.get("offset") ?? 0);
         const limit = Number(url.searchParams.get("limit") ?? rows.length);
@@ -667,7 +673,9 @@ test("narrow and tablet layouts keep archive controls clear of the artwork", asy
   const modal = page.getByRole("dialog");
   for (const [width, height] of [
     [320, 568],
+    [390, 844],
     [768, 1024],
+    [1440, 900],
   ] as const) {
     await page.setViewportSize({ width, height });
     await nav.getByRole("link", { name: "Overview" }).click();
@@ -706,7 +714,33 @@ test("narrow and tablet layouts keep archive controls clear of the artwork", asy
       await steam.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
     ).toBe(true);
     await page.getByRole("button", { name: "View Lunar Station" }).click();
-    const progress = modal.locator("progress");
+    await expect(
+      modal.getByRole("button", { name: "Close dialog" }),
+    ).toBeFocused();
+    const progress = modal.getByRole("progressbar", {
+      name: "Achievement progress",
+    });
+    await expect(modal.locator(".record-signals dd")).toHaveText([
+      "Available",
+      "Available",
+      "Available",
+    ]);
+    const record = await modal.evaluate((dialog) => {
+      const cover = dialog
+        .querySelector(".tmdb-detail-poster")!
+        .getBoundingClientRect();
+      const status = dialog.querySelector("select")!.getBoundingClientRect();
+      return {
+        fits: dialog.scrollWidth <= dialog.clientWidth + 1,
+        sideBySide:
+          cover.right <= status.left &&
+          status.top < cover.bottom &&
+          status.bottom > cover.top,
+        touch: status.height >= 44,
+      };
+    });
+    expect(record).toEqual({ fits: true, sideBySide: true, touch: true });
+
     await expect(progress).toHaveAttribute("value", "1");
     await expect(progress).toHaveAttribute("max", "1");
     await progress.scrollIntoViewIfNeeded();
@@ -717,6 +751,50 @@ test("narrow and tablet layouts keep archive controls clear of the artwork", asy
     await page.keyboard.press("Escape");
     await expect(modal).toHaveCount(0);
   }
+  expect(unexpected).toEqual([]);
+});
+
+test("a narrow Steam record keeps missing telemetry readable without a progress bar", async ({
+  page,
+  context,
+}) => {
+  const unexpected = await mockArchive(context);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(fixtureBase);
+  await signIn(page);
+  await page
+    .getByRole("navigation", { name: "Archive" })
+    .getByRole("link", { name: "Games", exact: true })
+    .click();
+  await page.getByRole("link", { name: "Steam Collection" }).click();
+  const trigger = page.getByRole("button", {
+    name: "View Beyond the Far Shore",
+  });
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  const record = page.getByRole("dialog", { name: "Beyond the Far Shore" });
+  await expect(
+    record.getByText("Achievement completion unavailable."),
+  ).toBeVisible();
+  await expect(record.locator("progress")).toHaveCount(0);
+  const total = record.locator(".activity-summary dd").first();
+  await expect(total).toHaveText("Unavailable");
+  expect(
+    await total.evaluate(
+      (el) =>
+        el.clientHeight <=
+          Math.ceil(parseFloat(getComputedStyle(el).lineHeight)) &&
+        el.scrollWidth <= el.clientWidth,
+    ),
+  ).toBe(true);
+  await expect(record.locator(".record-signals dd")).toHaveText([
+    "Unknown",
+    "Unknown",
+    "Unknown",
+  ]);
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
   expect(unexpected).toEqual([]);
 });
 

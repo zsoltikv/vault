@@ -147,6 +147,7 @@ export function Dashboard({
     <div className="editorial-dashboard">
       <section className="overview-hero" aria-label="The Memory Core">
         <div className="hero-heading">
+          <p className="archive-label">Archive overview</p>
           <h1>
             Everything
             <br />

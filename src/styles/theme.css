@@ -88,3 +88,22 @@ svg {
 .access .access-warning {
   color: var(--warning);
 }
+
+@font-face {
+  font-family: "VAULT Terminal";
+  src: url("./fonts/VT323-Regular.ttf") format("truetype");
+  font-display: swap;
+}
+
+:root {
+  --terminal: "VAULT Terminal", var(--mono);
+  --readout: 400 19px/1.1 var(--terminal);
+  --signal: #ff4866;
+  --panel: #111114;
+  --rule: 1px solid #38383e;
+  --ticks: repeating-linear-gradient(
+    90deg,
+    var(--signal) 0 3px,
+    transparent 3px 6px
+  );
+}
