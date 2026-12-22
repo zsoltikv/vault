@@ -593,3 +593,29 @@ Local verification used synthetic fixtures and a build with empty production Sup
 The Steam Collection supports the manual Ignored status, an opt-in hide control and an independent visible result count. Explicit Ignored filtering overrides the hide setting. Library totals, verified Perfect Games and provider synchronization remain independent. The additive migration preserves existing statuses and accepts Ignored in both backup formats without changing restore conflict rules. See the [migration-first rollout](BACKUP_RESTORE.md#steam-ignored-rollout). No production access, migration or deployment was performed.
 
 Movie and TV details keep the archive status in its own row above the status controls. Only catalog result cards overlay the badge on artwork.
+
+## Retro pixel-terminal stabilization
+
+The workspace uses locally bundled VT323, with its OFL license, for terminal
+navigation, display headings, and search commands. Supporting copy retains
+system typography. The terminal layer keeps the original control color pairs
+and spacing, preserves the Overview link and search accessible names, and
+drops ornamental brackets on mobile.
+
+No changes to artwork selection, Memory Core rendering, persistence,
+authentication, synchronization, or notification delivery are part of this
+pass.
+
+WebKit can deliver a queued resize after the layout has already settled.
+Artwork flights ignore the late event when the viewport dimensions are
+unchanged; genuine resize, scroll, and motion-preference changes still
+cancel the flight.
+
+Local verification: strict typecheck, ESLint, production build, and all 233
+Vitest cases passed. The desktop Chromium and iPhone-profile WebKit matrix
+passed across the resumed batches and focused reruns, with the original
+desktop-only case skipped on WebKit. The movie-flight and TV/dashboard
+scenarios have separate tests with their existing assertions, plus a
+duplicate-resize regression check. Repository-wide Prettier still flags the
+pre-existing staging project script. Screenshots from synthetic fixtures were
+reviewed at 1440, 390, and 320 CSS pixels; no hosted verification was run.

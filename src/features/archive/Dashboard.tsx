@@ -156,10 +156,19 @@ export function Dashboard({
         <div className="hero-search">
           <button
             className="dashboard-search"
+            aria-label="Search collection"
             onClick={(event) => openSearch(event.currentTarget)}
           >
             <Search size={19} aria-hidden="true" />
-            <span>Search collection</span>
+            <span>
+              <span className="terminal-prompt" aria-hidden="true">
+                &gt;{" "}
+              </span>
+              Search collection
+              <span className="terminal-prompt" aria-hidden="true">
+                _
+              </span>
+            </span>
             <kbd aria-hidden="true">Ctrl / ⌘ K</kbd>
           </button>
         </div>

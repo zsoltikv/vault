@@ -1,0 +1,624 @@
+/*
+ * VAULT terminal identity
+ * Loaded after the editorial, Steam and Memory Core sheets so one shared layer
+ * owns the terminal controls without changing the existing page compositions.
+ */
+.workspace.vault-layout {
+  --pad: clamp(18px, 3.2vw, 56px);
+  color: var(--ivory);
+  font-family: var(--interface);
+  letter-spacing: 0.015em;
+  background:
+    repeating-linear-gradient(0deg, #0002 0 1px, transparent 1px 4px),
+    radial-gradient(ellipse at 50% -18%, #42131f 0, transparent 47%),
+    linear-gradient(
+      90deg,
+      transparent 0 49.92%,
+      #f0ede706 50%,
+      transparent 50.08%
+    ),
+    var(--black);
+}
+
+.origin.vault-layout {
+  background:
+    radial-gradient(ellipse at 70% 44%, #35101b 0, transparent 39%),
+    linear-gradient(
+      90deg,
+      transparent 0 49.92%,
+      #f0ede706 50%,
+      transparent 50.08%
+    ),
+    var(--black);
+  color: var(--ivory);
+  font-family: var(--terminal);
+}
+
+.origin.vault-layout .brand-sub,
+.origin.vault-layout .mono,
+.origin.vault-layout .origin-footer {
+  font-family: var(--terminal);
+  letter-spacing: 0.12em;
+}
+
+.workspace.vault-layout :is(.archive-label, .mono, .core-label) {
+  color: var(--silver);
+  font-family: var(--pixel);
+  font-size: 1.125rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.workspace.vault-layout :is(h1, h2, h3) {
+  text-wrap: pretty;
+}
+
+.workspace.vault-layout h1,
+.origin.vault-layout h1 {
+  font-family: var(--pixel);
+  font-weight: 400;
+  letter-spacing: 0.025em;
+  text-shadow:
+    2px 0 0 #f0ede719,
+    0 2px 0 #000;
+}
+
+.workspace.vault-layout h2,
+.workspace.vault-layout h3 {
+  font-family: var(--pixel);
+  font-weight: 400;
+  letter-spacing: 0.055em;
+}
+
+.workspace.vault-layout h2 {
+  font-size: clamp(1.5rem, 2vw, 2rem);
+  line-height: 1.35;
+}
+
+.workspace.vault-layout h3 {
+  font-size: 1.25rem;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.workspace.vault-layout p,
+.workspace.vault-layout li,
+.workspace.vault-layout dd {
+  font-family: var(--interface);
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+.workspace.vault-layout .archive-header {
+  background: #050505ed;
+  border-bottom: 1px solid var(--terminal-rule);
+  box-shadow: 0 8px 26px #0007;
+}
+
+.workspace.vault-layout .archive-brand {
+  font-family: var(--pixel);
+  font-size: clamp(1.4rem, 2vw, 1.8rem);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-shadow: 2px 2px 0 #000;
+}
+
+.workspace.vault-layout .archive-brand .brand-sub {
+  font-family: var(--terminal);
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+}
+
+.workspace.vault-layout .archive-nav a {
+  color: var(--silver);
+  font-family: var(--pixel);
+  font-size: 1.25rem;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.035em;
+  transition:
+    color var(--motion-control),
+    background-color var(--motion-control);
+}
+
+.workspace.vault-layout .archive-nav a:is(:hover, [aria-current]) {
+  color: var(--ivory);
+}
+
+.workspace.vault-layout .archive-nav a[aria-current] {
+  text-decoration: none;
+}
+
+.workspace.vault-layout .archive-nav a::after {
+  height: 2px;
+  background: var(--terminal-red);
+}
+
+.workspace.vault-layout .global-search {
+  min-height: 44px;
+  border: 1px solid var(--terminal-rule);
+  color: var(--paper);
+  background: var(--terminal-panel);
+  font-family: var(--terminal);
+  font-size: 0.9rem;
+  letter-spacing: 0.06em;
+}
+
+.workspace.vault-layout .global-search span {
+  font-family: var(--pixel);
+  font-size: 1.25rem;
+  font-weight: 400;
+}
+
+.workspace.vault-layout .dashboard-search span {
+  color: var(--ivory);
+  font-family: var(--pixel);
+  font-size: 1.25rem;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.workspace.vault-layout .dashboard-search .terminal-prompt,
+.workspace.vault-layout .terminal-bracket {
+  color: var(--terminal-red);
+}
+
+.workspace.vault-layout .global-search:hover {
+  border-color: var(--terminal-red);
+  color: var(--ivory);
+}
+
+.workspace.vault-layout .archive-footer {
+  border-color: var(--terminal-rule);
+  color: #85858b;
+  font-family: var(--terminal);
+  letter-spacing: 0.12em;
+}
+
+.workspace.vault-layout :is(button, select, input, summary, a):focus-visible,
+.origin.vault-layout :is(button, a):focus-visible {
+  outline: 2px solid var(--terminal-red);
+  outline-offset: 3px;
+}
+
+.workspace.vault-layout button {
+  border-radius: 0;
+}
+
+.workspace.vault-layout .collection-heading h1,
+.workspace.vault-layout .cinematic-detail h2,
+.workspace.vault-layout .search-mast h2 {
+  font-family: var(--pixel);
+  font-size: clamp(1.65rem, 3.2vw, 2.65rem);
+  line-height: 1.5;
+  letter-spacing: 0.015em;
+}
+
+.workspace.vault-layout .hero-heading h1 {
+  font-family: var(--pixel);
+  font-size: clamp(3rem, 6.6vw, 7rem);
+  line-height: 1.13;
+  letter-spacing: 0.005em;
+  white-space: normal;
+}
+
+.workspace.vault-layout .collection-heading .archive-label,
+.workspace.vault-layout .tmdb-detail-badges .archive-label {
+  color: var(--paper);
+}
+
+.workspace.vault-layout .metrics {
+  border-color: var(--terminal-rule);
+}
+
+.workspace.vault-layout .metrics a {
+  min-width: 0;
+  transition: background-color var(--motion-control);
+}
+
+.workspace.vault-layout .metrics a:is(:hover, :focus-visible) {
+  background: #d213350a;
+}
+
+.workspace.vault-layout .metric-number {
+  font-family: var(--terminal);
+  font-size: clamp(2rem, 3.2vw, 3.5rem);
+  font-weight: 700;
+  letter-spacing: 0.025em;
+  font-variant-numeric: tabular-nums;
+}
+
+.workspace.vault-layout .metric-label {
+  font-family: var(--terminal);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+}
+
+.workspace.vault-layout .dashboard-program :is(section, .search-section),
+.workspace.vault-layout .settings-section,
+.workspace.vault-layout .steam-index,
+.workspace.vault-layout .steam-row,
+.workspace.vault-layout .steam-detail-section,
+.workspace.vault-layout .steam-telemetry-list > li {
+  border-color: var(--terminal-rule);
+}
+
+.workspace.vault-layout .dashboard-program .quiet,
+.workspace.vault-layout .archive-empty {
+  border-color: var(--terminal-rule);
+  background: #0c0c0e8c;
+}
+
+.workspace.vault-layout .watch-heading h2,
+.workspace.vault-layout .dashboard-index h2,
+.workspace.vault-layout .settings-section h2,
+.workspace.vault-layout .steam-profile h2 {
+  font-family: var(--pixel);
+  font-size: clamp(1.45rem, 2vw, 1.85rem);
+  font-weight: 400;
+  letter-spacing: 0.045em;
+}
+
+.workspace.vault-layout .settings-section h2::before {
+  color: var(--terminal-red);
+  font-family: var(--terminal);
+  letter-spacing: 0.13em;
+}
+
+.workspace.vault-layout .collection-tools {
+  border-block: 1px solid var(--terminal-rule);
+  background: #09090a99;
+}
+
+.workspace.vault-layout .collection-tools .input-shell {
+  border-color: var(--terminal-rule);
+  background: var(--terminal-panel);
+}
+
+.workspace.vault-layout .collection-tools .input-shell:focus-within {
+  border-color: var(--terminal-red);
+  box-shadow: 0 2px 0 var(--terminal-red);
+}
+
+.workspace.vault-layout .results-count,
+.workspace.vault-layout .steam-result-count {
+  color: var(--silver);
+  font-family: var(--terminal);
+  font-variant-numeric: tabular-nums;
+}
+
+.workspace.vault-layout .media-tile,
+.workspace.vault-layout .tmdb-card,
+.workspace.vault-layout .steam-index .media-tile-art {
+  border-radius: 0;
+  border-color: var(--terminal-rule);
+}
+
+.workspace.vault-layout .media-tile {
+  box-shadow: 2px 2px 0 #000;
+}
+
+.workspace.vault-layout .media-tile:is(:hover, :focus-visible) {
+  border-color: var(--terminal-red);
+}
+
+.workspace.vault-layout .media-tile-body {
+  font-family: var(--terminal);
+}
+
+.workspace.vault-layout .media-tile:is(.movie, .tv, .game) strong,
+.workspace.vault-layout .editorial-title,
+.workspace.vault-layout .steam-detail-trigger strong,
+.workspace.vault-layout .search-archive-row strong,
+.workspace.vault-layout .tmdb-card-info strong {
+  font-family: var(--terminal);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.workspace.vault-layout .tile-status,
+.workspace.vault-layout .editorial-year,
+.workspace.vault-layout .steam-row-telemetry,
+.workspace.vault-layout .steam-status label,
+.workspace.vault-layout .tmdb-card-kind {
+  font-family: var(--terminal);
+  font-size: 0.82rem;
+  letter-spacing: 0.025em;
+}
+
+.workspace.vault-layout :is(.editorial-row, .feature-link):focus-visible {
+  outline: 2px solid var(--terminal-red);
+  outline-offset: 3px;
+}
+
+.workspace.vault-layout .editorial-row {
+  border-color: var(--terminal-rule);
+}
+
+.workspace.vault-layout .steam-sync-disclosure {
+  border-block: 1px solid var(--terminal-rule);
+  background: #0b0b0d;
+}
+
+.workspace.vault-layout .steam-sync-disclosure > summary {
+  color: var(--ivory);
+  font-family: var(--terminal);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.workspace.vault-layout .steam-sync-disclosure > summary::marker {
+  color: var(--terminal-red);
+}
+
+.workspace.vault-layout .steam-perfect,
+.workspace.vault-layout .steam-perfect svg,
+.workspace.vault-layout .steam-profile svg {
+  color: var(--terminal-red);
+}
+
+.workspace.vault-layout .steam-row-telemetry,
+.workspace.vault-layout .steam-status,
+.workspace.vault-layout .steam-facts,
+.workspace.vault-layout .steam-achievement-copy {
+  font-family: var(--terminal);
+}
+
+.workspace.vault-layout .steam-status select {
+  max-width: 100%;
+}
+
+.workspace.vault-layout .steam-hide-ignored input,
+.workspace.vault-layout .motion-setting input {
+  accent-color: var(--terminal-red);
+}
+
+.workspace.vault-layout .settings-section {
+  padding-block: clamp(20px, 2.4vw, 32px);
+}
+
+.workspace.vault-layout .settings-section > button,
+.workspace.vault-layout .push-actions > button {
+  min-height: 44px;
+  border: 1px solid var(--terminal-rule);
+  border-bottom: 2px solid var(--terminal-red);
+  padding: 0.65rem 0.9rem;
+  background: var(--terminal-panel);
+  font-family: var(--terminal);
+  font-size: 0.95rem;
+}
+
+.workspace.vault-layout .backup-summary,
+.workspace.vault-layout .restore-review {
+  border-color: var(--terminal-rule);
+  background: #0a0a0c;
+}
+
+.workspace.vault-layout .tmdb-state,
+.workspace.vault-layout [role="alert"],
+.workspace.vault-layout [role="status"] {
+  font-family: var(--terminal);
+}
+
+.workspace.vault-layout .tmdb-state.error,
+.workspace.vault-layout [role="alert"] {
+  border-color: #873040;
+}
+
+.workspace.vault-layout .archive-badge,
+.workspace.vault-layout .achievement-state {
+  border-radius: 0;
+  border-color: var(--terminal-rule);
+  font-family: var(--terminal);
+  letter-spacing: 0.07em;
+}
+
+.workspace.vault-layout kbd {
+  border-radius: 0;
+  border-color: var(--terminal-rule);
+  font-family: var(--terminal);
+}
+
+.workspace.vault-layout dialog {
+  border-radius: 0;
+  border-color: #45454a;
+  background: var(--terminal-panel);
+  box-shadow:
+    8px 8px 0 #000,
+    0 0 0 1px #ffffff08;
+}
+
+.workspace.vault-layout dialog::backdrop {
+  background: #020203d9;
+  backdrop-filter: blur(3px);
+}
+
+.workspace.vault-layout dialog > header {
+  border-bottom: 1px solid var(--terminal-rule);
+  padding-bottom: 0.8rem;
+}
+
+.workspace.vault-layout dialog > header h2 {
+  margin: 0;
+}
+
+.workspace.vault-layout dialog > header button {
+  flex: 0 0 44px;
+  width: 44px;
+  min-width: 44px;
+  justify-content: center;
+  padding: 0;
+}
+
+.workspace.vault-layout .cinematic-detail {
+  border-color: #48484d;
+}
+
+.workspace.vault-layout .search-dialog {
+  border-color: var(--terminal-red);
+}
+
+.workspace.vault-layout .search-mast {
+  border-bottom: 1px solid var(--terminal-rule);
+}
+
+.workspace.vault-layout .search-field input {
+  font-family: var(--interface);
+  font-size: clamp(1.2rem, 3vw, 2rem);
+}
+
+.workspace.vault-layout .search-tabs button[aria-pressed="true"],
+.workspace.vault-layout .movie-status-row button[aria-pressed="true"],
+.workspace.vault-layout .movie-add-row button[aria-pressed="true"] {
+  border-color: var(--terminal-red);
+  color: var(--ivory);
+  background: #d2133521;
+}
+
+.workspace.vault-layout .search-section,
+.workspace.vault-layout .tmdb-pagination {
+  border-color: var(--terminal-rule);
+}
+
+.workspace.vault-layout .tmdb-card-poster,
+.workspace.vault-layout .tmdb-detail-poster,
+.workspace.vault-layout .tmdb-detail-skeleton-poster {
+  border-radius: 0;
+  background-color: #09090a;
+}
+
+.workspace.vault-layout .tmdb-detail-meta,
+.workspace.vault-layout .tmdb-facts,
+.workspace.vault-layout .game-catalog-facts,
+.workspace.vault-layout .detail-inscription {
+  font-family: var(--terminal);
+}
+
+.workspace.vault-layout .tmdb-facts dt,
+.workspace.vault-layout .game-catalog-facts dt {
+  color: var(--silver);
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.workspace.vault-layout .tmdb-facts dd,
+.workspace.vault-layout .game-catalog-facts dd {
+  color: var(--ivory);
+  font-variant-numeric: tabular-nums;
+}
+
+.origin.vault-layout .access button {
+  border: 1px solid var(--terminal-rule);
+  border-radius: 0;
+  color: var(--ivory);
+  background: var(--terminal-panel);
+  box-shadow: 2px 2px 0 #000;
+  font-family: var(--terminal);
+  font-weight: 700;
+  letter-spacing: 0.055em;
+}
+
+.origin.vault-layout .access .origin-enter {
+  min-height: 48px;
+  border: 1px solid var(--terminal-red);
+  border-radius: 0;
+  background: var(--ivory);
+  color: var(--black);
+  box-shadow: 3px 3px 0 #000;
+  font-family: var(--terminal);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.origin.vault-layout .access .origin-enter:hover {
+  background: var(--color-crimson-deep);
+  color: var(--ivory);
+}
+
+@media (max-width: 1050px) {
+  .workspace.vault-layout .global-search {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--terminal-rule);
+    background: var(--terminal-panel);
+  }
+}
+
+@media (max-width: 700px) {
+  .workspace.vault-layout .search-field input {
+    font-size: 1rem;
+  }
+
+  .workspace.vault-layout .archive-nav {
+    border-top-color: var(--terminal-red);
+    background: #070708f5;
+    box-shadow: 0 -7px 22px #0008;
+  }
+
+  .workspace.vault-layout .archive-nav a {
+    gap: 3px;
+    min-width: 0;
+    padding: 0 2px;
+    font-size: 0.7rem;
+    letter-spacing: 0;
+  }
+
+  .workspace.vault-layout .terminal-nav-label {
+    max-inline-size: 100%;
+    font-size: clamp(13px, 3.8vw, 16px);
+    overflow-wrap: anywhere;
+    text-align: center;
+    white-space: normal;
+  }
+
+  .workspace.vault-layout .terminal-bracket {
+    display: none;
+  }
+
+  .workspace.vault-layout .archive-nav a[aria-current] {
+    background: linear-gradient(#d213351c, transparent 78%);
+    text-decoration: none;
+  }
+
+  .workspace.vault-layout .archive-nav a[aria-current]::after {
+    height: 2px;
+  }
+
+  .workspace.vault-layout .archive-nav a svg {
+    display: block;
+    width: 18px;
+    height: 18px;
+  }
+
+  .workspace.vault-layout .hero-heading h1 {
+    font-size: clamp(2.6rem, 11vw, 4.25rem);
+    line-height: 1.35;
+  }
+
+  .workspace.vault-layout .collection-heading h1 {
+    font-size: clamp(1.6rem, 6.5vw, 2.25rem);
+    line-height: 1.55;
+  }
+
+  .workspace.vault-layout .settings-section h2 {
+    font-size: 1.5rem;
+  }
+
+  .workspace.vault-layout .media-tile {
+    box-shadow: 1px 1px 0 #000;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace.vault-layout :is(button, a, input, select, summary) {
+    scroll-behavior: auto;
+    transition-duration: 0.01ms !important;
+  }
+}

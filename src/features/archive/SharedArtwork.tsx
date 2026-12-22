@@ -96,14 +96,30 @@ export function SharedArtwork({
       cancelAnimationFrame(frame);
       animation?.cancel();
     }
+    const viewport = window.visualViewport;
+    const { innerWidth, innerHeight } = window;
+    const visibleWidth = viewport?.width;
+    const visibleHeight = viewport?.height;
+    function cancelOnResize() {
+      // WebKit can deliver a queued resize after the layout already reflects
+      // it. Keep the flight if its viewport geometry has not changed.
+      if (
+        window.innerWidth !== innerWidth ||
+        window.innerHeight !== innerHeight ||
+        viewport?.width !== visibleWidth ||
+        viewport?.height !== visibleHeight
+      ) {
+        cancel();
+      }
+    }
     const dialog = target.closest(".search-scroll, dialog");
     dialog?.addEventListener("scroll", cancel, { passive: true });
-    window.addEventListener("resize", cancel);
+    window.addEventListener("resize", cancelOnResize);
     preference.addEventListener("change", cancel);
     return () => {
       cancel();
       dialog?.removeEventListener("scroll", cancel);
-      window.removeEventListener("resize", cancel);
+      window.removeEventListener("resize", cancelOnResize);
       preference.removeEventListener("change", cancel);
     };
   }, [origin, targetRef, targetUrl]);

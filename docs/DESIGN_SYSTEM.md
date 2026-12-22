@@ -68,3 +68,21 @@ An entry point never sets the settled media detail artwork. Use the canonical po
 ## Phase 8A installation
 
 The Home Screen and installed browser app use the provisional VAULT mark with Obsidian chrome. The launch shell, archive and archive dialogs account for safe-area insets; fullscreen search continues to track the visible viewport when the keyboard opens. Test physical Safari and Home Screen behavior separately from the browser profiles. This is not the Phase 11 identity.
+
+### Retro pixel terminal
+
+Use locally bundled VT323 for display text, navigation, archive labels, and
+search commands ([SIL Open Font License](../public/VT323-OFL.txt); source:
+[Google Fonts](https://github.com/google/fonts/tree/main/ofl/vt323)). Keep
+system typography for reading text and native control layouts. Terminal marks
+are ornamental; they do not rename a control in the accessibility tree.
+On narrow screens the navigation keeps its icons, labels, and safe-area tabs
+but drops the brackets. Preserve paired foreground and background colors on
+primary actions rather than applying a single terminal foreground globally.
+
+The visible Overview label also matches its existing accessible name.
+
+The black, ivory, and crimson palette, desktop and iPhone compositions,
+artwork, and Memory Core remain the Astral foundation. The terminal layer
+adds angular controls, quiet scanlines, command styling, and a crimson focus
+ring without repainting artwork or changing renderer behavior.

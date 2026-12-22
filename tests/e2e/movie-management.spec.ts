@@ -1250,6 +1250,10 @@ test("gallery keeps artwork identity, dialog history and focus", async ({
       /solaris1972\.jpg/,
     );
     await expect(sequence).toHaveAttribute("data-flight", "captured");
+    if (width === 390) {
+      await page.evaluate(() => window.dispatchEvent(new Event("resize")));
+      await expect(sequence).toHaveAttribute("data-flight", "captured");
+    }
     await expect(sequence).toHaveAttribute("src", /solaris1972\.jpg/);
     if (width === 1440)
       await page.screenshot({ path: info.outputPath("gallery-flight.png") });
@@ -1270,7 +1274,17 @@ test("gallery keeps artwork identity, dialog history and focus", async ({
   await expect(sequence).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
+});
+
+test("TV gallery and dashboard keep canonical artwork and restore detail focus", async ({
+  page,
+  context,
+}) => {
+  await setupMovieFixture(context, { watchingShow: true });
+  await page.setViewportSize({ width: 375, height: 667 });
+  await login(page);
   await page.emulateMedia({ reducedMotion: "no-preference" });
+  const sequence = page.locator(".artwork-flight");
   await page
     .getByRole("navigation", { name: "Archive" })
     .getByRole("link", { name: "TV Shows" })
