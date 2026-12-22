@@ -1612,7 +1612,9 @@ test("Collection Shelf keeps the decoded cover when only its landscape fallback 
 
   await signIn(page);
   await gamesNav(page).click();
-  const tile = gameCard(page);
+  const tile = page
+    .locator("[data-collection-results]")
+    .getByRole("button", { name: new RegExp(game.title) });
   const poster = tile.locator(
     ".game-artwork-image img:not([data-artwork-pending])",
   );
