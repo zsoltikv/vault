@@ -251,7 +251,11 @@ export function CollectionShelf({
               >
                 <div className="media-tile-art" aria-hidden="true">
                   <PosterFrame
-                    key={JSON.stringify([path, fallbackPoster, landscape])}
+                    key={
+                      kind === "game"
+                        ? (path ?? "")
+                        : JSON.stringify([path, fallbackPoster, landscape])
+                    }
                     path={path}
                     title={entry.title}
                     kind={kind}

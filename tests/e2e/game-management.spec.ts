@@ -1,4 +1,11 @@
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import {
+  expect,
+  test,
+  type BrowserContext,
+  type Locator,
+  type Page,
+  type TestInfo,
+} from "@playwright/test";
 import type { GameDetails } from "../../src/services/igdb";
 
 const base = "http://127.0.0.1:4174/vault/";
@@ -21,6 +28,38 @@ const user = {
   user_metadata: {},
   created_at: "2000-01-01T00:00:00Z",
 };
+
+async function inspectPoster(
+  scope: Locator,
+  info: TestInfo,
+  label: string,
+  expected: RegExp,
+) {
+  const poster = scope
+    .locator(".game-artwork-image:not([data-profile=backdrop]) img")
+    .first();
+  await poster.scrollIntoViewIfNeeded();
+  await expect(poster).not.toHaveAttribute("data-artwork-pending", "true");
+  await expect(poster).toHaveAttribute("src", expected);
+  await expect(poster).toHaveCSS("object-fit", "scale-down");
+  const loaded = await poster.evaluate((image: HTMLImageElement) => ({
+    url: image.currentSrc,
+    natural: [image.naturalWidth, image.naturalHeight],
+    frame: [image.clientWidth, image.clientHeight],
+    dpr: window.devicePixelRatio,
+    requests: performance.getEntriesByName(image.currentSrc).length,
+  }));
+  expect(loaded.url).toMatch(expected);
+  expect(loaded.natural[0]).toBeGreaterThan(0);
+  await info.attach(label, {
+    body: JSON.stringify(loaded),
+    contentType: "application/json",
+  });
+  await scope.screenshot({
+    path: info.outputPath(`artwork-${label}.png`),
+    animations: "disabled",
+  });
+}
 
 function entry(context: "manual" | "steam" | "xbox", status: string) {
   return {
@@ -52,6 +91,7 @@ function fixture(seeded: { addedAt: string; details: GameDetails }[] = []) {
   const state = {
     manual: undefined as ReturnType<typeof entry> | undefined,
     saved: false,
+    savedDetails: game,
     includePlatformRows: false,
     catalogOffline: false,
     fail: "",
@@ -179,7 +219,9 @@ function fixture(seeded: { addedAt: string; details: GameDetails }[] = []) {
               igdb_id: details.id,
               metadata: details,
             })),
-            ...(state.saved ? [{ igdb_id: game.id, metadata: game }] : []),
+            ...(state.saved
+              ? [{ igdb_id: game.id, metadata: state.savedDetails }]
+              : []),
           ],
         });
       }
@@ -556,6 +598,12 @@ test("projects only manual games into dashboard queues and preserves keyboard de
   );
   const saved = wishlist.getByRole("button", { name: /Synthetic Observatory/ });
   await expect(saved).toHaveCount(1);
+  await inspectPoster(
+    saved,
+    info,
+    "dashboard",
+    /t_cover_small(?:_2x)?\/fixture_cover\.jpg$/,
+  );
   await expect(wishlist).toContainText(game.title);
   await expect(playing).toContainText("No titles in this queue.");
   const catalogReads = state.catalogReads;
@@ -600,6 +648,12 @@ test("projects only manual games into dashboard queues and preserves keyboard de
   const density = page.getByLabel("Collection view");
   for (const view of ["gallery", "compact"]) {
     await density.selectOption(view);
+    await inspectPoster(
+      gameCard(page),
+      info,
+      view,
+      /t_(?:cover_big(?:_2x)?|1080p)\/fixture_cover\.jpg$/,
+    );
     for (const [platformName, status] of [
       ["Xbox", "Wishlist"],
       ["PlayStation", "Playing"],
@@ -878,8 +932,20 @@ test("Steam Ignored status persists and filters only the normal shelf", async ({
 }, info) => {
   const { connect } = fixture([
     { addedAt: "2026-01-01T00:00:00Z", details: game },
+    {
+      addedAt: "2026-01-02T00:00:00Z",
+      details: { ...game, id: 721, cover: null, artwork: "steam_landscape" },
+    },
   ]);
   await connect(context);
+  const icon =
+    "https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/12/fixture.jpg";
+  await context.route(icon, (route) =>
+    route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#806b70"/></svg>',
+    }),
+  );
   await context.route("https://fixture.supabase.co/auth/v1/logout**", (route) =>
     route.fulfill({ status: 204 }),
   );
@@ -890,8 +956,21 @@ test("Steam Ignored status persists and filters only the normal shelf", async ({
       status: "Unassigned",
       total_minutes: 20,
     },
-    { app_id: 11, title: "Orbit 2", status: "Playing", total_minutes: 10 },
-    { app_id: 12, title: "Orbit 3", status: "Backlog", total_minutes: 30 },
+    {
+      app_id: 11,
+      title: "Orbit 2",
+      status: "Playing",
+      total_minutes: 10,
+      igdb_id: 721,
+    },
+    {
+      app_id: 12,
+      title: "Orbit 3",
+      status: "Backlog",
+      total_minutes: 30,
+      igdb_id: null,
+      icon_url: icon,
+    },
   ].map((row) => ({ igdb_id: game.id, last_played_at: null, ...row }));
   await context.route(
     "https://fixture.supabase.co/rest/v1/steam_*",
@@ -952,6 +1031,21 @@ test("Steam Ignored status persists and filters only the normal shelf", async ({
   await expect(hide).not.toBeChecked();
   await expect(rows).toHaveCount(3);
   await expect(page.getByText("3 games shown", { exact: true })).toBeVisible();
+  const libraryRows = page
+    .getByRole("list", { name: "Imported Steam games" })
+    .getByRole("listitem");
+  await expect(
+    libraryRows.filter({ hasText: "Orbit 2" }).locator(".poster-landscape"),
+  ).toHaveAttribute("src", /t_720p\/steam_landscape\.jpg$/);
+  await expect(
+    libraryRows.filter({ hasText: "Orbit 3" }).locator(".poster-icon"),
+  ).toHaveAttribute("src", icon);
+  await inspectPoster(
+    libraryRows.filter({ hasText: "Orbit Demo" }),
+    info,
+    "steam-library",
+    /t_(?:cover_big(?:_2x)?|1080p)\/fixture_cover\.jpg$/,
+  );
   await expect(
     page.getByLabel("Status for Orbit 3").locator("option:checked"),
   ).toHaveText("No active status");
@@ -996,6 +1090,15 @@ test("Steam Ignored status persists and filters only the normal shelf", async ({
   await expect(
     page.getByText("Verified Perfect Game", { exact: true }),
   ).toBeVisible();
+  await inspectPoster(
+    page
+      .getByRole("list", { name: "Perfect Games" })
+      .getByRole("listitem")
+      .filter({ hasText: "Orbit Demo" }),
+    info,
+    "perfect-games",
+    /t_(?:cover_big(?:_2x)?|1080p)\/fixture_cover\.jpg$/,
+  );
 
   await page.getByRole("link", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
@@ -1013,11 +1116,22 @@ test("Steam Ignored status persists and filters only the normal shelf", async ({
   }
 });
 
-test("Steam sync pauses, resumes and refreshes the independent shelf", async ({
+test("Steam sync pauses, resumes and refreshes the shelf without remounting unchanged artwork", async ({
   context,
   page,
 }) => {
-  await fixture().connect(context);
+  const { connect, state } = fixture();
+  state.saved = true;
+  await connect(context);
+  const coverRequests: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (
+      url.hostname === "images.igdb.com" &&
+      url.pathname.endsWith("/fixture_cover.jpg")
+    )
+      coverRequests.push(url.pathname);
+  });
   let requests = 0;
   let processed = 0;
   const observed = "2026-01-01T00:00:00Z";
@@ -1040,8 +1154,13 @@ test("Steam sync pauses, resumes and refreshes the independent shelf", async ({
       if (requests === 1) {
         await gate;
         processed = 10;
+        state.savedDetails = { ...game, artwork: "refreshed_landscape" };
       } else {
         processed = 15;
+        state.savedDetails = {
+          ...state.savedDetails,
+          cover: "refreshed_cover",
+        };
         acceptedRun.state = "succeeded";
         acceptedRun.finished_at = observed;
       }
@@ -1080,8 +1199,16 @@ test("Steam sync pauses, resumes and refreshes the independent shelf", async ({
           });
         case "steam_library":
           return route.fulfill({
-            json:
-              processed > 0
+            json: [
+              {
+                app_id: 23,
+                title: game.title,
+                igdb_id: game.id,
+                status: processed > 0 ? "Wishlist" : "Unassigned",
+                total_minutes: null,
+                icon_url: `https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/23/icon-${processed}.jpg`,
+              },
+              ...(processed > 0
                 ? [
                     {
                       app_id: 21,
@@ -1098,7 +1225,8 @@ test("Steam sync pauses, resumes and refreshes the independent shelf", async ({
                       total_minutes: 0,
                     },
                   ]
-                : [],
+                : []),
+            ],
           });
         default:
           return route.fulfill({ json: [] });
@@ -1112,6 +1240,15 @@ test("Steam sync pauses, resumes and refreshes the independent shelf", async ({
   await expect(
     page.getByText("No Steam profile has been imported."),
   ).toBeVisible();
+  const row = page.getByRole("listitem").filter({ hasText: game.title });
+  const poster = row.locator(
+    ".game-artwork-image img:not([data-artwork-pending])",
+  );
+  await row.scrollIntoViewIfNeeded();
+  await expect(poster).toHaveAttribute("src", /fixture_cover\.jpg$/);
+  const original = await poster.elementHandle();
+  const initialRequests = [...coverRequests];
+  expect(initialRequests).toHaveLength(1);
   await page
     .locator("summary")
     .filter({ hasText: "Steam synchronization" })
@@ -1129,6 +1266,14 @@ test("Steam sync pauses, resumes and refreshes the independent shelf", async ({
     page.getByText("Saved library checkpoint: 10 / 15 games processed."),
   ).toBeVisible();
   expect(requests).toBe(1);
+  await expect(
+    page.getByLabel("Status for " + game.title, { exact: true }),
+  ).toHaveValue("Wishlist");
+  await expect(poster).toHaveCSS("opacity", "1");
+  expect(await poster.evaluate((image, old) => image === old, original)).toBe(
+    true,
+  );
+  expect(coverRequests).toEqual(initialRequests);
 
   await page
     .getByRole("button", { name: "Resume library and activity" })
@@ -1138,6 +1283,15 @@ test("Steam sync pauses, resumes and refreshes the independent shelf", async ({
   ).toBeVisible();
   await expect(page.getByText(/0 recently played/)).toBeVisible();
   expect(requests).toBe(2);
+  await row
+    .locator('img[src$="/refreshed_cover.jpg"]')
+    .scrollIntoViewIfNeeded();
+  await expect(poster).toHaveAttribute("src", /refreshed_cover\.jpg$/);
+  expect(await poster.evaluate((image, old) => image === old, original)).toBe(
+    false,
+  );
+  expect(coverRequests).toEqual(initialRequests);
+  await original.dispose();
 
   const controls = page.getByRole("group", { name: "Find Steam games" });
   await controls.getByLabel("Sort by").selectOption("Playtime");
@@ -1161,4 +1315,350 @@ test("Steam sync pauses, resumes and refreshes the independent shelf", async ({
   await expect(
     page.getByText("No Steam games match these filters."),
   ).toBeVisible();
+});
+
+test("keeps the decoded poster during resize and recovers when saved artwork changes", async ({
+  page,
+  context,
+}) => {
+  const { connect, state } = fixture([
+    {
+      addedAt: "2026-03-01T00:00:00Z",
+      details: {
+        ...game,
+        id: 721,
+        title: "Resize fixture",
+        cover: "resize_cover",
+        artwork: null,
+      },
+    },
+    {
+      addedAt: "2026-02-01T00:00:00Z",
+      details: {
+        ...game,
+        id: 722,
+        title: "Invalid fixture",
+        cover: "invalid.jpg",
+        artwork: "fallback_art",
+      },
+    },
+    {
+      addedAt: "2026-01-01T00:00:00Z",
+      details: {
+        ...game,
+        id: 723,
+        title: "Missing fixture",
+        cover: null,
+        artwork: null,
+      },
+    },
+  ]);
+  state.saved = true;
+  state.savedDetails = {
+    ...game,
+    cover: "broken_cover",
+    artwork: "broken_backdrop",
+  };
+  state.manual = { ...entry("manual", "Wishlist"), xbox_status: "Wishlist" };
+  await connect(context);
+
+  const requests: string[] = [];
+  let rejectUpgrade!: () => void;
+  const waitForRejection = new Promise<void>((resolve) => {
+    rejectUpgrade = resolve;
+  });
+  await context.route("https://images.igdb.com/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    requests.push(path);
+    if (path.includes("broken_")) return route.fulfill({ status: 404 });
+    if (path.endsWith("/t_cover_big_2x/resize_cover.jpg")) {
+      await waitForRejection;
+      return route.fulfill({ status: 503 });
+    }
+    return route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="48"><rect width="32" height="48" fill="#806b70"/></svg>',
+    });
+  });
+  await signIn(page);
+  await page.addStyleTag({
+    content: ".console-gallery .media-tile-art { width: 70px; height: 90px; }",
+  });
+  await gamesNav(page).click();
+  const tile = (title: string) =>
+    page.locator(".console-gallery .media-tile").filter({ hasText: title });
+  const button = tile("Resize fixture");
+  const frame = button.locator(".media-tile-art");
+  const cover = frame.locator("img:not([data-artwork-pending])");
+  await frame.scrollIntoViewIfNeeded();
+  await expect(cover).toHaveAttribute("src", /t_cover_big\/resize_cover\.jpg$/);
+  await expect(cover).toHaveCSS("object-fit", "scale-down");
+  expect(
+    await cover.evaluate((img: HTMLImageElement) => [
+      img.naturalWidth,
+      img.naturalHeight,
+    ]),
+  ).toEqual([32, 48]);
+  await expect(cover).toHaveAttribute("loading", "lazy");
+
+  const resize = async (target: number) => {
+    await frame.evaluate((element, width) => {
+      Object.assign(element.style, {
+        width: `${width}px`,
+        height: `${width * 1.3}px`,
+      });
+    }, target);
+  };
+  const dpr = await page.evaluate(() => window.devicePixelRatio);
+  const larger = Math.ceil(300 / dpr);
+  await resize(larger);
+  const pending = frame.locator("img[data-artwork-pending]");
+  await expect(pending).toHaveAttribute(
+    "src",
+    /t_cover_big_2x\/resize_cover\.jpg$/,
+  );
+  await expect(pending).toHaveCSS("opacity", "0");
+  await expect(cover).toBeVisible();
+  rejectUpgrade();
+  await expect(pending).toHaveCount(0);
+  await expect(cover).toHaveAttribute("src", /t_cover_big\/resize_cover\.jpg$/);
+
+  await resize(larger + 5);
+  await resize(Math.ceil(550 / dpr));
+  await expect(cover).toHaveAttribute("src", /t_1080p\/resize_cover\.jpg$/);
+  await resize(70);
+  await expect(frame).toHaveCSS("width", "70px");
+
+  const invalid = tile("Invalid fixture");
+  await invalid.scrollIntoViewIfNeeded();
+  await expect(invalid.locator(".poster-landscape")).toHaveAttribute(
+    "src",
+    /t_720p\/fallback_art\.jpg$/,
+  );
+  await expect(
+    tile("Missing fixture").locator(".poster-fallback"),
+  ).toBeVisible();
+  const broken = tile(game.title);
+  await broken.scrollIntoViewIfNeeded();
+  await expect(broken.locator(".poster-fallback")).toBeVisible();
+  expect(requests.some((path) => path.includes("invalid.jpg"))).toBe(false);
+  expect(requests.filter((path) => path.endsWith("/resize_cover.jpg"))).toEqual(
+    [
+      "/igdb/image/upload/t_cover_big/resize_cover.jpg",
+      "/igdb/image/upload/t_cover_big_2x/resize_cover.jpg",
+      "/igdb/image/upload/t_1080p/resize_cover.jpg",
+    ],
+  );
+
+  await broken.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator(".poster-fallback")).toBeVisible();
+  await expect(dialog.locator(".tmdb-backdrop")).toHaveCount(0);
+  state.savedDetails = { ...game, cover: "recovered_cover" };
+  await xbox(page).selectOption("Playing");
+  await savePlatforms(page).click();
+  const recovered = dialog.getByRole("img", { name: game.title + " poster" });
+  await expect(recovered).toHaveAttribute("src", /recovered_cover\.jpg$/);
+  await expect(recovered).not.toHaveAttribute("data-artwork-pending", "true");
+  await expect(dialog.locator(".tmdb-backdrop img")).not.toHaveAttribute(
+    "data-artwork-pending",
+    "true",
+  );
+});
+
+for (const higherSucceeds of [false, true]) {
+  test(`artwork race: ${higherSucceeds ? "higher decode wins over a late lower decode" : "lower request survives a higher request failure"}`, async ({
+    page,
+    context,
+  }) => {
+    const { connect } = fixture([
+      {
+        addedAt: "2026-03-01T00:00:00Z",
+        details: { ...game, cover: "race_cover", artwork: null },
+      },
+    ]);
+    await connect(context);
+
+    let releaseLower!: () => void;
+    let releaseHigher!: () => void;
+    const lower = new Promise<void>((resolve) => {
+      releaseLower = resolve;
+    });
+    const higher = new Promise<void>((resolve) => {
+      releaseHigher = resolve;
+    });
+    const requests: string[] = [];
+    await context.route(
+      "https://images.igdb.com/**/race_cover.jpg",
+      async (route) => {
+        const tier = new URL(route.request().url()).pathname.split("/").at(-2)!;
+        requests.push(tier);
+        if (tier === "t_cover_big" && !higherSucceeds) await lower;
+        if (tier === "t_cover_big_2x") {
+          await higher;
+          if (!higherSucceeds) return route.fulfill({ status: 503 });
+        }
+        return route.fulfill({
+          contentType: "image/svg+xml",
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="264" height="374"><rect width="264" height="374" fill="#806b70"/></svg>',
+        });
+      },
+    );
+
+    if (higherSucceeds) {
+      await page.addInitScript(() => {
+        const decode = HTMLImageElement.prototype.decode;
+        HTMLImageElement.prototype.decode = async function () {
+          await decode.call(this);
+          if (!this.src.endsWith("/t_cover_big/race_cover.jpg")) return;
+          const ready = new Promise<void>((resolve) =>
+            window.addEventListener("release-lower-decode", () => resolve(), {
+              once: true,
+            }),
+          );
+          document.documentElement.dataset.lowerDecoding = "true";
+          await ready;
+        };
+      });
+    }
+
+    try {
+      await signIn(page);
+      await page.addStyleTag({
+        content:
+          ".console-gallery .media-tile-art { width: 70px; height: 90px; }",
+      });
+      await gamesNav(page).click();
+      const frame = page.locator(".console-gallery .media-tile-art");
+      await frame.scrollIntoViewIfNeeded();
+      const lowerImage = frame.locator('img[src*="/t_cover_big/"]');
+      const higherImage = frame.locator('img[src*="/t_cover_big_2x/"]');
+      await expect.poll(() => requests).toEqual(["t_cover_big"]);
+      if (higherSucceeds) {
+        await expect(page.locator("html")).toHaveAttribute(
+          "data-lower-decoding",
+          "true",
+        );
+      }
+      await expect(lowerImage).toHaveAttribute("data-artwork-pending", "true");
+      await frame.evaluate((element) => {
+        const width = Math.ceil(300 / window.devicePixelRatio);
+        element.style.width = `${width}px`;
+        element.style.height = `${width * 1.3}px`;
+      });
+      await expect
+        .poll(() => requests)
+        .toEqual(["t_cover_big", "t_cover_big_2x"]);
+      await expect(lowerImage).toHaveCount(1);
+
+      releaseHigher();
+      const decoded = frame.locator("img:not([data-artwork-pending])");
+      if (higherSucceeds) {
+        await expect(decoded).toHaveAttribute(
+          "src",
+          /t_cover_big_2x\/race_cover\.jpg$/,
+        );
+        await page.evaluate(async () => {
+          window.dispatchEvent(new Event("release-lower-decode"));
+          await new Promise(requestAnimationFrame);
+        });
+        await expect(decoded).toHaveAttribute(
+          "src",
+          /t_cover_big_2x\/race_cover\.jpg$/,
+        );
+        await expect(lowerImage).toHaveCount(0);
+      } else {
+        await expect(higherImage).toHaveCount(0);
+        await expect(lowerImage).toHaveAttribute(
+          "data-artwork-pending",
+          "true",
+        );
+        await expect(frame.locator(".poster-fallback")).toHaveCount(0);
+        releaseLower();
+        await expect(decoded).toHaveAttribute(
+          "src",
+          /t_cover_big\/race_cover\.jpg$/,
+        );
+      }
+      await expect(decoded).toHaveCount(1);
+      await expect(decoded).toHaveCSS("opacity", "1");
+      await expect(frame.locator(".poster-fallback")).toHaveCount(0);
+      expect(requests).toEqual(["t_cover_big", "t_cover_big_2x"]);
+    } finally {
+      releaseLower();
+      releaseHigher();
+    }
+  });
+}
+
+test("Collection Shelf keeps the decoded cover when only its landscape fallback changes", async ({
+  page,
+  context,
+}) => {
+  const { connect, state } = fixture();
+  state.saved = true;
+  state.manual = { ...entry("manual", "Wishlist"), xbox_status: "Wishlist" };
+  await connect(context);
+
+  const coverRequests: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (
+      url.hostname === "images.igdb.com" &&
+      url.pathname.endsWith("/fixture_cover.jpg")
+    )
+      coverRequests.push(url.pathname);
+  });
+
+  await signIn(page);
+  await gamesNav(page).click();
+  const tile = gameCard(page);
+  const poster = tile.locator(
+    ".game-artwork-image img:not([data-artwork-pending])",
+  );
+  await tile.scrollIntoViewIfNeeded();
+  await expect(poster).toHaveAttribute("src", /fixture_cover\.jpg$/);
+  const original = await poster.elementHandle();
+  expect(coverRequests.length).toBeGreaterThan(0);
+
+  await tile.click();
+  const dialog = page.getByRole("dialog");
+  await expect(
+    dialog.getByRole("img", { name: game.title + " poster" }),
+  ).not.toHaveAttribute("data-artwork-pending", "true");
+  await expect(dialog.locator(".tmdb-backdrop img")).toHaveAttribute(
+    "src",
+    /fixture_backdrop\.jpg$/,
+  );
+  const beforeRefresh = [...coverRequests];
+
+  state.savedDetails = { ...game, artwork: "replacement_landscape" };
+  await xbox(page).selectOption("Playing");
+  await savePlatforms(page).click();
+  await expect(dialog.locator(".tmdb-backdrop img")).toHaveAttribute(
+    "src",
+    /replacement_landscape\.jpg$/,
+  );
+  await dialog.getByRole("button", { name: "Close dialog" }).click();
+  await expect(poster).toHaveAttribute("src", /fixture_cover\.jpg$/);
+  await expect(poster).toBeVisible();
+  expect(await poster.evaluate((image, old) => image === old, original)).toBe(
+    true,
+  );
+  expect(coverRequests).toEqual(beforeRefresh);
+
+  await tile.click();
+  state.savedDetails = { ...state.savedDetails, cover: "replacement_cover" };
+  await xbox(page).selectOption("Completed");
+  await savePlatforms(page).click();
+  await expect(
+    dialog.getByRole("img", { name: game.title + " poster" }),
+  ).toHaveAttribute("src", /replacement_cover\.jpg$/);
+  await dialog.getByRole("button", { name: "Close dialog" }).click();
+  await tile.scrollIntoViewIfNeeded();
+  await expect(poster).toHaveAttribute("src", /replacement_cover\.jpg$/);
+  expect(await poster.evaluate((image, old) => image === old, original)).toBe(
+    false,
+  );
+  await original.dispose();
 });

@@ -68,3 +68,14 @@ An entry point never sets the settled media detail artwork. Use the canonical po
 ## Phase 8A installation
 
 The Home Screen and installed browser app use the provisional VAULT mark with Obsidian chrome. The launch shell, archive and archive dialogs account for safe-area insets; fullscreen search continues to track the visible viewport when the keyboard opens. Test physical Safari and Home Screen behavior separately from the browser profiles. This is not the Phase 11 identity.
+
+### Game artwork plates
+
+Keep the existing frames, typography and interactions. Center game covers
+with proportional scale-down: show the whole cover without stretching,
+cropping, or forcing a small source to fill the plate. Keep landscape and
+icon fallbacks centered and visually distinct from cover art. Decorative
+detail backgrounds retain their separate cover crop and fade. Game covers
+do not enlarge on hover or focus; surrounding affordances remain intact.
+Game detail transitions fade to the canonical artwork rather than magnifying
+the launching card's thumbnail. These rules do not change movie or TV art.

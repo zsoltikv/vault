@@ -161,3 +161,24 @@ Collection density is in-memory UI state. Movie, TV and manual-game shelves filt
 ### Phase 11F — Settings renderer handoff
 
 The shared Core marks a newly attached slot `pending` before the first intersection report. A visible Settings entry with a live context can draw the existing bounded transition as `morphing`. The engine cancels scheduling and publishes `still` only when the Settings print takes over. A hidden or offscreen Settings slot settles directly, as do pause, reduced motion, dialog suspension or context loss. Visibility, resize, pointer activity and context restoration cannot restart settled Settings; an animated destination can reuse the existing canvas and context. See the [local acceptance record](PHASE_11F.md).
+
+## Responsive IGDB artwork
+
+Saved IGDB cover and artwork IDs and the Backup v3 payload stay unchanged. The
+client validates those IDs before constructing URLs on the IGDB CDN. One
+shared selector measures the reserved frame in CSS pixels, multiplies by
+device pixel ratio (clamped to 1–3), and chooses the first documented Fit box
+that covers both axes, or the largest tier in that profile. Dashboard:
+90 × 128, then 180 × 256; list and detail posters: 264 × 374, 528 × 748,
+then the 1920 × 1080 Fit box; detail backgrounds: 1280 × 720, then
+1920 × 1080. The limits are bounding boxes, not intrinsic dimensions.
+The existing landscape fallbacks keep the 720p URL.
+
+List images use native lazy loading, while initially visible detail images
+load eagerly with high priority. The client debounces frame and DPR changes
+for 150 ms and only upgrades during a mount. A replacement becomes visible
+only after successful decode; failed upgrades retain the last good image.
+An artwork identity change clears previous loading and failure state.
+Initial failures retain each surface's existing artwork, Steam icon or
+placeholder fallbacks. The stable CDN URLs use the browser's normal HTTP
+cache; no image proxy, persistent client cache or service worker change.

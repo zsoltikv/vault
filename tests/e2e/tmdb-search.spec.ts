@@ -790,8 +790,10 @@ test("IGDB details use canonical artwork and restore the paged search without wr
   const searches: string[] = [];
   const details: string[] = [];
   const writes: string[] = [];
+  const imageRequests: string[] = [];
   page.on("request", (request) => {
     const { hostname, pathname, searchParams } = new URL(request.url());
+    if (hostname === "images.igdb.com") imageRequests.push(pathname);
     if (hostname !== "fixture.supabase.co") return;
     if (
       ["POST", "PUT", "PATCH", "DELETE"].includes(request.method()) &&
@@ -809,7 +811,7 @@ test("IGDB details use canonical artwork and restore the paged search without wr
   await context.route("https://images.igdb.com/**", (route) =>
     route.fulfill({
       contentType: "image/svg+xml",
-      body: route.request().url().includes("/t_720p/")
+      body: route.request().url().includes("/ar_canonical.jpg")
         ? '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300"><rect width="720" height="300" fill="#242b37"/><circle cx="480" cy="122" r="95" fill="#ad886d"/><path d="M0 248l138-95 122 39 150 56 160-100 150 97v55H0Z" fill="#111922"/></svg>'
         : '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300"><rect width="200" height="300" fill="#28343d"/><circle cx="115" cy="125" r="64" fill="#a9867f"/><path d="M0 247l75-54 125 47v60H0Z" fill="#101821"/></svg>',
     }),
@@ -849,6 +851,18 @@ test("IGDB details use canonical artwork and restore the paged search without wr
   await dialog.getByRole("button", { name: "More games" }).click();
   const card = dialog.getByRole("button", { name: "Aster Vale · 2001" });
   await card.scrollIntoViewIfNeeded();
+  const searchCover = card.getByRole("img", { name: "Aster Vale poster" });
+  await expect(searchCover).toHaveAttribute(
+    "src",
+    /t_(?:cover_big(?:_2x)?|1080p)\/co_search\.jpg$/,
+  );
+  await expect(searchCover).not.toHaveAttribute("data-artwork-pending", "true");
+  await expect(searchCover).toHaveCSS("object-fit", "scale-down");
+  const searchImage = await searchCover.evaluate(
+    (img: HTMLImageElement) => new URL(img.currentSrc).pathname,
+  );
+  expect(imageRequests.filter((path) => path === searchImage)).toHaveLength(1);
+  await card.screenshot({ path: info.outputPath("artwork-igdb-search.png") });
   await card.focus();
   const scroller = dialog.locator(".search-scroll");
   const scroll = await scroller.evaluate((el) => el.scrollTop);
@@ -873,14 +887,36 @@ test("IGDB details use canonical artwork and restore the paged search without wr
     dialog.getByRole("button", { name: "Add to Xbox / PlayStation" }),
   ).toBeDisabled();
   const cover = dialog.getByRole("img", { name: "Aster Vale poster" });
-  await expect(cover).toHaveAttribute("src", /t_cover_big\/co_canonical\.jpg$/);
+  await expect(cover).toHaveAttribute(
+    "src",
+    /t_(?:cover_big(?:_2x)?|1080p)\/co_canonical\.jpg$/,
+  );
+  await expect(cover).toHaveAttribute("loading", "eager");
+  await expect(cover).not.toHaveAttribute("data-artwork-pending", "true");
   const backdrop = dialog.locator(".tmdb-backdrop img");
-  await expect(backdrop).toHaveAttribute("src", /t_720p\/ar_canonical\.jpg$/);
+  await expect(backdrop).toHaveAttribute(
+    "src",
+    /t_(?:720p|1080p)\/ar_canonical\.jpg$/,
+  );
   for (const artwork of [cover, backdrop]) {
     await expect
       .poll(() => artwork.evaluate((img: HTMLImageElement) => img.naturalWidth))
       .toBeGreaterThan(0);
   }
+  const initialDetailImages = await Promise.all(
+    [cover, backdrop].map((artwork) =>
+      artwork.evaluate(
+        (img: HTMLImageElement) => new URL(img.currentSrc).pathname,
+      ),
+    ),
+  );
+  for (const path of initialDetailImages) {
+    expect(imageRequests.filter((request) => request === path)).toHaveLength(1);
+  }
+  await info.attach("search-and-detail-artwork", {
+    body: JSON.stringify({ searchImage, initialDetailImages, imageRequests }),
+    contentType: "application/json",
+  });
   await expect(dialog.locator(".artwork-flight")).toHaveCount(0);
   expect(details).toEqual(["713"]);
 

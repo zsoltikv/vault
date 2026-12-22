@@ -1,19 +1,10 @@
 import { useState } from "react";
 import { Film, Gamepad2, TvMinimal } from "lucide-react";
 import { imageUrl, type Kind } from "../../services/tmdb";
-import { gameImageUrl } from "../../services/igdb";
+import { isGameImageId } from "../../services/igdb";
+import { GameArtworkImage } from "./GameArtworkImage";
 
-export function PosterFrame({
-  path,
-  title,
-  kind,
-  size = "w500",
-  className = "",
-  fallbackUrl = null,
-  landscapeFallback = null,
-  fallbackPosterPath = null,
-  backdrop = false,
-}: {
+type PosterFrameProps = {
   path: string | null;
   title: string;
   kind: Kind | "game";
@@ -23,39 +14,83 @@ export function PosterFrame({
   landscapeFallback?: string | null;
   fallbackPosterPath?: string | null;
   backdrop?: boolean;
-}) {
+  gameProfile?: "thumbnail" | "poster";
+  prioritizeGameArtwork?: boolean;
+};
+
+export function PosterFrame(props: PosterFrameProps) {
+  const key = props.kind === "game" ? (props.path ?? "") : undefined;
+  return <PosterFrameContent key={key} {...props} />;
+}
+
+function PosterFrameContent({
+  path,
+  title,
+  kind,
+  size = "w500",
+  className = "",
+  fallbackUrl = null,
+  landscapeFallback = null,
+  fallbackPosterPath = null,
+  backdrop = false,
+  gameProfile = "poster",
+  prioritizeGameArtwork = false,
+}: PosterFrameProps) {
   const [failed, setFailed] = useState(false);
-  const primaryUrl = failed
-    ? null
-    : kind === "game"
-      ? gameImageUrl(path, "cover_big")
-      : imageUrl(path, size);
-  const [posterFailed, setPosterFailed] = useState(false);
-  const [landscapeFailed, setLandscapeFailed] = useState(false);
+  const primaryUrl = failed || kind === "game" ? null : imageUrl(path, size);
+  const [failedPoster, setFailedPoster] = useState<string | null>(null);
+  const [failedLandscape, setFailedLandscape] = useState<string | null>(null);
+  const [failedIcon, setFailedIcon] = useState<string | null>(null);
+  const fallbackPosterUrl = imageUrl(fallbackPosterPath, "w500");
+  function hasFailed(source: string | null, failedUrl: string | null) {
+    return failedUrl !== null && (kind !== "game" || failedUrl === source);
+  }
   const url =
-    primaryUrl ?? (posterFailed ? null : imageUrl(fallbackPosterPath, "w500"));
-  const [iconFailed, setIconFailed] = useState(false);
-  if (!url && landscapeFallback && !landscapeFailed) {
+    primaryUrl ??
+    (hasFailed(fallbackPosterUrl, failedPoster) ? null : fallbackPosterUrl);
+  const loading = kind === "game" && prioritizeGameArtwork ? "eager" : "lazy";
+  const fallbackClass =
+    kind === "game" ? `game-artwork-fallback ${className}` : className;
+
+  if (kind === "game" && !failed && isGameImageId(path)) {
     return (
-      <img
-        src={landscapeFallback}
-        alt={`${title} artwork`}
-        className={"poster-landscape " + className}
-        loading="lazy"
-        decoding="async"
-        onError={() => setLandscapeFailed(true)}
+      <GameArtworkImage
+        id={path}
+        profile={gameProfile}
+        alt={`${title} poster`}
+        eager={prioritizeGameArtwork}
+        onUnavailable={() => setFailed(true)}
       />
     );
   }
-  if (!url && fallbackUrl && !iconFailed) {
+
+  if (
+    !url &&
+    landscapeFallback &&
+    !hasFailed(landscapeFallback, failedLandscape)
+  ) {
     return (
       <img
+        key={kind === "game" ? landscapeFallback : undefined}
+        src={landscapeFallback}
+        alt={`${title} artwork`}
+        className={"poster-landscape " + fallbackClass}
+        loading={loading}
+        decoding="async"
+        onError={() => setFailedLandscape(landscapeFallback)}
+      />
+    );
+  }
+  if (!url && fallbackUrl && !hasFailed(fallbackUrl, failedIcon)) {
+    return (
+      <img
+        key={kind === "game" ? fallbackUrl : undefined}
         src={fallbackUrl}
         alt=""
-        className={"poster-icon " + className}
-        loading="lazy"
+        className={"poster-icon " + fallbackClass}
+        loading={loading}
         decoding="async"
-        onError={() => setIconFailed(true)}
+        onError={() => setFailedIcon(fallbackUrl)}
       />
     );
   }
@@ -84,7 +119,7 @@ export function PosterFrame({
       className={className}
       onError={() => {
         if (primaryUrl) setFailed(true);
-        else setPosterFailed(true);
+        else setFailedPoster(url);
       }}
     />
   );

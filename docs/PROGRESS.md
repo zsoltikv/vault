@@ -593,3 +593,24 @@ Local verification used synthetic fixtures and a build with empty production Sup
 The Steam Collection supports the manual Ignored status, an opt-in hide control and an independent visible result count. Explicit Ignored filtering overrides the hide setting. Library totals, verified Perfect Games and provider synchronization remain independent. The additive migration preserves existing statuses and accepts Ignored in both backup formats without changing restore conflict rules. See the [migration-first rollout](BACKUP_RESTORE.md#steam-ignored-rollout). No production access, migration or deployment was performed.
 
 Movie and TV details keep the archive status in its own row above the status controls. Only catalog result cards overlay the badge on artwork.
+
+## High-resolution game artwork
+
+Implemented shared frame- and DPR-based IGDB Fit tiers for game posters and
+detail backgrounds. Covers preserve their framing and intrinsic size limit.
+Lists load lazily; details prioritize visible artwork; decoded images stay
+visible during a resolution upgrade, and a failed upgrade keeps the last
+good image. Existing landscape, Steam icon and placeholder fallbacks remain.
+The client uses stable CDN URLs and native HTTP caching. No changes to
+persisted IGDB identifiers, Backup v3, Steam synchronization or Web Push.
+
+Local verification: strict typecheck/build, ESLint, all changed-file format
+checks and 174 non-database Vitest tests passed. Repository-wide Prettier
+reported one pre-existing issue in the staging project script, left untouched.
+Of 46 targeted Playwright cases, 41 passed in the first run; the five
+30-second timeouts passed on a lower-concurrency rerun that also repeated
+the artwork checks (14/14). Reviewed captured Chromium and iPhone-profile
+WebKit renders and loaded URLs on all seven surfaces. The controlled resize
+case issued one request per attempted tier, retained the decoded poster
+after a failed upgrade, and recovered on an ID change. Browser checks used
+synthetic fixtures; no database migration, hosted verification or deployment.

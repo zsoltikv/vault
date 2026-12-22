@@ -12,7 +12,10 @@ import type {
   GameSearchPage,
 } from "../../supabase/functions/igdb/contracts";
 
-export { gameImageUrl } from "../../supabase/functions/igdb/contracts";
+export {
+  gameImageUrl,
+  isGameImageId,
+} from "../../supabase/functions/igdb/contracts";
 export type {
   GameDetails,
   GameSearchPage,

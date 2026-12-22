@@ -117,6 +117,7 @@ export function Dashboard({
               title={entry.title}
               kind={entry.kind}
               size="w185"
+              gameProfile="thumbnail"
             />
           </span>
         )}

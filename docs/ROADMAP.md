@@ -132,3 +132,12 @@ Phase 6.9 usage review and post-automation manual synchronization acceptance rem
 ## Post-release maintenance — Console Archive Refinement
 
 Preserve the released Memory Core and owner-only architecture. Replace My Collection with a manual Xbox / PlayStation shelf, independent of Steam; remove Recently Added and active Backlog workflows; refine the game shelves and detail actions; and present durations, achievement completion and Last Played for everyday reading. Rehearse the additive migration and versioned backup flow locally before any separately authorized release. Physical iPhone and hosted verification follow the owner review.
+
+### High-resolution game artwork
+
+Use the existing IGDB IDs across Dashboard, Search, Collection, game details,
+Steam Library and Perfect Games. Select display-sized Fit variants for each
+frame and display density, preserve fallback order and artwork framing, and
+verify locally in desktop Chromium and iPhone-profile WebKit. No data-model,
+Backup v3, Steam synchronization or Web Push work is in scope. Hosted rollout
+and physical-device acceptance are separate from this local milestone.
