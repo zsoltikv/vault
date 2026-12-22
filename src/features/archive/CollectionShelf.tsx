@@ -228,7 +228,7 @@ export function CollectionShelf({
           data-collection-results
           ref={grid}
         >
-          {matches.slice(0, limit).map((entry) => {
+          {matches.slice(0, limit).map((entry, index) => {
             const meta = metadata.get(entry.id);
             const game = games.get(entry.id);
             const backdrop = kind === "tv" ? meta?.backdrop_path : null;
@@ -267,6 +267,9 @@ export function CollectionShelf({
                   <ArrowRight className="tile-arrow" size={17} />
                 </div>
                 <div className="media-tile-body">
+                  <span className="shelf-position" aria-hidden="true">
+                    {String(index + 1).padStart(3, "0")}
+                  </span>
                   <strong>{entry.title}</strong>
                   {kind === "game" ? (
                     <>

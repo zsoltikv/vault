@@ -13,10 +13,13 @@ export function ArchiveDialog({
   cinematic?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const dialog = ref.current!;
     const trigger = document.activeElement;
     dialog.showModal();
+    // A scrollable long title can otherwise become the first focus target.
+    closeButton.current?.focus({ preventScroll: true });
     return () => {
       dialog.close();
       if (trigger instanceof HTMLElement && trigger.isConnected)
@@ -50,7 +53,7 @@ export function ArchiveDialog({
     >
       <header>
         <h2>{title}</h2>
-        <button aria-label="Close dialog" onClick={close}>
+        <button ref={closeButton} aria-label="Close dialog" onClick={close}>
           <X />
         </button>
       </header>

@@ -314,8 +314,22 @@ it("renders current, stale and unverified achievement data distinctly", () => {
     ],
   });
   expect(locked).toContain(">Locked</p>");
-  expect(locked).toContain("0 / 1 (0%)");
+  expect(locked.replace(/<[^>]*>/g, "")).toContain("0 / 1 (0%)");
   expect(locked).not.toContain("Perfect Game");
+  expect(unknown).not.toContain("<progress");
+  expect(empty).not.toContain("<progress");
+  const partial = render({
+    summary: {
+      ...summary,
+      achievement_total: 35,
+      unlocked_count: 1,
+      completion_percent: 2.86,
+      perfect_game: false,
+    },
+  });
+  expect(partial.replace(/<[^>]*>/g, "")).toContain("1 / 35 (3%)");
+  expect(partial).toContain('value="1" max="35"');
+  expect(partial).not.toContain("Perfect Game");
 });
 
 it("filters and sorts only Steam AppIDs, including missing and zero metrics", async () => {

@@ -5,6 +5,8 @@ import "./styles/theme.css";
 import "./styles/archive.css";
 import "./styles/steam.css";
 import "./styles/memory-core.css";
+import "./styles/terminal.css";
+import "./styles/steam-record.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

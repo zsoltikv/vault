@@ -614,3 +614,23 @@ WebKit renders and loaded URLs on all seven surfaces. The controlled resize
 case issued one request per attempted tier, retained the decoded poster
 after a failed upgrade, and recovered on an ID change. Browser checks used
 synthetic fixtures; no database migration, hosted verification or deployment.
+
+## Astral terminal — isolated review, not released
+
+Local UI work based on cad5aac. Added the licensed VT323 face, a shared
+terminal presentation for Origin and the archive, and a compact Steam record
+with a cover-led identity, personal status, activity summary, platform times,
+segmented achievement progress, source availability and the unlock register.
+The shared detail dialog explicitly focuses Close on open. The Steam layout
+checks cover 320, 390, 768 and 1440 CSS pixels; unit coverage includes partial
+and absent progress. Review uses the existing local intercepted provider
+fixtures and artwork. No new dependencies, backend changes or hosted release.
+
+Local review: inspected Chromium and iPhone-profile WebKit screenshots at
+1440 × 900, 768 × 1024, 390 × 844 and 320 × 568. Corrected the phone identity
+grid, missing-time wrapping, and 701 px toolbar height. Vitest passed 184
+checks. Across Playwright batches and targeted reruns, 109 cases passed;
+the Chromium context-loss case is intentionally skipped on WebKit. The
+gallery transition test now lets fonts and the emulated resize settle before
+opening the dialog; its existing assertions passed three times per profile.
+CI, physical-device and live provider checks were not run.

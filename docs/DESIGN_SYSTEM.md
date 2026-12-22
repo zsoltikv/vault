@@ -1,6 +1,31 @@
 # VAULT — The Living Archive
 
-## Astral — frontend review
+## Astral terminal — local visual review
+
+The Memory Core remains the center of the origin and overview. Keep the 11D.2
+geometry, movement controls, still and safe-area tab bar. A faint dot field
+sits behind the sculpture, not over reading surfaces. The stepped V, split
+crimson underline, scan marks and block cursor identify the shell. These
+decorations carry no accessible text.
+
+Use local [VT323](../public/VT323-OFL.txt) with a monospace fallback and swap
+loading for headings, navigation and short readouts. Keep system sans for
+input, synopsis, platform time and achievement descriptions, monospace for
+small data labels, and STIX for editorial captions. Gallery numbers indicate
+position in the filtered ordering, never a permanent ID. Compact omits the
+number rail. Use sharp graphite borders, ivory text and crimson selection;
+always pair data states with text.
+
+Steam opens a single scrolling record with a sticky title and close button.
+The canonical backdrop sits behind the cover, metadata and personal status;
+on phones status sits beside the cover and copy flows below. Separate recent
+and total playtime from the platform readings. A segmented native progress
+bar uses verified raw counts, not a rounded percentage. Keep unavailable,
+zero, last-known and perfect states distinct. The three source states stack
+on phones. A badge can stand in for a missing achievement image, never for a
+missing unlock state. No provider or manual-status rules change.
+
+## Earlier Astral — frontend review
 
 The visual reference remains the [11D.2 Memory Core](../prototypes/memory-core/README.md#phase-11d2--signature-experience), not the historical Gateway. Keep its rendering, controls and stills independent of the interface. Use the existing STIX faces: roman for titles, italic for the final phrase of a section heading. A short crimson rule introduces collection and media labels. Reserve bright crimson for emphasis, active navigation, focus and progress; ivory fills identify the primary action or selected status. Use silver for secondary information and graphite for separators.
 
