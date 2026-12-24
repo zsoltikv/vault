@@ -1,3 +1,4 @@
+import type { Job } from "./releases.ts";
 import { providerJson } from "../_shared/provider-json.ts";
 import { record } from "../igdb/normalize.ts";
 import {
@@ -20,6 +21,8 @@ type Dependencies = {
   authorize: (jwt: string) => Promise<number>;
   stagingOrigin?: string;
   config: () => Vapid | null;
+  releaseSecret?: () => string | undefined;
+  observe?: (job: Job) => Promise<unknown>;
   retrySecret: () => string | undefined;
   rpc: (name: string, args: Record<string, unknown>) => Promise<unknown>;
   send: (claim: Claim, config: Vapid) => Promise<Outcome>;
@@ -30,6 +33,7 @@ async function signedTick(
   request: Request,
   secret: string | undefined,
   now: number,
+  purpose = "vault-push-retry:",
 ) {
   const time = request.headers.get("x-vault-push-time");
   const sig = request.headers.get("x-vault-push-signature");
@@ -58,7 +62,7 @@ async function signedTick(
     "HMAC",
     key,
     bytes,
-    encoder.encode("vault-push-retry:" + time),
+    encoder.encode(purpose + time),
   ))
     ? Number(time)
     : null;
@@ -78,7 +82,10 @@ export function createPushHandler(dep: Dependencies) {
       p_key: config.publicKey,
     })) as Claim | string | null;
     if (!claim || typeof claim === "string") return claim ?? "inactive";
-    const outcome = await dep.send(claim, config);
+    const outcome =
+      claim.payload && !dep.releaseSecret?.()
+        ? { result: "failed" as const }
+        : await dep.send(claim, config);
     return await dep.rpc("vault_push_finish", {
       p_id: claim.id,
       p_claim: claim.claim,
@@ -111,6 +118,44 @@ export function createPushHandler(dep: Dependencies) {
 
     try {
       const search = new URL(request.url).search;
+      if (search === "?release") {
+        if (origin || !dep.observe) return reply({ state: "disabled" }, 403);
+        const tick = await signedTick(
+          request,
+          dep.releaseSecret?.(),
+          now(),
+          "vault-release:",
+        );
+        if (tick === null) return reply({ state: "unauthorized" }, 401);
+        const config = dep.config();
+        if (!config) return reply({ state: "disabled" }, 503);
+        const started = now();
+        let after: string | undefined;
+        let queued = 0,
+          checked = 0,
+          state = "idle";
+        while (checked < 3 && now() - started < 30000) {
+          const job = (await dep.rpc("release_take", {
+            p_tick: tick,
+            ...(after ? { p_after: after } : {}),
+          })) as Job | null;
+          if (!job) break;
+          if (after) await new Promise((resolve) => setTimeout(resolve, 350));
+          const result = record(await dep.observe(job));
+          const applied = (await dep.rpc("release_apply", {
+            p_ticket: job.ticket,
+            p_result: { ...result, key: config.publicKey },
+          })) as { ids: string[]; state: string };
+          checked++;
+          state = applied.state;
+          queued += applied.ids.length;
+          for (const id of applied.ids)
+            await deliver(config, { p_request: id });
+          if (state !== "processed") break;
+          after = job.ticket;
+        }
+        return reply({ state, checked, queued });
+      }
       if (search === "?retry") {
         if (origin) return reply({ state: "invalid" }, 400);
         const tick = await signedTick(request, dep.retrySecret(), now());

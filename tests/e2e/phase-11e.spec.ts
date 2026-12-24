@@ -228,6 +228,15 @@ async function mockArchive(
           return route.fulfill({ json: session });
         case "logout":
           return route.fulfill({ json: {} });
+        case "release_setting":
+          return route.fulfill({
+            json: {
+              choices: [],
+              enabled: false,
+              devices: 0,
+              reason: "identity",
+            },
+          });
         case "is_vault_owner":
           return route.fulfill({ json: true });
         case "collection_entries":

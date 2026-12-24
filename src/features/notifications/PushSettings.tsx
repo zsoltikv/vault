@@ -10,11 +10,11 @@ import {
 } from "../../services/webPush";
 
 const deliveryText: Record<string, string> = {
-  queued: "Test queued. It may retry if retry processing is enabled.",
-  sending: "Submitting the test notification.",
+  queued: "Notification queued. It may retry if retry processing is enabled.",
+  sending: "Submitting the notification.",
   accepted:
     "Accepted by the push service. Check this device for the notification.",
-  failed: "The test notification could not be sent.",
+  failed: "The notification could not be sent.",
   unconfirmed:
     "Delivery could not be confirmed. It will not be sent again automatically.",
   inactive: "This subscription is no longer active.",
@@ -106,6 +106,10 @@ export function PushSettings() {
       aria-labelledby="push-settings-heading"
     >
       <h2 id="push-settings-heading">Notifications</h2>
+      <p>
+        Choose Release alerts on a saved game to share its title and date
+        changes with enabled devices.
+      </p>
       {support === "install" && (
         <p>
           Add VAULT to your Home Screen, then open it there to enable

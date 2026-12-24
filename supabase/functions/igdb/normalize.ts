@@ -1,4 +1,4 @@
-import type { GameDetails, GameSummary } from "./contracts.ts";
+import type { GameDetails, GameRelease, GameSummary } from "./contracts.ts";
 
 export function record(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -36,8 +36,12 @@ export function summary(value: unknown): GameSummary {
   return { id: row.id, title, releasedAt, cover: image(row.cover) };
 }
 
-export function details(value: unknown): GameDetails {
+export function details(
+  value: unknown,
+  release?: GameRelease | null,
+): GameDetails {
   const row = record(value);
+  const base = summary(row);
   const names = (value: unknown) => [
     ...new Set(
       array(value)
@@ -61,7 +65,11 @@ export function details(value: unknown): GameDetails {
     }
   }
   return {
-    ...summary(row),
+    ...base,
+    ...(release !== undefined && {
+      release,
+      releasedAt: release?.precision === "day" ? release.value : null,
+    }),
     overview: label(row.summary, 8000),
     artwork:
       array(row.artworks)

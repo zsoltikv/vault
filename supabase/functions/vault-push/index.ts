@@ -1,7 +1,8 @@
+import { releaseReader } from "./releases.ts";
 import { createClient } from "@supabase/supabase-js";
 import webPush from "web-push";
 import { ownerAuthorization } from "../tmdb/auth.ts";
-import { postPush, pushKey } from "./delivery.ts";
+import { postPush, pushKey, pushPayload } from "./delivery.ts";
 import { createPushHandler } from "./handler.ts";
 
 const url = Deno.env.get("SUPABASE_URL");
@@ -37,6 +38,15 @@ Deno.serve(
         return null;
       return { publicKey, privateKey, subject };
     },
+    releaseSecret: () =>
+      Deno.env.get("VAULT_RELEASE_ENABLED") === "true"
+        ? Deno.env.get("VAULT_RELEASE_SECRET")
+        : undefined,
+    observe: releaseReader(fetch, () => ({
+      clientId: Deno.env.get("IGDB_CLIENT_ID"),
+      secret: Deno.env.get("IGDB_CLIENT_SECRET"),
+      store: Deno.env.get("VAULT_STEAM_STORE_VERIFIED") === "true",
+    })),
     retrySecret: () => Deno.env.get("VAULT_PUSH_RETRY_SECRET"),
     async rpc(name, args) {
       if (!db) throw new Error("Push storage unavailable");
@@ -55,7 +65,7 @@ Deno.serve(
               endpoint: claim.endpoint,
               keys: { p256dh: claim.p256dh, auth: claim.auth },
             },
-            JSON.stringify({ type: "vault-test", id: claim.id }),
+            pushPayload(claim),
             {
               vapidDetails: config,
               TTL: claim.ttl,

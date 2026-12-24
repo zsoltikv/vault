@@ -1,3 +1,4 @@
+import { ReleaseWatch } from "../notifications/ReleaseWatch";
 import { useCollectionEntrance } from "../archive/useCollectionEntrance";
 import {
   formatAchievementPercent,
@@ -173,6 +174,18 @@ export function SteamLibrary({
 }) {
   const { profile, library, metadata, recent, syncRun } = data;
   const [detailId, setDetailId] = useState(readDetailAppId);
+  useEffect(() => {
+    function deepLink() {
+      const id = Number(location.hash.match(/^#steam\/([1-9]\d{0,9})$/)?.[1]);
+      if (!data.library.some((row) => row.app_id === id)) return;
+      history.replaceState(null, "", "#steam");
+      history.pushState({ vaultSteamAppId: id }, "", "#steam");
+      setDetailId(id);
+    }
+    deepLink();
+    window.addEventListener("hashchange", deepLink);
+    return () => window.removeEventListener("hashchange", deepLink);
+  }, [data]);
   const closingDetail = useRef(false);
   const search = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -522,6 +535,7 @@ function SteamGame({
         <ArchiveDialog title={title} close={closeDetail} cinematic>
           <SteamGameDetail game={game} title={title} details={details}>
             {statusControl("steam-detail-status-" + game.app_id)}
+            <ReleaseWatch key={game.app_id} target={"steam/" + game.app_id} />
           </SteamGameDetail>
         </ArchiveDialog>
       )}

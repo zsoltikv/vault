@@ -3,6 +3,7 @@ import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 import { createHmac } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { createHandler as createIgdbHandler } from "../../supabase/functions/igdb/handler";
 import type { AchievementRpc } from "../../supabase/functions/steam/achievement-sync";
 import { createScheduler } from "../../supabase/functions/steam-scheduler/handler";
 import type { Gate } from "../../supabase/functions/steam/gate";
@@ -439,7 +440,14 @@ function setupEdge(sharedGate?: Gate) {
         );
       }
       case "/v4/games":
-        return Response.json([{ id: 51, name: "Canonical 51" }]);
+        return Response.json([
+          { id: 51, name: "Canonical 51", release_dates: [600] },
+        ]);
+      case "/v4/release_dates":
+        return new Response(null, {
+          status: 429,
+          headers: { "Retry-After": "60" },
+        });
       default:
         throw new Error("Unexpected request");
     }
@@ -599,6 +607,63 @@ it("authorizes then imports bounded batches with exact mappings, idempotency and
     ),
   ).toEqual([{ title: "Existing catalog details" }]);
   expect(await archive()).toEqual(before);
+});
+
+it("keeps mandatory Steam sync independent of rate-limited optional IGDB release lookups", async () => {
+  const cooldown = vi.fn(gate.cooldown);
+  const edge = setupEdge({ ...gate, cooldown });
+  const metadata = {
+    id: 51,
+    title: "Existing verified game",
+    release: {
+      precision: "year",
+      value: "2027",
+      sourceId: 600,
+      platformId: 6,
+      regionId: 8,
+    },
+    releasedAt: null,
+  };
+  await queryRole(
+    "service_role",
+    "select public.save_igdb_metadata(51, $1, clock_timestamp())",
+    [JSON.stringify(metadata)],
+  );
+  const persist = vi.fn(async () => {});
+  const igdb = createIgdbHandler({
+    authorize: async () => 200,
+    credentials: () => ({ clientId: "fixture", secret: "fixture" }),
+    persist,
+    fetch: edge.upstream,
+  });
+  const refresh = () =>
+    igdb(
+      new Request("https://edge.invalid/igdb?op=refresh&id=51", {
+        method: "POST",
+        headers: { Authorization: "Bearer owner" },
+      }),
+    );
+  const limited = await refresh();
+  expect(limited.status).toBe(429);
+  expect(limited.headers.get("Retry-After")).toBe("60");
+  expect((await refresh()).status).toBe(429);
+  expect(persist).not.toHaveBeenCalled();
+
+  expect(await (await edge.run()).json()).toMatchObject({ state: "running" });
+  expect(await (await edge.run()).json()).toMatchObject({ state: "succeeded" });
+  expect(cooldown).not.toHaveBeenCalled();
+  expect(
+    edge.upstream.mock.calls.filter(([url]) =>
+      String(url).endsWith("/release_dates"),
+    ),
+  ).toHaveLength(1);
+  expect(
+    (
+      await db.query(
+        "select metadata from public.igdb_metadata where igdb_id = 51",
+      )
+    ).rows,
+  ).toEqual([{ metadata }]);
 });
 
 it("retains accepted observations across malformed, empty and changed snapshots and resumes safely", async () => {

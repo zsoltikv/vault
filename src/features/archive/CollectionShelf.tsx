@@ -13,6 +13,7 @@ import { gameImageUrl } from "../../services/igdb";
 import type { GameDetails } from "../../services/igdb";
 import { MemoryCore } from "../memory-core/MemoryCore";
 import { GameCollections } from "../steam/GameCollections";
+import { gameReleaseYear } from "./gameRelease";
 import { ConsolePlatformMark } from "./ConsolePlatformMark";
 import { compareCollectionTitles } from "./collectionTitle";
 import { useCollectionEntrance } from "./useCollectionEntrance";
@@ -238,7 +239,10 @@ export function CollectionShelf({
               : null;
             const landscape = gameImageUrl(game?.artwork ?? null, "720p");
             const personal = personalPlatforms(entry);
-            const year = (game?.releasedAt ?? meta?.release_date)?.slice(0, 4);
+            const year =
+              kind === "game"
+                ? gameReleaseYear(game)
+                : meta?.release_date?.slice(0, 4);
             return (
               <button
                 key={entry.id}

@@ -1,8 +1,12 @@
-import type { GameDetails, GameSearchPage } from "./contracts.ts";
-import { details, summary } from "./normalize.ts";
+import { igdbPost } from "./request.ts";
+import type { GameDetails, GameRelease, GameSearchPage } from "./contracts.ts";
+import { details, record, summary } from "./normalize.ts";
 import { TwitchTokenRejected, twitchTokens } from "./token.ts";
 import { providerJson } from "../_shared/provider-json.ts";
 import { retryDelay } from "../_shared/retry-after.ts";
+import { fetchReleaseDates, selectReleaseDate } from "./release-dates.ts";
+
+class CatalogRateLimit extends Error {}
 
 type Dependencies = {
   authorize: (jwt: string) => Promise<200 | 401 | 403 | 503>;
@@ -22,7 +26,7 @@ const pageSize = 20;
 const summaryFields = "id,name,first_release_date,cover.image_id";
 const detailFields =
   summaryFields +
-  ",summary,artworks.image_id,genres.name,platforms.name,external_games.external_game_source,external_games.uid";
+  ",release_dates,summary,artworks.image_id,genres.name,platforms.name,external_games.external_game_source,external_games.uid";
 
 type Target =
   | { body: string; page: number }
@@ -133,53 +137,68 @@ export function createHandler(dep: Dependencies) {
     inFlight++;
     try {
       const token = await tokens.get(clientId, secret);
-      // Account for actual upstream dispatch times, even after a shared token wait.
       const sent = now();
-      if (resume > sent) return limited(Math.ceil((resume - sent) / 1000));
-      attempts = attempts.filter((at) => sent - at < 60000);
-      if (attempts.length >= 40)
-        return limited(Math.ceil((attempts[0]! + 60000 - sent) / 1000));
-      if (attempts.filter((at) => sent - at < 1000).length >= 4)
-        return limited(1);
-      attempts.push(sent);
-      const response = await dep.fetch("https://api.igdb.com/v4/games", {
-        method: "POST",
-        headers: {
-          "Client-ID": clientId,
-          Authorization: "Bearer " + token,
-          Accept: "application/json",
-          "Content-Type": "text/plain",
-        },
-        body: target.body,
-        redirect: "error",
-        signal: AbortSignal.timeout(6000),
-      });
-      if (!response.ok) {
-        void response.body?.cancel().catch(() => undefined);
-        if (response.status === 401) tokens.invalidate(token);
-        if (response.status === 429) {
-          const received = now();
-          const delay = retryDelay(
-            response.headers.get("retry-after"),
-            received,
-            3600,
-          );
-          resume = Math.max(resume, received + delay * 1000);
-          return limited(Math.ceil((resume - received) / 1000));
+      const request = async (
+        path: "games" | "release_dates",
+        body: string,
+        limit: number,
+      ) => {
+        // Account for actual upstream dispatch times, even after a shared token wait.
+        const dispatch = now();
+        if (resume > dispatch) throw new CatalogRateLimit();
+        attempts = attempts.filter((at) => dispatch - at < 60000);
+        if (attempts.length >= 40) {
+          resume = attempts[0]! + 60000;
+          throw new CatalogRateLimit();
         }
-        return error(502, "Catalog unavailable");
-      }
+        if (attempts.filter((at) => dispatch - at < 1000).length >= 4)
+          throw new CatalogRateLimit();
+        attempts.push(dispatch);
+        const response = await igdbPost(dep.fetch, clientId, token, path, body);
+        if (!response.ok) {
+          void response.body?.cancel().catch(() => undefined);
+          if (response.status === 401) tokens.invalidate(token);
+          if (response.status === 429) {
+            const received = now();
+            const delay = retryDelay(
+              response.headers.get("retry-after"),
+              received,
+              3600,
+            );
+            resume = Math.max(resume, received + delay * 1000);
+            throw new CatalogRateLimit();
+          }
+          throw new Error("Catalog unavailable");
+        }
 
-      const rows = await providerJson(response, 512 * 1024);
-      if (
-        !Array.isArray(rows) ||
-        rows.length > ("page" in target ? pageSize + 1 : 1)
-      )
-        throw new Error("Invalid catalog response");
+        const rows = await providerJson(response, 512 * 1024);
+        if (!Array.isArray(rows) || rows.length > limit)
+          throw new Error("Invalid catalog response");
+        return rows.map(record);
+      };
+      const rows = await request(
+        "games",
+        target.body,
+        "page" in target ? pageSize + 1 : 1,
+      );
       if (!("page" in target)) {
         if (!rows.length) return error(404, "Game unavailable");
-        const game = details(rows[0]);
-        if (game.id !== target.id) throw new Error("Unexpected game");
+        const row = rows[0]!;
+        if (row.id !== target.id) throw new Error("Unexpected game");
+        // A catalog read can still display the legacy year. Never persist
+        // a partial observation, or mistake a failed lookup for an empty list.
+        let release: GameRelease | null | undefined;
+        try {
+          const releases = await fetchReleaseDates(
+            target.id,
+            row.release_dates,
+            (body, limit) => request("release_dates", body, limit),
+          );
+          release = selectReleaseDate(releases);
+        } catch (cause) {
+          if (target.refresh) throw cause;
+        }
+        const game = details(row, release);
         if (target.refresh)
           await dep.persist(game, new Date(sent).toISOString());
         return Response.json(game, { headers });
@@ -193,6 +212,8 @@ export function createHandler(dep: Dependencies) {
       cache.set(target.body, { until: sent + 300000, data });
       return Response.json(data, { headers });
     } catch (cause) {
+      if (cause instanceof CatalogRateLimit)
+        return limited(Math.max(1, Math.ceil((resume - now()) / 1000)));
       if (cause instanceof TwitchTokenRejected && cause.status === 429) {
         const received = now();
         const delay = Math.max(

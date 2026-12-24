@@ -182,3 +182,155 @@ An artwork identity change clears previous loading and failure state.
 Initial failures retain each surface's existing artwork, Steam icon or
 placeholder fallbacks. The stable CDN URLs use the browser's normal HTTP
 cache; no image proxy, persistent client cache or service worker change.
+
+## ORACLE Phase 2: reading IGDB catalog dates
+
+The V2 client accepts optional structured IGDB release metadata alongside
+legacy `releasedAt`. Search, dashboard and shelf project the year. Details
+show the supplied day, month, quarter or year in English, with a machine-readable
+date only for day precision. Explicit TBD does not borrow a legacy date.
+Legacy records supply at most a year; unknown dates display TBA in details.
+Quarter start months are sorting keys only, never inferred release dates.
+
+The shared Steam detail panel labels this as an IGDB catalog date, not a
+Steam store launch. The reader does not refresh metadata, change saved data,
+or supply a monitoring baseline. The existing provider, backup, synchronization
+and push paths remain unchanged.
+
+## ORACLE Phase 3: IGDB enrichment and archive compatibility (local)
+
+The existing owner-only IGDB handler now enriches details and explicit
+refreshes with a bounded, complete set of linked release records. Search
+and Steam mapping remain independent of this lookup. The general catalog
+selection is deterministic across regions and platforms, not a Steam store
+date. An incomplete lookup can fall back to legacy metadata on GET only.
+A failed refresh never persists a fallback; only an explicit empty link
+list can clear a saved release. The existing timestamp-guarded metadata RPC
+persists one selected release, not monitoring history.
+
+[Migration 0018](../supabase/migrations/202612230018_igdb_release_backup_v3.sql)
+accepts the known pre-v3 and historical staging v3 function bodies. The
+[backup contract](BACKUP_RESTORE.md#igdb-catalog-precision-format-3-local-integration)
+preserves structured metadata in the existing archive projection and keeps
+legacy imports strict. The previous Phase 2 note describes the pre-port
+backend; no hosted deployment has been made as part of this integration.
+
+## ORACLE Phase 4: local release history
+
+[The transition](../supabase/functions/_shared/release-monitor.ts) consumes
+explicit synthetic observations, not catalog summaries. It shares the IGDB
+normalizer, checks the complete reference set and compares distinct calendar
+facts within one game, provider, platform and region. It returns a replacement
+snapshot and history together or rejects the whole observation. No handler,
+database writer, schedule or delivery code invokes it. This is catalog
+evidence, not a Steam launch or notification. Durable updates would require
+per-stream serialization and one database transaction; see the
+[Phase 4 report](oracle/PHASE_4_RELEASE_MONITORING.md).
+
+## ORACLE Phase 5: transactional release storage (local only)
+
+[Migration 0019](../supabase/migrations/202612230019_oracle_monitoring.sql)
+adds a private, RLS-enabled schema with one full baseline per IGDB game
+and a separate ordered event log. No runtime grants or RPCs. The
+[transaction adapter](../supabase/functions/_shared/release-store.ts)
+requires a pinned connection. A transaction-scoped advisory lock covers
+initialization as well as updates. A separate READ COMMITTED row read
+after the lock feeds the unchanged Phase 4 comparator. A guarded revision
+update and one event batch commit together. The log is not loaded on each
+write. Never split the callback across HTTP requests.
+
+The [local verification report](oracle/PHASE_5_DURABLE_MONITORING.md)
+covers PostgreSQL concurrency, retries and recovery. No provider, client,
+scheduler, delivery or hosted database is connected to this storage.
+
+## ORACLE Phase 6: restricted local execution
+
+The [internal executor](../supabase/functions/_shared/release-execution.ts)
+accepts a pinned transaction factory and a [provider adapter](../supabase/functions/_shared/release-provider.ts).
+Only synthetic data is wired in tests. No HTTP entry point, client import,
+provider request, schedule or notification is registered. The observation
+clock belongs to the caller. The Phase 4 transition still normalizes and
+compares the complete set inside the Phase 5 transaction.
+
+[Migration 0020](../supabase/migrations/202612230020_oracle_writer.sql)
+adds a NOLOGIN role with no members. Transaction-local RLS scope restricts
+the head to the requested IGDB game. The role may append events for the
+current revision but cannot read or modify history. No client or service
+role receives access. Lost commit acknowledgements require a fresh,
+serialized head check, not a second write. See the [Phase 6 report](oracle/PHASE_6_SECURE_EXECUTION.md)
+for the driver contract, ambiguous outcomes and local sizing evidence.
+
+## ORACLE Phase 7: connection and recovery (local only)
+
+The exclusive [lease adapter](../supabase/functions/_shared/release-connection.ts)
+returns only acknowledged healthy sessions and discards failures. Only the
+local libpq test harness supplies a lease. No deployed login or pooler is configured.
+[Migration 0021](../supabase/migrations/202612230021_oracle_receipts.sql)
+records an immutable, scoped fingerprint on each head write in the same
+transaction. A matching receipt can prove an intermediate observation even
+after a later silent revision. Missing historical evidence remains unknown.
+See the [recovery report](oracle/PHASE_7_CONNECTION_RECOVERY.md).
+
+## ORACLE Phase 8: private Node runtime (offline validation)
+
+The [Node adapter](../server/oracle/runtime.ts) leases one direct libpq
+worker per active transaction. Only a synthetic loopback configuration is
+accepted. The adapter does not assume continuity across reconnects; missing
+evidence after an ambiguous commit requires review. This is not a Pages
+component, Edge deployment or verified Supavisor integration. See the
+[operational report](oracle/PHASE_8_RUNTIME_OPERATIONAL_READINESS.md).
+
+## ORACLE Phase 9: deployment decision (local validation)
+
+Prefer one bounded private Node job with at most two direct libpq connections,
+drained at the end of each run. This is a deployment proposal, not an enabled
+job. Application FIFO admission and separate direct backends were tested;
+external transaction pooling was not. See the [decision and retention model](oracle/PHASE_9_POOLER_DEPLOYMENT_ARCHITECTURE.md).
+
+## ORACLE Phase 10: durable bounded processing (local only)
+
+The [batch coordinator](../server/oracle/batch.ts) stores an ordered frozen
+manifest, a fenced lease, a contiguous cursor and the lifetime attempt
+budget for the current position. Only one batch runs at a time. The existing
+executor writes its success checkpoint in the same transaction as the head,
+receipt and events. Uncertain work requires evidence, not blind replay.
+See [Phase 10](oracle/PHASE_10_RESILIENT_PROCESSING_RECOVERY.md).
+
+## ORACLE Phase 11: private run catalog (local only)
+
+The [run coordinator](../server/oracle/run.ts) reserves a complete ordered
+digest plan, then materializes bounded Phase 10 manifests. Each batch change
+fences and updates its owning run in PostgreSQL, including reservations,
+checkpoints and review. Execution is serial, explicit and synthetic only.
+[Phase 11](oracle/PHASE_11_MULTI_BATCH_ORCHESTRATION.md) describes discovery,
+limits and recovery. No provider, browser or scheduling entry point was added.
+
+## ORACLE Phase 12: local operational safety
+
+[Lifecycle 0024](../supabase/migrations/202612240024_oracle_lifecycle.sql)
+separates stable inspection from explicit, authenticated PostgreSQL decisions.
+The ordinary writer cannot clear review. Global manifest/copy admission is
+durable. Verified copies of complete runs and quarantined reconstructions
+never delete or replace the live evidence. No background job or public RPC.
+See the [policy](oracle/PHASE_12_OPERATIONAL_SAFETY_DATA_LIFECYCLE.md) and
+[local runbook](oracle/ORACLE_OPERATIONS_RUNBOOK.md).
+
+## ORACLE Phase 13: isolated environment validation
+
+The [read-only preflight](../server/oracle/preflight.ts) checks the local
+PostgreSQL 17 schema and privileges against the reviewed Phase 12 contract.
+The direct TLS runtime now checks the pinned database incarnation and
+effective login on each transaction, not only at connection time. A change
+requires independent continuity review, not automatic pin rotation. The
+local admission queue and simulated backend handoff are not an external
+transaction pooler. [Evidence and limits](oracle/PHASE_13_DEPLOYMENT_ENVIRONMENT_VALIDATION.md).
+
+## ORACLE release delivery (local acceptance)
+
+The owner opts into one exact platform per saved record. A signed vault-push
+tick reads only leased targets. The existing monitor supplies the transition;
+one service-only RPC fences the lease, locks the IGDB stream, updates only the
+verified release record and commits receipts, events and existing Push queue
+entries together. Dispatch rechecks watch generation, membership, latest fact
+and device validity. No general historical replay or browser writer is exposed.
+See [acceptance boundaries](oracle/ORACLE_FINAL_ACCEPTANCE.md).

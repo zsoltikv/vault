@@ -16,6 +16,7 @@ interface Rule {
   max?: number;
   values?: unknown[];
   items?: Rule;
+  properties?: Record<string, Rule>;
 }
 
 const keys = {
@@ -55,12 +56,12 @@ type BucketCounts = {
 function shape(value: unknown, rule: Rule, location: string): void {
   if (value === null && rule.nullable) return;
   if (
-    !rule.type &&
+    (!rule.type || rule.type === "object") &&
     value !== null &&
     typeof value === "object" &&
     !Array.isArray(value)
   ) {
-    const expected = Object.entries(rule);
+    const expected = Object.entries(rule.properties ?? rule);
     if (
       expected.length === Object.keys(value).length &&
       expected.every(([key]) => Object.hasOwn(value, key))
@@ -125,30 +126,81 @@ function timestampMicros(value: string) {
   );
 }
 
+const releaseId = { type: "number", min: 1, max: Number.MAX_SAFE_INTEGER };
+const releaseRule: Rule = {
+  type: "object",
+  nullable: true,
+  properties: {
+    sourceId: releaseId,
+    platformId: { ...releaseId, nullable: true },
+    regionId: { ...releaseId, nullable: true },
+    precision: {
+      type: "enum",
+      values: ["year", "quarter", "month", "day", "tbd"],
+    },
+    value: { type: "string", max: 10, nullable: true },
+  },
+};
+
+function validateRelease(metadata: Row) {
+  if (metadata.release === null) return;
+  const { precision, value } = metadata.release as Row;
+  if (precision === "tbd" && value === null && metadata.releasedAt === null)
+    return;
+  if (typeof value === "string" && !value.startsWith("0000")) {
+    if (precision === "day" && value === metadata.releasedAt) return;
+    if (
+      metadata.releasedAt === null &&
+      ((precision === "year" && /^[0-9]{4}$/.test(value)) ||
+        (precision === "quarter" && /^[0-9]{4}-Q[1-4]$/.test(value)) ||
+        (precision === "month" && /^[0-9]{4}-(0[1-9]|1[0-2])$/.test(value)))
+    )
+      return;
+  }
+  throw new Error("Invalid IGDB release precision.");
+}
+
 export function validateBackup(input: unknown): BackupDocument {
-  const v2 =
-    input !== null &&
-    typeof input === "object" &&
-    "version" in input &&
-    input.version === 2;
-  const contract = v2
-    ? {
-        ...schema,
-        version: { type: "enum", values: [2] },
-        console_platforms: {
-          type: "array",
-          max: 20000,
-          items: {
-            entry_id: schema.entries.items.id,
-            platform: { type: "enum", values: consoles.map(({ id }) => id) },
-            status: { type: "enum", values: gameStatuses },
+  const version =
+    input !== null && typeof input === "object" && "version" in input
+      ? input.version
+      : undefined;
+  const contract =
+    version === 2 || version === 3
+      ? {
+          ...schema,
+          version: { type: "enum", values: [version] },
+          console_platforms: {
+            type: "array",
+            max: 20000,
+            items: {
+              entry_id: schema.entries.items.id,
+              platform: { type: "enum", values: consoles.map(({ id }) => id) },
+              status: { type: "enum", values: gameStatuses },
+            },
           },
-        },
-      }
-    : schema;
-  shape(input, contract as unknown as Rule, "backup");
+        }
+      : schema;
+  const v3Contract = {
+    ...contract,
+    igdb: {
+      ...schema.igdb,
+      items: {
+        ...schema.igdb.items,
+        metadata: { ...schema.igdb.items.metadata, release: releaseRule },
+      },
+    },
+  };
+  shape(
+    input,
+    (version === 3 ? v3Contract : contract) as unknown as Rule,
+    "backup",
+  );
   const document = input as BackupDocument;
   const rows = document as Record<BackupBucket, Row[]>;
+  if (version === 3) {
+    for (const { metadata } of rows.igdb) validateRelease(metadata as Row);
+  }
   for (const bucket of Object.keys(keys) as BackupBucket[]) {
     const records = rows[bucket] ?? [];
     const identities = new Set(

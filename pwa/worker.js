@@ -104,6 +104,22 @@ self.addEventListener("message", (event) => {
   if (event.data === "vault-push-capability") event.ports[0]?.postMessage(1);
 });
 
+function releaseTarget(value) {
+  return (
+    typeof value === "string" &&
+    /^(steam\/[1-9]\d{0,9}|game\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$/.test(
+      value,
+    )
+  );
+}
+function releaseDay(value) {
+  return (
+    typeof value === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    Number.isFinite(Date.parse(value)) &&
+    new Date(value).toISOString().slice(0, 10) === value
+  );
+}
 self.addEventListener("push", (event) => {
   let payload;
   try {
@@ -112,11 +128,39 @@ self.addEventListener("push", (event) => {
     return;
   }
   if (
-    payload?.type !== "vault-test" ||
+    (payload?.type !== "vault-test" && payload?.type !== "vault-release") ||
     typeof payload.id !== "string" ||
     !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(payload.id)
   )
     return;
+  if (payload.type === "vault-release") {
+    const { target, title, before, after, kind } = payload;
+    if (
+      !releaseTarget(target) ||
+      typeof title !== "string" ||
+      !title.trim() ||
+      title.length > 200 ||
+      !releaseDay(before) ||
+      !releaseDay(after) ||
+      before === after ||
+      kind !== (after > before ? "delayed" : "advanced")
+    )
+      return;
+    event.waitUntil(
+      self.registration.showNotification(title, {
+        body:
+          (kind === "delayed" ? "Release delayed" : "Release moved earlier") +
+          ": " +
+          before +
+          " → " +
+          after,
+        icon: new URL("icon-192.png", scope).href,
+        tag: "vault-release:" + payload.id,
+        data: target,
+      }),
+    );
+    return;
+  }
   event.waitUntil(
     self.registration.showNotification("VAULT", {
       body: "Test notification from VAULT.",
@@ -128,11 +172,15 @@ self.addEventListener("push", (event) => {
 });
 
 self.addEventListener("notificationclick", (event) => {
-  if (event.notification.data !== "vault-test") return;
+  const route = event.notification.data;
+  if (route !== "vault-test" && !releaseTarget(route)) return;
   event.notification.close();
   event.waitUntil(
     (async () => {
-      const target = new URL("#settings", scope);
+      const target = new URL(
+        route === "vault-test" ? "#settings" : "#" + route,
+        scope,
+      );
       const windows = await self.clients.matchAll({
         type: "window",
         includeUncontrolled: true,
