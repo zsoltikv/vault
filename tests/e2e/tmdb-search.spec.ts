@@ -779,6 +779,13 @@ test("IGDB details use canonical artwork and restore the paged search without wr
     id: 713,
     title,
     releasedAt: "2001-02-03",
+    release: {
+      precision: "day" as const,
+      value: "2001-02-03",
+      sourceId: 10,
+      platformId: 6,
+      regionId: null,
+    },
     cover: "co_canonical",
     artwork: "ar_canonical",
     overview:
@@ -830,7 +837,13 @@ test("IGDB details use canonical artwork and restore the paged search without wr
       releasedAt: null,
       cover: null,
     }));
-    if (number === 2) results.push({ ...detail, cover: "co_search" });
+    if (number === 2)
+      results.push({
+        ...detail,
+        releasedAt: null,
+        release: { ...detail.release, precision: "year", value: "2001" },
+        cover: "co_search",
+      });
     return route.fulfill({
       json: { page: number, hasMore: number === 1, results },
     });
@@ -875,6 +888,7 @@ test("IGDB details use canonical artwork and restore the paged search without wr
     "datetime",
     detail.releasedAt,
   );
+  await expect(dialog.locator("time")).toHaveText("February 3, 2001");
   await expect(dialog.getByText(detail.overview)).toBeVisible();
   await expect(
     dialog.getByRole("list", { name: "Genres" }).getByRole("listitem"),

@@ -1,3 +1,4 @@
+import { gameReleaseSortKey } from "./gameRelease";
 import { compareCollectionTitles } from "./collectionTitle";
 import type { GameDetails } from "../../services/igdb";
 import type { Entry } from "../../services/database";
@@ -37,8 +38,8 @@ export function sortManualGames(
     entries.sort((a, b) => compareCollectionTitles(a.title, b.title));
   if (sort === "Release date") {
     entries.sort((a, b) =>
-      (metadata.get(b.id)?.releasedAt ?? "").localeCompare(
-        metadata.get(a.id)?.releasedAt ?? "",
+      gameReleaseSortKey(metadata.get(b.id)).localeCompare(
+        gameReleaseSortKey(metadata.get(a.id)),
       ),
     );
   }

@@ -74,6 +74,10 @@ export type Database = {
       };
     };
     Functions: {
+      release_setting: {
+        Args: { p_target: string; p_platform?: number };
+        Returns: import("./releaseWatch").Watch;
+      };
       export_vault_backup: {
         Args: Record<never, never>;
         Returns: BackupDocument;

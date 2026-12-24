@@ -7,6 +7,7 @@ const game = {
   id: 7,
   name: "Synthetic game",
   first_release_date: 86400,
+  release_dates: [],
   cover: { image_id: "co123" },
   artworks: [{ image_id: "//invalid" }, { image_id: "ar123" }],
   genres: [{ name: "Puzzle" }, { name: "Puzzle" }],
@@ -17,6 +18,14 @@ const game = {
     { external_game_source: 2, uid: "42" },
     { category: 1, uid: "99" },
   ],
+};
+const releaseRecord = {
+  id: 12,
+  game: 7,
+  date_format: { id: 91, format: "YYYY MMMM DD" },
+  date: 86400,
+  platform: 6,
+  release_region: 8,
 };
 
 function setup() {
@@ -33,9 +42,14 @@ function setup() {
     }),
   );
   const games = vi.fn<typeof fetch>(async () => Response.json([game]));
+  const releases = vi.fn<typeof fetch>(async () =>
+    Response.json([releaseRecord]),
+  );
   const fetcher = vi.fn<typeof fetch>(async (url, init) => {
     if (url === "https://id.twitch.tv/oauth2/token") return oauth();
     if (url === "https://api.igdb.com/v4/games") return games(url, init);
+    if (url === "https://api.igdb.com/v4/release_dates")
+      return releases(url, init);
     throw new Error("Unexpected endpoint");
   });
   const auth = vi.fn<typeof fetch>(async (url, init) => {
@@ -76,7 +90,7 @@ function setup() {
         headers: jwt ? { Authorization: "Bearer " + jwt } : {},
       }),
     );
-  return { run, oauth, fetcher, games, persist, advance };
+  return { run, oauth, fetcher, games, releases, persist, advance };
 }
 
 it("authorizes reads and writes before access to upstream or persistence, including cached search", async () => {
@@ -166,13 +180,23 @@ it("does not cache failed token acquisition and uses a bounded cooldown", async 
 });
 
 it("normalizes game metadata and store IDs without treating them as collection aliases", async () => {
-  const { run, games, persist } = setup();
+  const { run, games, persist, advance } = setup();
+  games.mockImplementation(async () =>
+    Response.json([{ ...game, release_dates: [12] }]),
+  );
   const result = await run();
   const normalized = await result.json();
   expect(normalized).toEqual({
     id: 7,
     title: "Synthetic game",
     releasedAt: "1970-01-02",
+    release: {
+      precision: "day",
+      value: "1970-01-02",
+      sourceId: 12,
+      platformId: 6,
+      regionId: 8,
+    },
     cover: "co123",
     overview: null,
     artwork: "ar123",
@@ -190,9 +214,82 @@ it("normalizes game metadata and store IDs without treating them as collection a
   expect(persist).not.toHaveBeenCalled();
   expect((await run("op=refresh&id=7", "owner", "POST")).status).toBe(200);
   expect(persist).toHaveBeenCalledWith(normalized, "2023-11-14T22:13:20.000Z");
+  advance(1000);
   games.mockResolvedValueOnce(Response.json([{ ...game, id: 8 }]));
   expect((await run("op=refresh&id=7", "owner", "POST")).status).toBe(502);
   expect(persist).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  ["all references missing", [12, 13], []],
+  ["some references missing", [12, 13], [releaseRecord]],
+  [
+    "an unreferenced record",
+    [12],
+    [releaseRecord, { ...releaseRecord, id: 13 }],
+  ],
+  ["a record for another game", [12], [{ ...releaseRecord, game: 8 }]],
+  [
+    "conflicting duplicates",
+    [12],
+    [releaseRecord, { ...releaseRecord, date: 172800 }],
+  ],
+  ["an invalid release date", [12], [{ ...releaseRecord, date: "invalid" }]],
+  ["an omitted relationship", undefined, []],
+  ["an invalid relationship", null, []],
+] as const)(
+  "preserves the prior verified release when there is %s",
+  async (_label, references, records) => {
+    const { run, games, releases, persist } = setup();
+    games.mockResolvedValueOnce(
+      Response.json([{ ...game, release_dates: [12] }]),
+    );
+    const refresh = () => run("op=refresh&id=7", "owner", "POST");
+    expect((await refresh()).status).toBe(200);
+    const verified = persist.mock.calls[0]?.[0];
+    expect(verified).toMatchObject({
+      release: { precision: "day", value: "1970-01-02" },
+    });
+
+    games.mockResolvedValueOnce(
+      Response.json([{ ...game, release_dates: references }]),
+    );
+    releases.mockResolvedValueOnce(Response.json(records));
+    expect((await refresh()).status).toBe(502);
+    expect(persist).toHaveBeenCalledTimes(1);
+    expect(persist.mock.calls[0]?.[0]).toEqual(verified);
+  },
+);
+
+it("accepts an explicit empty release set", async () => {
+  const { run, releases, persist } = setup();
+  expect((await run("op=refresh&id=7", "owner", "POST")).status).toBe(200);
+  expect(persist).toHaveBeenCalledWith(
+    expect.objectContaining({ release: null, releasedAt: null }),
+    expect.any(String),
+  );
+  expect(releases).not.toHaveBeenCalled();
+});
+
+it("accepts identical duplicates without losing linked release IDs", async () => {
+  const { run, games, releases, persist } = setup();
+  games.mockResolvedValueOnce(
+    Response.json([{ ...game, release_dates: [12, 13] }]),
+  );
+  releases.mockResolvedValueOnce(
+    Response.json([
+      releaseRecord,
+      releaseRecord,
+      { ...releaseRecord, id: 13, date: 172800 },
+    ]),
+  );
+  expect((await run("op=refresh&id=7", "owner", "POST")).status).toBe(200);
+  expect(persist).toHaveBeenCalledWith(
+    expect.objectContaining({
+      release: expect.objectContaining({ sourceId: 12 }),
+    }),
+    expect.any(String),
+  );
 });
 
 it("bounds request frequency, respects upstream cooldown and sanitizes timeouts", async () => {
@@ -227,4 +324,96 @@ it("paginates bounded search results and rejects oversized provider responses", 
   expect(games.mock.calls[0]?.[1]?.body).toContain("limit 21; offset 20;");
   games.mockResolvedValueOnce(new Response("x".repeat(513 * 1024)));
   expect((await run()).status).toBe(502);
+});
+
+it.each([
+  ["YYYY MMMM DD", "day", "2028-02-29", "2028-02-29"],
+  ["YYYY MMMM", "month", "2028-02", null],
+  ["YYYY Q1", "quarter", "2028-Q1", null],
+  ["YYYY", "year", "2028", null],
+  ["TBD", "tbd", null, null],
+] as const)(
+  "returns and persists %s without inferring a Steam date",
+  async (format, precision, value, releasedAt) => {
+    const { run, games, releases, persist } = setup();
+    games.mockResolvedValueOnce(
+      Response.json([{ ...game, release_dates: [12] }]),
+    );
+    releases.mockResolvedValueOnce(
+      Response.json([
+        {
+          id: 12,
+          game: 7,
+          date_format: { format },
+          y: 2028,
+          m: 2,
+          d: 29,
+          platform: 6,
+          release_region: 8,
+        },
+      ]),
+    );
+    const response = await run("op=refresh&id=7", "owner", "POST");
+    expect(response.status).toBe(200);
+    const result = await response.json();
+    expect(result).toMatchObject({
+      releasedAt,
+      release: { precision, value, sourceId: 12, platformId: 6, regionId: 8 },
+    });
+    expect(persist).toHaveBeenCalledWith(result, expect.any(String));
+    expect(releases.mock.calls[0]?.[1]?.body).toContain(
+      "date_format.format,date,y,m,d,platform,release_region",
+    );
+  },
+);
+
+it("keeps details readable on missing references but never persists that fallback", async () => {
+  const { run, games, releases, persist } = setup();
+  games.mockImplementation(async () =>
+    Response.json([{ ...game, release_dates: undefined }]),
+  );
+  const response = await run();
+  expect(response.status).toBe(200);
+  const fallback = await response.json();
+  expect(fallback).toMatchObject({
+    title: game.name,
+    releasedAt: "1970-01-02",
+  });
+  expect(fallback).not.toHaveProperty("release");
+  expect((await run("op=refresh&id=7", "owner", "POST")).status).toBe(502);
+  expect(releases).not.toHaveBeenCalled();
+  expect(persist).not.toHaveBeenCalled();
+});
+
+it("keeps a release lookup cooldown even when the detail read falls back", async () => {
+  const { run, games, releases, persist, advance } = setup();
+  games.mockImplementation(async () =>
+    Response.json([{ ...game, release_dates: [12] }]),
+  );
+  releases.mockResolvedValueOnce(
+    new Response("private", { status: 429, headers: { "Retry-After": "9" } }),
+  );
+  const detail = await run();
+  expect(detail.status).toBe(200);
+  expect(await detail.json()).not.toHaveProperty("release");
+  const refresh = () => run("op=refresh&id=7", "owner", "POST");
+  const blocked = await refresh();
+  expect(blocked.status).toBe(429);
+  expect(blocked.headers.get("Retry-After")).toBe("9");
+  expect(games).toHaveBeenCalledTimes(1);
+  expect(persist).not.toHaveBeenCalled();
+  advance(9000);
+  expect((await refresh()).status).toBe(200);
+  expect(persist).toHaveBeenCalledTimes(1);
+});
+
+it("does not fan out search results into release lookups", async () => {
+  const { run, games, releases, persist } = setup();
+  games.mockResolvedValueOnce(
+    Response.json([{ ...game, release_dates: [12] }]),
+  );
+  const result = await run("op=search&query=Example");
+  expect((await result.json()).results[0]).not.toHaveProperty("release");
+  expect(releases).not.toHaveBeenCalled();
+  expect(persist).not.toHaveBeenCalled();
 });

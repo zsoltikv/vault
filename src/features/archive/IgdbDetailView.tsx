@@ -1,9 +1,11 @@
+import { ReleaseWatch } from "../notifications/ReleaseWatch";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import { type GameEntry } from "../../services/collection";
 import { noConsole, personalPlatforms } from "../../services/consoleArchive";
 import { ConsolePlatformFields } from "./ConsolePlatformFields";
 import { addGame, type GameDetails } from "../../services/igdb";
+import { formatGameRelease } from "./gameRelease";
 import { DetailArtwork } from "./DetailArtwork";
 import {
   gameMutationError,
@@ -48,14 +50,18 @@ export function GameArtwork({
       </p>
       {details && (
         <dl className="game-catalog-facts">
-          {details.releasedAt && (
-            <div>
-              <dt>Released</dt>
-              <dd>
-                <time dateTime={details.releasedAt}>{details.releasedAt}</time>
-              </dd>
-            </div>
-          )}
+          <div>
+            <dt>IGDB catalog date</dt>
+            <dd>
+              {details.release?.precision === "day" ? (
+                <time dateTime={details.release.value}>
+                  {formatGameRelease(details)}
+                </time>
+              ) : (
+                formatGameRelease(details)
+              )}
+            </dd>
+          </div>
           {!!details.genres.length && (
             <div>
               <dt>Genres</dt>
@@ -112,6 +118,7 @@ export function SavedGameDetail({
         initialTitle={entry.title}
         openingArtwork={openingArtwork}
       >
+        <ReleaseWatch key={entry.id} target={"game/" + entry.id} />
         <MediaArchiveActions
           entry={entry}
           onRefreshArchive={onRefreshArchive}

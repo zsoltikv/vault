@@ -1930,3 +1930,36 @@
   object-fit: scale-down;
   object-position: center;
 }
+
+.release-watch {
+  margin-block: 1rem;
+  padding-block: 0.7rem;
+  border-block: 1px solid color-mix(in srgb, var(--silver) 25%, transparent);
+  color: var(--silver);
+  font-size: 0.875rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.release-watch summary,
+.release-watch select {
+  min-height: 44px;
+}
+.release-watch summary {
+  cursor: pointer;
+  color: var(--ivory);
+  padding-block: 0.45rem;
+}
+.release-watch label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-block: 0.6rem;
+}
+.release-watch select {
+  color: var(--ivory);
+  background: var(--plate);
+  padding: 0.55rem;
+  border: 1px solid var(--silver);
+  max-width: 100%;
+}

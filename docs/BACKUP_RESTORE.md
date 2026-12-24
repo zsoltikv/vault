@@ -1,4 +1,4 @@
-# Archive backup and restore — formats 1 and 2
+# Archive backup and restore — formats 1, 2 and 3
 
 Use **Settings → Backup & Restore → Export backup → Download JSON**. The second action keeps the download under a browser/user gesture, including in Safari. The UTF-8 file is named `vault-backup-<UTC timestamp>.json`. Keep it private: it is **not encrypted or signed**, and a valid format does not certify its origin. Only restore a file you trust. VAULT does not store a downloaded copy, upload it to another provider, or place its contents in URLs or service worker caches.
 
@@ -21,7 +21,7 @@ Export takes one database snapshot with deterministic ordering and is independen
 
 ## Restore policy
 
-Both versions support Ignored in `steam_statuses`. It can fill an unassigned active Steam AppID but never overwrites an existing assigned status. Older valid backups remain supported; a frontend or database from before this change cannot validate backups containing Ignored.
+All three versions support Ignored in `steam_statuses`. It can fill an unassigned active Steam AppID but never overwrites an existing assigned status. Older valid backups remain supported; a frontend or database from before this change cannot validate backups containing Ignored.
 
 1. Open a file. The preview validates the document and shows additions, identical records, differing values kept, Steam status updates and blocking conflicts; preview does not write archive records. Cancel discards the preview.
 2. Missing or inactive Steam AppIDs block the **entire** restore. Synchronize those apps in the intended account before retrying. A legacy Steam ownership link has the same prerequisite. An external alias/ownership key claimed by a different entry, or a colliding UUID with no canonical match, blocks the entire restore. Resolve identity conflicts before trying again; no automatic reassignment.
@@ -36,9 +36,32 @@ Rehearse the forward-only migration and JSON round trip in an isolated initializ
 
 ## Console platform records (format 2)
 
-An archive with personal console assignments exports version 2. Its envelope is identical to version 1 plus a required `console_platforms` array of `{ "entry_id": "<manual game UUID>", "platform": "xbox" | "playstation", "status": "Wishlist" | "Playing" | "Completed" }` records (maximum 20,000; one record per entry/platform). Archives without assignments still export version 1, which remains accepted and never infers platforms from title, metadata or legacy status.
+When no exported IGDB record has a release field, an archive with personal console assignments exports version 2. Its envelope is identical to version 1 plus a required `console_platforms` array of `{ "entry_id": "<manual game UUID>", "platform": "xbox" | "playstation", "status": "Wishlist" | "Playing" | "Completed" }` records (maximum 20,000; one record per entry/platform). Without either extension, archives still export version 1, which remains accepted and never infers platforms from title, metadata or legacy status.
 
 Preview remaps platform references through the canonical title mapping and reports additions, matches and conflicts kept. Apply adds only missing slots, preserves existing conflicting statuses, treats absence as no change, and includes platform writes in the same revision and lock scope as the existing archive restore. Empty slots are not exported. The title-wide legacy status remains in the original entries bucket.
+
+## IGDB catalog precision (format 3, local integration)
+
+[Migration 0018](../supabase/migrations/202612230018_igdb_release_backup_v3.sql)
+selects version 3 when at least one IGDB record in the archive projection has
+a `release` key, including JSON null. This does not export the entire Steam
+catalog cache. V3 retains the v2 envelope with a required, possibly empty
+`console_platforms` array. Every IGDB metadata object must include
+`release`. Legacy rows in a mixed export use null and can keep their old
+`releasedAt` value, which is not evidence of day precision.
+
+A non-null release contains exactly `precision`, `value`, `sourceId`,
+`platformId` and `regionId`. IDs are positive safe integers; platform and
+region may be null. Day values must be valid YYYY-MM-DD dates equal to
+`releasedAt`. Month (YYYY-MM), quarter (YYYY-Q1 through YYYY-Q4), year
+(YYYY) and TBD (null) require null `releasedAt`. The client and SQL validate
+these relationships before restore. Existing destination metadata wins.
+No import refreshes provider data or changes native Steam telemetry.
+
+The earlier staging-only 0015 is not a production migration. Before any
+separately approved rollout, reconcile the actual migration histories and
+ensure v3 readers are available before the first v3 export or structured
+write. Old clients cannot consume format 3. See the [Phase 3 report](oracle/PHASE_3_BACKEND_BACKUP_V3.md).
 
 ## Console archive rollout
 
@@ -61,3 +84,99 @@ Perform only after owner approval and green CI, before merging the verified revi
 4. Repeat the read-only baselines. All existing manual statuses and console assignments must match; account separately for any normal concurrent Steam sync observations or membership changes. Confirm `steam_library_status_check` includes Ignored and legacy Backlog. The migration does not write archive rows, and the deployed frontend remains compatible before anyone assigns Ignored. No scheduler, Auth or Edge deployment is needed.
 5. Release the verified revision through the existing [GitHub Pages workflow](../.github/workflows/pages.yml). Verify loading and export on desktop and iPhone. With the owner's agreement, save Ignored on an intended entry and verify reload, filter, hide and an export containing that AppID/status. Use a disposable destination for restore tests, not production.
 6. If reverting the frontend, leave the broader database constraint in place. The old frontend cannot manage Ignored correctly or validate backups containing it; use the updated frontend for those records and backups. Do not narrow the database constraint or reset saved statuses as a rollback.
+
+## ORACLE Phase 4 boundary (local)
+
+The synthetic release history is not persisted or included in formats 1–3.
+Imports do not create observations, rebuild history, or trigger notifications.
+Neither a legacy date nor the selected v3 catalog release is a complete
+baseline. A future durable monitor needs a separate recovery decision before
+activation; archive restore alone cannot reconstruct its event identities.
+
+## ORACLE Phase 5 recovery boundary (local only)
+
+Archive formats 1–3 still exclude operational state. Import does not seed,
+rewind or erase monitoring. Treat the entire private vault_oracle schema
+as one recovery unit, not two independent table exports. Recover a trusted
+consistent snapshot into an isolated empty database with matching roles,
+validate ownership, ACLs, RLS, constraints and both tables against the
+snapshot, then verify replay and a subsequent observation before any
+separately approved use. Never reconstruct history from a catalog date or
+combine baselines and events from different restore points. The
+[local recovery rehearsal](oracle/PHASE_5_DURABLE_MONITORING.md) is not
+a hosted recovery procedure or a substitute for infrastructure backups.
+
+## ORACLE Phase 6 role prerequisite (local only)
+
+Migration 0020 introduces the cluster-level NOLOGIN role vault_oracle_writer.
+A schema-only or schema-scoped dump is not a role backup. For an isolated
+rehearsal, the matching restricted role must exist before restoring policies
+and grants. Verify its attributes, membership, RLS scope and denial tests;
+never recreate it as a login, owner or service role. The native test restores
+to another database in the same disposable cluster. A new cluster and hosted
+recovery remain unverified. Archive v1–v3 is unchanged. An older restore
+point invalidates in-flight commit checks: suspend processing and reconcile
+before reuse, never infer a failed commit from an older restored head.
+
+## ORACLE Phase 7: private recovery boundary
+
+User backups v1–v3 exclude monitoring receipts as well as heads and events.
+Restore all three together from one private schema snapshot, never by
+importing a collection. Stop writers and pre-provision the verified NOLOGIN
+role from 0020 in a new cluster before restoring policies and ACLs. Do not
+replay 0020 against an existing role. Verify permissions, schema and ordered
+data before resuming. Missing evidence after a rewind is not proof of abort.
+See the [local rehearsal](oracle/PHASE_7_CONNECTION_RECOVERY.md).
+
+## ORACLE Phase 8: primary switch
+
+Fence the previous writer, discard old connections and check the new
+primary, role and TLS before reconciling frozen observations. An absent
+post-snapshot receipt cannot prove that the old primary aborted. Do not
+automatically replay unknown outcomes. See the [runbook](oracle/PHASE_8_RUNTIME_OPERATIONAL_READINESS.md#üzemeltetési-runbook).
+
+## ORACLE Phase 10: include the batch ledger in private recovery
+
+From migration 0022, the private snapshot must contain **four** tables:
+baselines, events, receipts and batches. User backups v1–v3 still exclude
+all four. Fence old workers, verify the restored schema, policies, cursor,
+manifest and receipt evidence before resuming. An expired lease says nothing
+about commits on the former primary after the snapshot. Do not clear review
+or restart a restored batch on that basis. See the [recovery procedure](oracle/PHASE_10_RESILIENT_PROCESSING_RECOVERY.md).
+
+### ORACLE Phase 11
+
+Include runs, run_slots and run_history with all four preceding ORACLE
+tables in **one consistent private schema backup**, including sequence,
+constraints, triggers, view, policies and grants. They are never archive
+backup payloads. After restoration fence the former writer and reconcile
+post-snapshot work independently. Discovery and elapsed leases are not
+evidence of rollback. Do not execute, re-link or approve uncertain work.
+See [run recovery](oracle/PHASE_11_MULTI_BATCH_ORCHESTRATION.md).
+
+### ORACLE Phase 12
+
+The private snapshot now includes all twelve tables, including capacity,
+operator_log, archive_catalog, archive_parts and restored_parts. Provision
+the separate NOLOGIN operator role for schema restoration. Restore the
+sequence positions and verify grants, policies, triggers, counts, budgets
+and independent archive fingerprints. A package-only restore goes to
+quarantine, not the live run ledger. No retention operation deletes the
+source. User backup formats v1–v3 remain separate. See the
+[operations runbook](oracle/ORACLE_OPERATIONS_RUNBOOK.md).
+
+### ORACLE Phase 13
+
+Keep a trusted, quiescent source checkpoint independent of the restore
+target. A logical dump does not restore cluster logins, role memberships or
+the former server incarnation. Recreate only the reviewed role boundaries,
+fence the old writer and compare all twelve private tables, including the
+operator log, budgets and capacity. Validate archive roots independently.
+Even a structurally valid but older copy is not safe for automatic resume.
+See the [environment gate](oracle/ORACLE_OPERATIONS_RUNBOOK.md#7-phase-13--környezeti-kapu-és-leállás).
+
+Release preferences and delivery evidence are private operational data, not
+part of the portable collection export. Preserve release_watch, release_clock,
+release_log and Push tables consistently with ORACLE observations and VAULT
+identities in a protected database backup. Disable dispatch during recovery;
+never replay restored pending sends. See the [runbook](oracle/ORACLE_OPERATIONS_RUNBOOK.md).

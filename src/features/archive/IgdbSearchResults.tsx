@@ -5,6 +5,7 @@ import {
   type GameSummary,
 } from "../../services/igdb";
 import { gameSearchError, rankGamePage } from "./igdbCatalog";
+import { gameReleaseYear } from "./gameRelease";
 import { PosterFrame } from "./PosterFrame";
 
 type Outcome =
@@ -90,7 +91,7 @@ export function IgdbSearchResults({
               <button
                 type="button"
                 className="tmdb-card-trigger"
-                aria-label={`${game.title} · ${game.releasedAt?.slice(0, 4) ?? "Year unknown"}`}
+                aria-label={`${game.title} · ${gameReleaseYear(game) ?? "Year unknown"}`}
                 onClick={(event) => onOpen(game, event.currentTarget)}
               >
                 <div className="tmdb-card-poster">
@@ -102,7 +103,7 @@ export function IgdbSearchResults({
                 </div>
                 <div className="tmdb-card-info">
                   <span className="tmdb-card-kind">
-                    {game.releasedAt?.slice(0, 4) ?? "Year unknown"}
+                    {gameReleaseYear(game) ?? "Year unknown"}
                   </span>
                   <strong>{game.title}</strong>
                 </div>

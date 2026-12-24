@@ -3,10 +3,16 @@ export interface ExternalGame {
   uid: string;
 }
 
+export type GameRelease = (
+  | { precision: "year" | "quarter" | "month" | "day"; value: string }
+  | { precision: "tbd"; value: null }
+) & { sourceId: number; platformId: number | null; regionId: number | null };
+
 export interface GameSummary {
   id: number;
   title: string;
   releasedAt: string | null;
+  release?: GameRelease | null;
   cover: string | null;
 }
 

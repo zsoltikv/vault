@@ -1,4 +1,4 @@
-project_id = "vault"
+project_id = "vault-oracle-integration"
 
 [functions.tmdb]
 verify_jwt = false

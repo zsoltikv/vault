@@ -1,3 +1,4 @@
+import { gameReleaseYear } from "./gameRelease";
 import { ConsolePlatformMark } from "./ConsolePlatformMark";
 import { MemoryCore } from "../memory-core/MemoryCore";
 import { useEffect, useState } from "react";
@@ -98,7 +99,10 @@ export function Dashboard({
     const record = records.get(entry.id);
     const game = gamesByEntry.get(entry.id);
     const path = game?.cover ?? record?.poster_path ?? null;
-    const year = (game?.releasedAt ?? record?.release_date)?.slice(0, 4);
+    const year =
+      entry.kind === "game"
+        ? gameReleaseYear(game)
+        : record?.release_date?.slice(0, 4);
     const memberships = personalPlatforms(entry).filter(
       (record) => record.status === status,
     );

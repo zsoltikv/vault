@@ -634,3 +634,154 @@ the Chromium context-loss case is intentionally skipped on WebKit. The
 gallery transition test now lets fonts and the emulated resize settle before
 opening the dialog; its existing assertions passed three times per profile.
 CI, physical-device and live provider checks were not run.
+
+## ORACLE Phase 2 — V2 catalog date reader (local, 2026-12-23)
+
+Ported the accepted M1 release type and display helpers into V2. The search
+results, overview, shelf, release sorting and shared manual/Steam details read
+the optional structured value. An IGDB catalog date is not a Steam store
+launch date. Existing records show at most the legacy year. The current
+backend does not populate the new field; no provider, persistence, backup,
+worker, subscription or scheduling behavior changed.
+
+Local verification: 81 focused and 193 full Vitest cases passed, as did
+strict typecheck, lint, production build and diff checks. Full Playwright:
+111 passed, one intentional desktop-only WebKit skip. The strengthened
+mixed-precision sorting and decoded-artwork check then passed on both
+desktop Chromium and iPhone-profile WebKit. Inspected both detail renders.
+Steam and Web Push regressions used fixtures, not live providers or devices.
+The full format check already flagged the untracked Phase 1 audit before
+implementation; it was left unchanged. No CI, hosted changes or release.
+
+## ORACLE Phase 3 — M1 backend and Backup v3 (local, 2026-12-23)
+
+Reused the reviewed M1 IGDB release reader, normalizer and v3 contract.
+GET detail fallback is read-only. Explicit refresh fails closed on incomplete
+evidence. The new forward migration 0018 passed in-memory PostgreSQL checks
+from a clean chain, a seeded pre-v3 schema and the historical staging 0015
+schema. A deliberately modified definition was rejected and rolled back.
+
+Local results: 147 focused and 259 full Vitest cases passed. Strict typecheck,
+lint and production build passed. Full Playwright: 111 passed, one intentional
+WebKit skip. Provider calls were simulated. No live service change, release
+monitor, scheduled task or push delivery. See the [Phase 3 report](oracle/PHASE_3_BACKEND_BACKUP_V3.md)
+for compatibility, test boundaries and remaining rollout risks.
+
+## ORACLE Phase 4 — local monitoring foundation (2026-12-23)
+
+Added a pure full-set IGDB transition with a silent baseline, contextual
+calendar changes and replay-safe history. This implements the documented
+monitoring goal, not a port of an existing M2 event schema. Only synthetic
+tests call it. No durable writer, migration, scheduler, delivery, Steam
+change or deployment. Native multi-connection PostgreSQL remains unverified.
+
+Local verification: 185 focused and 297 full Vitest cases passed. Strict
+typecheck, ESLint, production build and scoped formatting passed. Chromium:
+56 passed. iPhone-profile WebKit: 55 passed, one intentional Chromium-only
+skip. The unchanged Phase 1 audit remains the only repository formatting
+exception. See the [Phase 4 report](oracle/PHASE_4_RELEASE_MONITORING.md).
+
+## ORACLE Phase 5 — durable monitoring state (local, 2026-12-23)
+
+Migration 0019 adds a private baseline and ordered change log. The pinned
+transaction adapter serializes each game, invokes the unchanged Phase 4
+transition and commits both writes together. No runtime grants, provider
+requests, scheduling, delivery or hosted changes. Archive v1–v3 remains
+independent. See the [Phase 5 report](oracle/PHASE_5_DURABLE_MONITORING.md)
+for recovery, concurrency evidence and the remaining integration boundaries.
+
+Local results: 209 focused and 314 full Vitest cases passed. All 11 native
+PostgreSQL 17.12 checks passed, plus the two-connection Backup/Steam
+isolation check. Chromium 56 passed; iPhone-profile WebKit 55 passed,
+one intentional Chromium-only skip. Strict TypeScript, lint, production
+build, scoped formatting and diff checks passed. The pre-existing Phase 1
+audit remains the sole repository formatting exception.
+
+## ORACLE Phase 6 — secure local execution (2026-12-23)
+
+Migration 0020 adds a restricted NOLOGIN writer with no members. Synthetic
+observations use the existing normalizer, comparator and transactional
+store. An uncertain commit triggers a serialized state check, never a blind
+write. No public endpoint, runtime identity grant, live provider, schedule,
+delivery or hosted change. [Phase 6 report](oracle/PHASE_6_SECURE_EXECUTION.md)
+separates local measurements, capacity scenarios and retention proposals.
+
+Local verification: 43 new, 252 focused and 357 full Vitest cases passed.
+Native PostgreSQL 17.12: 17 passed plus the separate Backup/Steam isolation
+check. Chromium 56 passed; iPhone-profile WebKit 55 passed and one intentional
+skip. Strict typecheck, lint, build and scoped formatting passed. The original
+Phase 1 audit remains the only repository formatting exception.
+
+## ORACLE Phase 7 — connection lifecycle and recovery (local, 2026-12-23)
+
+An intermediate silent revision was indistinguishable from a different one
+using only the latest head and events. Migration 0021 adds transactionally
+scoped evidence without changing earlier migrations or archive formats.
+The local TCP lab tested disconnects, timeouts, restart, commit ambiguity,
+concurrency and a separate-cluster restore of 50,000 synthetic games.
+No external pooler, live provider, delivery, scheduler or hosted operation.
+See the [Phase 7 report](oracle/PHASE_7_CONNECTION_RECOVERY.md).
+
+## ORACLE Phase 8 — runtime and operations (local, 2026-12-23)
+
+Validated a private Node 22 / native libpq path with verified TLS, limited
+login, bounded leases, transaction faults, rotation and a simulated switch
+to an older restored primary. The external transaction pooler and actual
+server placement remain unverified. No new migration, activation, scheduler,
+provider call or deployment. [Measurements and runbook](oracle/PHASE_8_RUNTIME_OPERATIONAL_READINESS.md).
+
+## ORACLE Phase 9 — pool and deployment validation (local, 2026-12-23)
+
+Verified queue overflow, FIFO handoff, shutdown and cold replay against
+direct PostgreSQL. Rebuilt the native worker independently on the same host
+and separated table and index costs for the 50,000-game retention model.
+No pooler installation, deployment, scheduler, retention change or migration.
+See the [Phase 9 decision record](oracle/PHASE_9_POOLER_DEPLOYMENT_ARCHITECTURE.md).
+
+## ORACLE Phase 10 — resilient processing and recovery (local, 2026-12-23)
+
+Migration 0022 adds a private batch ledger. Actual child-process termination
+after 1 and 50 commits preserved the prefix of 100 observations; termination
+inside an uncommitted item required review. Verified bounded retries, lease
+fencing, replay and restore isolation. Vitest 391 passed, native runtime
+22 passed, Playwright 111 passed with one intentional skip. No activation,
+external provider, scheduler or deployment. [Phase 10 report](oracle/PHASE_10_RESILIENT_PROCESSING_RECOVERY.md).
+
+## ORACLE Phase 11 — multi-batch orchestration (local, 2026-12-24)
+
+Migration 0023 adds durable plans, run counters and a transition log.
+Seven real process-death scenarios passed. The final isolated synthetic
+measurement completed 50,000 observations across 500 batches in 1074.64 s,
+with 50,000 receipts, 25,000 events and no retries or reviews. Vitest 404,
+native runtime 31, store 17, recovery 10, receipt capacity 1 and Playwright
+111 passed with one intentional desktop-only skip on WebKit. No live
+activation. [Phase 11 evidence and limitations](oracle/PHASE_11_MULTI_BATCH_ORCHESTRATION.md).
+
+## ORACLE Phase 12 — operational safety and lifecycle (local, 2026-12-24)
+
+Migration 0024 adds copy-only retention, verified quarantine restore,
+persisted capacity controls and an audited operator gate. Local lifecycle
+tests passed 19/19 including eight real SIGKILL cases. A 50,000-observation
+Phase 11 database was upgraded and a 2,004-part package verified in an
+empty target. No automatic cleanup or live activation.
+[Measurements](oracle/PHASE_12_OPERATIONAL_SAFETY_DATA_LIFECYCLE.md) ·
+[Operator runbook](oracle/ORACLE_OPERATIONS_RUNBOOK.md).
+
+[ORACLE Phase 13](oracle/PHASE_13_DEPLOYMENT_ENVIRONMENT_VALIDATION.md):
+partial acceptance. Direct local PostgreSQL passed the 50,000-item run.
+Real transaction pooling remains unverified and blocked. Phase 14 requires
+separate approval.
+
+[ORACLE Phase 14](oracle/PHASE_14_CONTROLLED_PROVIDER_PILOT.md):
+live IGDB pilot passed for three games in disposable local PostgreSQL.
+Six observations, replay and readback verified; zero events. Partial
+acceptance: a positive change event was demonstrated offline only.
+
+[ORACLE final acceptance](oracle/ORACLE_FINAL_ACCEPTANCE.md): partially ready.
+An isolated PostgreSQL test verified one exact date delay and safe replay.
+Steam edition/date attribution and end-to-end release Push remain unverified;
+automatic release notifications are not enabled.
+
+[ORACLE delivery integration](oracle/ORACLE_FINAL_ACCEPTANCE.md): local opt-in,
+verified day changes, transactional device fan-out, signed bounded sweeps and
+PWA deep links tested offline. No live dispatch or scheduling enabled.

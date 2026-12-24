@@ -146,6 +146,21 @@ function fixture(seeded: { addedAt: string; details: GameDetails }[] = []) {
         });
       }
       if (pathname.endsWith("/user")) return route.fulfill({ json: user });
+      if (pathname.endsWith("/release_setting")) {
+        const { p_target, p_platform } = request.postDataJSON();
+        const steam = p_target.startsWith("steam/");
+        return route.fulfill({
+          json: {
+            choices: steam ? [6] : [167],
+            enabled: !!p_platform,
+            platform: p_platform ?? null,
+            reason: p_platform ? "pending" : null,
+            checked: null,
+            date: null,
+            devices: 0,
+          },
+        });
+      }
       if (pathname.endsWith("/is_vault_owner"))
         return route.fulfill({ json: true });
       if (pathname.endsWith("/external_identifiers")) {
@@ -711,6 +726,98 @@ test("projects only manual games into dashboard queues and preserves keyboard de
   expect(state.catalogReads).toBe(catalogReads);
 });
 
+test("projects catalog precision across dashboard, shelf and saved details without refreshing", async ({
+  page,
+  context,
+}, info) => {
+  const source = { sourceId: 10, platformId: 6, regionId: 1 };
+  const cases = [
+    ["Day", { precision: "day", value: "2028-02-29" }, "February 29, 2028"],
+    ["Month", { precision: "month", value: "2027-05" }, "May 2027"],
+    ["Year", { precision: "year", value: "2026" }, "2026"],
+    ["TBD", { precision: "tbd", value: null }, "TBA"],
+    ["Missing", null, "TBA"],
+  ] as const;
+  const { connect, state } = fixture([
+    ...cases.map(([title, date], index) => ({
+      addedAt: "2026-01-01T00:00:00Z",
+      details: {
+        ...game,
+        id: 720 + index,
+        title,
+        release: date && { ...source, ...date },
+        releasedAt: date?.precision === "day" ? date.value : null,
+      },
+    })),
+    {
+      addedAt: "2026-01-02T00:00:00Z",
+      details: {
+        ...game,
+        id: 730,
+        title: "Legacy",
+        releasedAt: "2027-12-31",
+      },
+    },
+  ]);
+  state.saved = true;
+  state.catalogOffline = true;
+  state.manual = { ...entry("manual", "Wishlist"), xbox_status: "Wishlist" };
+  state.savedDetails = {
+    ...game,
+    releasedAt: null,
+    release: { ...source, precision: "quarter", value: "2027-Q2" },
+  };
+  await connect(context);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await signIn(page);
+  await expect(gameCard(page).locator("small.editorial-year")).toHaveText(
+    "· 2027",
+  );
+  await gamesNav(page).click();
+  const shelf = page.locator("[data-collection-results]");
+  await expect(shelf.getByText("2027", { exact: true })).toHaveCount(3);
+  await page
+    .getByRole("combobox", { name: "Sort titles" })
+    .selectOption("Release date");
+  await expect(shelf.locator(".media-tile strong")).toHaveText([
+    "Day",
+    "Month",
+    game.title,
+    "Legacy",
+    "Year",
+    "TBD",
+    "Missing",
+  ]);
+  const checks = [
+    ...cases.map(([title, , label]) => [title, label] as const),
+    [game.title, "Q2 2027"],
+    ["Legacy", "2027"],
+  ] as const;
+  for (const [title, label] of checks) {
+    await shelf.getByText(title, { exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: title, exact: true });
+    const date = dialog.locator(".game-catalog-facts dd").first();
+    await expect(date).toHaveText(label);
+    if (title === "Day") {
+      await expect(date.locator("time")).toHaveAttribute(
+        "datetime",
+        "2028-02-29",
+      );
+      await expect(
+        dialog.locator(".game-artwork-image img:not([data-artwork-pending])"),
+      ).toHaveCount(2);
+      await page.screenshot({
+        path: info.outputPath("catalog-day.png"),
+        animations: "disabled",
+      });
+    } else await expect(date.locator("time")).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Close dialog" }).click();
+    await expect(dialog).toHaveCount(0);
+  }
+  expect(state.catalogReads).toBe(0);
+  expect(state.refreshes).toBe(0);
+});
+
 test("sorts Xbox / PlayStation using saved release metadata and restores recent order", async ({
   page,
   context,
@@ -870,6 +977,12 @@ test("Steam detail navigation and status are isolated by AppID", async ({
     .nth(1);
   await trigger.click();
   const dialog = page.getByRole("dialog", { name: game.title });
+  const catalog = dialog.locator(".game-catalog-facts");
+  await expect(
+    catalog.getByText("IGDB catalog date", { exact: true }),
+  ).toBeVisible();
+  await expect(catalog.locator("dd").first()).toHaveText("2001");
+  await expect(catalog.locator("time")).toHaveCount(0);
   await expect(dialog.getByText("AppID", { exact: false })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /AppID/ })).toHaveCount(0);
   const achievements = dialog.getByRole("region", { name: "Achievements" });
@@ -924,6 +1037,39 @@ test("Steam detail navigation and status are isolated by AppID", async ({
   ).toBeVisible();
   await expect(gameCard(page)).toContainText("Platform not assigned");
   await expect(gameCard(page)).not.toContainText("Backlog");
+  await page.goto(base + "#steam/11");
+  await expect(dialog).toBeVisible();
+  await dialog.getByText("Release alerts · Off").click();
+  const choice = dialog.getByLabel("Watch for date changes");
+  await expect(choice).toBeVisible();
+  const controls = dialog.locator(".record-controls");
+  await expect(controls.locator("select").first()).toHaveAccessibleName(
+    "Status for " + game.title,
+  );
+  for (const control of [
+    controls.getByLabel("Status for " + game.title),
+    controls.locator("summary"),
+    choice,
+  ]) {
+    const box = await control.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+  }
+  expect(
+    await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+  ).toBe(true);
+  await controls.screenshot({
+    path: test.info().outputPath("steam-controls.png"),
+    animations: "disabled",
+    scale: "css",
+  });
+  await choice.selectOption("6");
+  await expect(dialog.getByText(/Waiting for the first check/)).toBeVisible();
+  await expect(
+    dialog.getByText(/Enable notifications in Settings/),
+  ).toBeVisible();
+  await choice.selectOption("0");
+  await expect(dialog.getByText("Release alerts · Off")).toBeVisible();
 });
 
 test("Steam Ignored status persists and filters only the normal shelf", async ({
@@ -1663,4 +1809,36 @@ test("Collection Shelf keeps the decoded cover when only its landscape fallback 
     false,
   );
   await original.dispose();
+});
+
+test("release alert opens the exact saved game and exposes opt-in and device state", async ({
+  page,
+  context,
+}, info) => {
+  const { connect, state } = fixture();
+  const id = "10000000-0000-4000-8000-000000000009";
+  state.saved = true;
+  state.manual = {
+    ...entry("manual", "Wishlist"),
+    id,
+    playstation_status: "Wishlist",
+  };
+  await connect(context);
+  await signIn(page);
+  await expect(gamesNav(page)).toBeVisible();
+  await page.goto(base + "#game/" + id);
+  const detail = page.getByRole("dialog", { name: game.title });
+  await detail.getByText("Release alerts · Off").click();
+  const choice = detail.getByLabel("Watch for date changes");
+  await choice.selectOption("167");
+  await expect(detail.getByText(/Waiting for the first check/)).toBeVisible();
+  await expect(
+    detail.getByText(/Enable notifications in Settings/),
+  ).toBeVisible();
+  await detail.locator(".release-watch").screenshot({
+    path: info.outputPath("alerts.png"),
+    animations: "disabled",
+  });
+  await page.goBack();
+  await expect(detail).toHaveCount(0);
 });

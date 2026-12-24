@@ -2,6 +2,8 @@ import { PGlite } from "@electric-sql/pglite";
 import { readFile, readdir } from "node:fs/promises";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import schema from "../../src/services/backupSchema.json";
+import { createHandler } from "../../supabase/functions/igdb/handler";
+import { formatGameRelease } from "../../src/features/archive/gameRelease";
 import {
   readBackup,
   validateBackup,
@@ -22,6 +24,7 @@ const stamp = "2024-01-02T03:04:05.001+00:00";
 const migrationDir = "supabase/migrations";
 const consoleMigration = "202612130013_console_archive.sql";
 const ignoredMigration = "202612130014_steam_ignored_status.sql";
+const precisionMigration = "202612230018_igdb_release_backup_v3.sql";
 let backup: BackupDocument;
 
 beforeAll(async () => {
@@ -31,12 +34,12 @@ beforeAll(async () => {
     create function auth.uid() returns uuid language sql stable as $$
       select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
     insert into auth.users values ('${outsider}');`);
-  for (const migration of (await readdir(migrationDir)).sort()) {
-    if (
-      !migration.endsWith(".sql") ||
-      [consoleMigration, ignoredMigration].includes(migration)
-    )
-      continue;
+  const migrations = (await readdir(migrationDir))
+    .filter((file) => file.endsWith(".sql"))
+    .sort();
+  for (const migration of migrations.filter(
+    (file) => file < consoleMigration,
+  )) {
     await db.exec(await readFile(`${migrationDir}/${migration}`, "utf8"));
   }
   await db.exec(`
@@ -67,6 +70,12 @@ beforeAll(async () => {
   const libraryBefore = (await db.query("select * from public.steam_library"))
     .rows;
   await db.exec(await readFile(`${migrationDir}/${ignoredMigration}`, "utf8"));
+  // Rehearse the deployed ordering, including the two existing push migrations.
+  for (const migration of migrations.filter(
+    (file) => file > ignoredMigration,
+  )) {
+    await db.exec(await readFile(`${migrationDir}/${migration}`, "utf8"));
+  }
   expect((await db.query("select * from public.steam_library")).rows).toEqual(
     libraryBefore,
   );
@@ -383,13 +392,17 @@ test("remaps canonical matches, preserves edits and unrelated rows, and rejects 
   ).toEqual([{ status: "Playing" }]);
 });
 
-test.each([1, 2])(
+test.each([1, 2, 3])(
   "round trips Ignored in backup v%i without overwriting conflicting statuses",
   async (version) => {
     await seed();
     if (version === 2)
       await db.exec(`update public.collection_entries set xbox_status='Playing',
       playstation_status='Completed' where id='${game}'`);
+    if (version === 3)
+      await db.exec(
+        `update public.igdb_metadata set metadata=metadata || '{"release":null}'::jsonb`,
+      );
     const change = (status: string, subject = owner) =>
       db.transaction(async (tx) => {
         await tx.exec("set local role authenticated");
@@ -542,4 +555,428 @@ test("exports beyond default API row limits and reports alias collisions", async
   const conflict = await preview();
   expect(conflict.blocked).toBe(1);
   await expect(apply(conflict.revision)).rejects.toThrow("blockers");
+});
+
+test.each([
+  { precision: "tbd", value: null, releasedAt: null },
+  { precision: "year", value: "2027", releasedAt: null },
+  { precision: "month", value: "2027-05", releasedAt: null },
+  { precision: "quarter", value: "2027-Q2", releasedAt: null },
+  { precision: "day", value: "2027-05-15", releasedAt: "2027-05-15" },
+])(
+  "round-trips v3 $precision with console data and preserves existing metadata",
+  async ({ precision, value, releasedAt }) => {
+    await seed();
+    await db.query(
+      "update public.collection_entries set xbox_status = 'Wishlist' where id = $1",
+      [game],
+    );
+    const legacyV2 = validateBackup(await rpc("export_vault_backup()"));
+    expect(legacyV2.version).toBe(2);
+    expect(backup.version).toBe(1);
+    const release = {
+      precision,
+      value,
+      sourceId: 123,
+      platformId: 6,
+      regionId: 8,
+    };
+    await db.query(
+      "update public.igdb_metadata set metadata = metadata || jsonb_build_object('release', $1::jsonb, 'releasedAt', $2::text)",
+      [JSON.stringify(release), releasedAt],
+    );
+    const exported = validateBackup(await rpc("export_vault_backup()"));
+    expect(exported).toMatchObject({
+      version: 3,
+      console_platforms: [
+        { entry_id: game, platform: "xbox", status: "Wishlist" },
+      ],
+      igdb: [{ metadata: { releasedAt, release } }],
+    });
+
+    for (const invalidRelease of [
+      { ...release, value: "2027-12-31" },
+      { ...release, regionId: 0 },
+      { ...release, unexpected: true },
+      undefined,
+    ]) {
+      const invalid = structuredClone(exported) as {
+        igdb: { metadata: { release: unknown } }[];
+      };
+      invalid.igdb[0]!.metadata.release = invalidRelease;
+      expect(() =>
+        validateBackup(JSON.parse(JSON.stringify(invalid))),
+      ).toThrow();
+      await expect(preview(invalid)).rejects.toThrow();
+    }
+
+    await db.exec(
+      "delete from public.collection_entries; delete from public.steam_library; delete from public.steam_profile; delete from public.igdb_metadata;",
+    );
+    await steamPrerequisite();
+    const imported = await readBackup(
+      new File([JSON.stringify(exported)], "archive.json"),
+    );
+    expect(imported).toEqual(exported);
+    const plan = await preview(imported);
+    expect(plan.counts.igdb.add).toBe(1);
+    expect(plan.counts.console_platforms?.add).toBe(1);
+    await apply(plan.revision, imported);
+    expect(
+      (
+        await db.query(
+          "select app_id::text, status, total_minutes from public.steam_library",
+        )
+      ).rows,
+    ).toEqual([{ app_id: "42", status: "Completed", total_minutes: 999 }]);
+    expect(validateBackup(await rpc("export_vault_backup()"))).toEqual({
+      ...exported,
+      exported_at: expect.any(String),
+    });
+    const repeat = await preview(exported);
+    expect(repeat.counts.igdb.match).toBe(1);
+    const mixedVersion = structuredClone(exported) as {
+      igdb: { metadata: { release: unknown; releasedAt: string | null } }[];
+    };
+    mixedVersion.igdb[0]!.metadata.release = null;
+    mixedVersion.igdb[0]!.metadata.releasedAt = "2027-12-31";
+    expect(validateBackup(mixedVersion)).toEqual(mixedVersion);
+    const mixedPlan = await preview(mixedVersion);
+    expect(mixedPlan.counts.igdb.keep).toBe(1);
+    await apply(mixedPlan.revision, mixedVersion);
+    for (const legacy of [backup, legacyV2]) {
+      const plan = await preview(legacy);
+      expect(plan.blocked).toBe(0);
+      await apply(plan.revision, legacy);
+    }
+    expect((await preview(exported)).counts.igdb.match).toBe(1);
+  },
+);
+
+test("reconciles an existing v3 schema without altering Steam, push or backup data", async () => {
+  await seed();
+  await db.exec(`update public.igdb_metadata set metadata=metadata || '{
+    "release":{"sourceId":21,"platformId":null,"regionId":null,"precision":"year","value":"2029"}
+  }'::jsonb`);
+  const snapshot = async () => ({
+    archive: validateBackup(await rpc("export_vault_backup()")),
+    library: (await db.query("select * from public.steam_library")).rows,
+    push: (await db.query("select * from vault_private.push_control")).rows,
+    schedule: (await db.query("select * from vault_private.steam_schedule"))
+      .rows,
+  });
+  const before = await snapshot();
+  expect(before.archive).toMatchObject({ version: 3, console_platforms: [] });
+  await db.exec(
+    await readFile(`${migrationDir}/${precisionMigration}`, "utf8"),
+  );
+  expect(await snapshot()).toEqual({
+    ...before,
+    archive: { ...before.archive, exported_at: expect.any(String) },
+  });
+  const grants = await db.query(`select proname from pg_proc
+    where pronamespace='vault_private'::regnamespace
+      and proname in ('backup_plan','backup_validate','backup_snapshot_v3')
+      and (prosecdef or has_function_privilege('anon', oid, 'execute')
+      or has_function_privilege('authenticated', oid, 'execute')
+      or has_function_privilege('service_role', oid, 'execute'))`);
+  expect(grants.rows).toEqual([]);
+});
+
+test("rejects malformed v3 releases in the reader, preview and restore before writes", async () => {
+  await seed();
+  const prior = (await db.query("select * from public.steam_library")).rows;
+  const item = (backup.igdb as { metadata: object }[])[0]!;
+  const source = { sourceId: 7, platformId: null, regionId: null };
+  for (const [precision, value, releasedAt, override] of [
+    ["year", "0000", null, {}],
+    ["year", "2027", "2027-01-01", {}],
+    ["quarter", "2027-Q5", null, {}],
+    ["month", "2027-13", null, {}],
+    ["day", "2027-02-29", "2027-02-29", {}],
+    ["day", "2027-03-01", null, {}],
+    ["tbd", null, "2027-03-01", {}],
+    ["other", null, null, {}],
+    ["year", "2027", null, { sourceId: 1.5 }],
+    ["year", "2027", null, { platformId: 0 }],
+    ["year", "2027", null, { regionId: Number.MAX_SAFE_INTEGER + 1 }],
+  ] as const) {
+    const invalid = {
+      ...backup,
+      version: 3,
+      console_platforms: [],
+      igdb: [
+        {
+          ...item,
+          metadata: {
+            ...item.metadata,
+            releasedAt,
+            release: { ...source, precision, value, ...override },
+          },
+        },
+      ],
+    };
+    expect(() => validateBackup(invalid)).toThrow();
+    await expect(preview(invalid)).rejects.toMatchObject({ code: "22023" });
+    await expect(apply("invalid", invalid)).rejects.toMatchObject({
+      code: "22023",
+    });
+  }
+  expect((await db.query("select * from public.steam_library")).rows).toEqual(
+    prior,
+  );
+});
+
+test("invalidates a v3 preview when only the catalog release changes", async () => {
+  await seed();
+  await db.exec(`update public.igdb_metadata set metadata=metadata || '{
+    "release":{"sourceId":21,"platformId":6,"regionId":null,"precision":"quarter","value":"2027-Q2"}
+  }'::jsonb`);
+  const exported = validateBackup(await rpc("export_vault_backup()"));
+  const plan = await preview(exported);
+  await db.exec(
+    `update public.igdb_metadata set metadata=jsonb_set(metadata,'{release,value}','"2027-Q3"')`,
+  );
+  await expect(apply(plan.revision, exported)).rejects.toMatchObject({
+    code: "40001",
+  });
+  const revised = await preview(exported);
+  expect(revised.counts.igdb.keep).toBe(1);
+  await apply(revised.revision, exported);
+  expect(await rpc("export_vault_backup()")).toMatchObject({
+    igdb: [{ metadata: { release: { value: "2027-Q3" } } }],
+  });
+});
+
+test("exports an actual IGDB refresh, retaining its verified release on incomplete refresh", async () => {
+  await seed();
+  const original = (await db.query("select * from public.steam_library")).rows;
+  const releases = [
+    {
+      id: 21,
+      game: 15,
+      date_format: { format: "YYYY Q3" },
+      y: 2029,
+      platform: 6,
+      release_region: 8,
+    },
+  ];
+  const handler = createHandler({
+    authorize: async () => 200,
+    credentials: () => ({ clientId: "fixture", secret: "fixture" }),
+    fetch: async (url) => {
+      switch (String(url)) {
+        case "https://id.twitch.tv/oauth2/token":
+          return Response.json({
+            access_token: "fixture",
+            expires_in: 3600,
+            token_type: "bearer",
+          });
+        case "https://api.igdb.com/v4/games":
+          return Response.json([
+            {
+              id: 15,
+              name: "Fixture Game",
+              first_release_date: 86400,
+              release_dates: [21],
+            },
+          ]);
+        case "https://api.igdb.com/v4/release_dates":
+          return Response.json(releases);
+        default:
+          throw new Error("Unexpected request");
+      }
+    },
+    persist: async (details, observedAt) => {
+      await rpc(
+        "save_igdb_metadata($1,$2,$3)",
+        [details.id, JSON.stringify(details), observedAt],
+        "service_role",
+        "",
+      );
+    },
+  });
+  const refresh = () =>
+    handler(
+      new Request("https://edge.invalid/igdb?op=refresh&id=15", {
+        method: "POST",
+        headers: { Authorization: "Bearer fixture" },
+      }),
+    );
+  const result = await refresh();
+  expect(result.status).toBe(200);
+  const details = await result.json();
+  expect(details).toMatchObject({
+    releasedAt: null,
+    release: {
+      precision: "quarter",
+      value: "2029-Q3",
+      sourceId: 21,
+      platformId: 6,
+      regionId: 8,
+    },
+  });
+  expect(formatGameRelease(details)).toBe("Q3 2029");
+  const saved = (await db.query("select * from public.igdb_metadata")).rows;
+  releases.length = 0;
+  expect((await refresh()).status).toBe(502);
+  expect((await db.query("select * from public.igdb_metadata")).rows).toEqual(
+    saved,
+  );
+  expect((await db.query("select * from public.steam_library")).rows).toEqual(
+    original,
+  );
+  const exported = validateBackup(await rpc("export_vault_backup()"));
+  expect(exported).toMatchObject({ version: 3, igdb: [{ metadata: details }] });
+  expect((await preview(exported)).counts.igdb.match).toBe(1);
+});
+
+test("local release history leaves Steam, the archive and manual push queue unchanged", async () => {
+  const { observeReleases } =
+    await import("../../supabase/functions/_shared/release-monitor");
+  await seed();
+  async function snapshot() {
+    const document = validateBackup(await rpc("export_vault_backup()"));
+    return {
+      archive: { ...document, exported_at: null },
+      steam: (
+        await db.query("select * from public.steam_library order by app_id")
+      ).rows,
+      push: (await db.query("select * from vault_private.push_test_deliveries"))
+        .rows,
+    };
+  }
+  const before = await snapshot();
+  const observation = (y: number) => ({
+    source: "igdb" as const,
+    gameId: 15,
+    status: "complete" as const,
+    observedAt: Date.UTC(y - 1, 0),
+    references: [21],
+    rows: [{ id: 21, game: 15, y, date_format: { format: "YYYY" } }],
+  });
+  const first = observeReleases(null, observation(2027));
+  const second = observeReleases(first.state, observation(2028));
+  expect(second.state?.events).toMatchObject([{ kind: "delayed" }]);
+  expect(await snapshot()).toEqual(before);
+});
+
+test("archive export and restore neither expose nor rewind durable ORACLE history", async () => {
+  const { persistObservation } =
+    await import("../../supabase/functions/_shared/release-store");
+  await seed();
+  const archive = validateBackup(await rpc("export_vault_backup()"));
+  const steam = (
+    await db.query("select * from public.steam_library order by app_id")
+  ).rows;
+  const push = (
+    await db.query("select * from vault_private.push_test_deliveries")
+  ).rows;
+  const plan = await preview(archive);
+  for (const y of [2027, 2028]) {
+    await persistObservation(db, {
+      source: "igdb",
+      gameId: 15,
+      status: "complete",
+      observedAt: Date.UTC(y - 1, 0),
+      references: [21],
+      rows: [{ game: 15, id: 21, y, date_format: { format: "YYYY" } }],
+    });
+  }
+  const monitor = async () =>
+    (
+      await db.query(
+        "select b.*,e.event_id from vault_oracle.baselines b join vault_oracle.events e using(source,game_id)",
+      )
+    ).rows;
+  const receipts = async () =>
+    (
+      await db.query(
+        "select * from vault_oracle.receipts where game_id=15 order by revision",
+      )
+    ).rows;
+  const batches = async () =>
+    (await db.query("select * from vault_oracle.batches order by id")).rows;
+  await db.exec(`insert into vault_oracle.batches(id,items) values
+    ('00000000-0000-4000-8000-000000000099','[{"source":"igdb","gameId":15,"observedAt":1,"status":"complete","references":[],"rows":[]}]')`);
+  const { registerRun, inspectRun, runSeries } =
+    await import("../../server/oracle/run");
+  const runId = "00000000-0000-4000-8000-000000000098";
+  const writer: import("../../supabase/functions/_shared/release-store").Database =
+    {
+      transaction: (work) =>
+        db.transaction(async (tx) => {
+          await tx.exec("set local role vault_oracle_writer");
+          return work(tx);
+        }),
+    };
+  const catalog = await registerRun(writer, runId, [
+    {
+      source: "igdb",
+      gameId: 16,
+      observedAt: 2,
+      status: "complete",
+      references: [],
+      rows: [],
+    },
+  ]);
+  const sealed = "00000000-0000-4000-8000-000000000097";
+  await registerRun(writer, sealed, [
+    {
+      source: "igdb",
+      gameId: 17,
+      observedAt: 3,
+      status: "complete",
+      references: [],
+      rows: [],
+    },
+  ]);
+  expect((await runSeries(writer, sealed)).state).toBe("completed");
+  await db.exec(
+    "create role local_backup_reviewer login; grant vault_oracle_operator to local_backup_reviewer",
+  );
+  const applied = await db.transaction(async (tx) => {
+    await tx.exec("set local session authorization local_backup_reviewer");
+    const response = await tx.query(
+      `select vault_oracle.operate(gen_random_uuid(),'archive',$1,
+      vault_oracle.retention_plan($1)->>'fingerprint','preserve-completed',gen_random_uuid()) as result`,
+      [sealed],
+    );
+    // PGlite retains the simulated session identity across calls unless
+    // the privileged test connection restores it before the transaction ends.
+    await tx.exec("set local session authorization postgres");
+    return response;
+  });
+  expect(applied.rows).toEqual([{ result: "applied" }]);
+  const lifecycle = async () =>
+    (
+      await db.query(`select
+    (select jsonb_agg(a order by kind,part) from vault_oracle.archive_parts a) parts,
+    (select jsonb_agg(h) from vault_oracle.archive_catalog h) manifests,
+    (select jsonb_agg(o order by seq) from vault_oracle.operator_log o) audit,
+    (select to_jsonb(c) from vault_oracle.capacity c) limits`)
+    ).rows;
+  const preserved = await lifecycle();
+  const pending = await batches();
+  expect(pending).toHaveLength(3);
+  const evidence = await receipts();
+  expect(evidence).toHaveLength(2);
+  const saved = await monitor();
+  expect(saved).toHaveLength(1);
+  expect(validateBackup(await rpc("export_vault_backup()"))).toEqual({
+    ...archive,
+    exported_at: expect.any(String),
+  });
+  await apply(plan.revision, archive);
+  expect(await monitor()).toEqual(saved);
+  expect(await receipts()).toEqual(evidence);
+  expect(await batches()).toEqual(pending);
+  expect(await inspectRun(writer, runId)).toEqual(catalog);
+  expect(await lifecycle()).toEqual(preserved);
+  expect(
+    (await db.query("select * from public.steam_library order by app_id")).rows,
+  ).toEqual(steam);
+  expect(
+    (await db.query("select * from vault_private.push_test_deliveries")).rows,
+  ).toEqual(push);
 });

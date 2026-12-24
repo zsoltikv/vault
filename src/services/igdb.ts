@@ -18,6 +18,7 @@ export {
 } from "../../supabase/functions/igdb/contracts";
 export type {
   GameDetails,
+  GameRelease,
   GameSearchPage,
   GameSummary,
 } from "../../supabase/functions/igdb/contracts";

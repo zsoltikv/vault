@@ -56,7 +56,7 @@ const icons = {
   settings: Settings,
 };
 function route(): Page {
-  const hash = location.hash.slice(1);
+  const hash = location.hash.slice(1).split("/")[0] ?? "";
   return hash === "steam" || hash === "perfect" || Object.hasOwn(pages, hash)
     ? (hash as Page)
     : "dashboard";
@@ -138,6 +138,22 @@ export function Archive({
     savedGames.set(id, { entry, details });
     gamesByEntry.set(entry.id, details);
   }
+  useEffect(() => {
+    function deepLink() {
+      const id = location.hash.match(/^#game\/([0-9a-f-]{36})$/)?.[1];
+      if (
+        id &&
+        entries.some((entry) => entry.kind === "game" && entry.id === id)
+      ) {
+        history.replaceState(null, "", "#game");
+        history.pushState({ vaultArtworkDetail: id }, "", "#game");
+        setDetail({ id, artwork: null });
+      }
+    }
+    deepLink();
+    window.addEventListener("hashchange", deepLink);
+    return () => window.removeEventListener("hashchange", deepLink);
+  }, [entries]);
   const main = useRef<HTMLElement>(null);
   useEffect(() => {
     function navigate() {

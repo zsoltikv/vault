@@ -2,6 +2,15 @@ import { retryDelay } from "../_shared/retry-after.ts";
 
 export type Vapid = { subject: string; publicKey: string; privateKey: string };
 export type Claim = {
+  payload?: {
+    type: "vault-release";
+    id: string;
+    target: string;
+    title: string;
+    kind: "advanced" | "delayed";
+    before: string;
+    after: string;
+  };
   id: string;
   claim: string;
   endpoint: string;
@@ -98,4 +107,8 @@ export async function postPush(
   } catch {
     return { result: "unconfirmed" };
   }
+}
+
+export function pushPayload(claim: Claim) {
+  return JSON.stringify(claim.payload ?? { type: "vault-test", id: claim.id });
 }
