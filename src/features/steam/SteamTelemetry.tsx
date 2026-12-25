@@ -106,7 +106,7 @@ export function SteamTelemetry({ data }: { data: Telemetry }) {
             : "Achievement completion unavailable."}
         </p>
       )}
-      <dl className="record-signals">
+      <dl className="record-signals steam-facts">
         {(
           [
             ["schema", "Definitions"],

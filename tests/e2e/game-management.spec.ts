@@ -1039,10 +1039,13 @@ test("Steam detail navigation and status are isolated by AppID", async ({
   await expect(gameCard(page)).not.toContainText("Backlog");
   await page.goto(base + "#steam/11");
   await expect(dialog).toBeVisible();
-  await dialog.getByText("Release alerts · Off").click();
+  await dialog
+    .locator(".release-watch summary")
+    .filter({ hasText: "Off" })
+    .click();
   const choice = dialog.getByLabel("Watch for date changes");
   await expect(choice).toBeVisible();
-  const controls = dialog.locator(".record-controls");
+  const controls = dialog.locator(".profile-record");
   await expect(controls.locator("select").first()).toHaveAccessibleName(
     "Status for " + game.title,
   );
@@ -1069,7 +1072,9 @@ test("Steam detail navigation and status are isolated by AppID", async ({
     dialog.getByText(/Enable notifications in Settings/),
   ).toBeVisible();
   await choice.selectOption("0");
-  await expect(dialog.getByText("Release alerts · Off")).toBeVisible();
+  await expect(
+    dialog.locator(".release-watch summary").filter({ hasText: "Off" }),
+  ).toBeVisible();
 });
 
 test("Steam Ignored status persists and filters only the normal shelf", async ({
@@ -1463,6 +1468,86 @@ test("Steam sync pauses, resumes and refreshes the shelf without remounting unch
   ).toBeVisible();
 });
 
+test("narrow game profile falls back to the cover and retains the verified watch on update failure", async ({
+  page,
+  context,
+}, info) => {
+  const { connect } = fixture([
+    {
+      addedAt: "2026-03-01T00:00:00Z",
+      details: {
+        ...game,
+        title: "Synthetic Observatory: The Expedition Beyond the Last Signal",
+        genres: ["Role-playing", "Adventure", "Puzzle"],
+        platforms: [
+          "Nintendo Switch",
+          "PlayStation 5",
+          "Xbox Series X|S",
+          "PC",
+        ],
+      },
+    },
+  ]);
+  await connect(context);
+  await context.route("**/fixture_backdrop.jpg", (route) =>
+    route.fulfill({ status: 404 }),
+  );
+  await context.route("**/rpc/release_setting", (route) => {
+    const body = route.request().postDataJSON();
+    expect(body.p_target).toBe("game/manual-713");
+    if (body.p_platform === 0) return route.fulfill({ status: 503, json: {} });
+    return route.fulfill({
+      json: {
+        enabled: true,
+        choices: [167],
+        platform: 167,
+        reason: "verified",
+        date: "2027-01-15",
+        checked: "2026-12-01T00:00:00Z",
+        region: "worldwide",
+        devices: 2,
+      },
+    });
+  });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await signIn(page);
+  await gamesNav(page).click();
+  await gameCard(page).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator(".tmdb-backdrop img")).toHaveAttribute(
+    "src",
+    /fixture_cover\.jpg$/,
+  );
+  const watch = dialog.locator(".release-watch");
+  const toggle = watch.locator("summary");
+  await expect(toggle).toContainText("Watching");
+  await page.screenshot({
+    path: info.outputPath("long-title.png"),
+    scale: "css",
+  });
+  await toggle.click();
+  await expect(watch.getByRole("status")).toContainText(
+    "2027-01-15 · Worldwide",
+  );
+  await expect(watch.getByRole("status")).toContainText(
+    "Subscribed devices: 2",
+  );
+  const choice = watch.getByRole("combobox");
+  await choice.selectOption("0");
+  await expect(toggle).toContainText("Unavailable");
+  await expect(watch.getByRole("alert")).toBeVisible();
+  await expect(choice).toHaveValue("167");
+  await watch.scrollIntoViewIfNeeded();
+  expect(
+    await dialog.evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(1);
+  await page.screenshot({
+    path: info.outputPath("watch-error.png"),
+    scale: "css",
+  });
+});
+
 test("keeps the decoded poster during resize and recovers when saved artwork changes", async ({
   page,
   context,
@@ -1828,7 +1913,10 @@ test("release alert opens the exact saved game and exposes opt-in and device sta
   await expect(gamesNav(page)).toBeVisible();
   await page.goto(base + "#game/" + id);
   const detail = page.getByRole("dialog", { name: game.title });
-  await detail.getByText("Release alerts · Off").click();
+  await detail
+    .locator(".release-watch summary")
+    .filter({ hasText: "Off" })
+    .click();
   const choice = detail.getByLabel("Watch for date changes");
   await choice.selectOption("167");
   await expect(detail.getByText(/Waiting for the first check/)).toBeVisible();

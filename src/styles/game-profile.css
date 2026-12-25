@@ -1,0 +1,671 @@
+/* A single title in the artwork. Keep the dialog's exit above the scrolling
+   scene and retain the original masthead while search is loading or failed. */
+.workspace.vault-layout dialog:has(.igdb-detail) {
+  --profile-edge: 1px solid #ffffff24;
+  --profile-radius: 16px;
+  --profile-gap: clamp(16px, 2.2vw, 26px);
+  --profile-glass: linear-gradient(125deg, #242428de, #111114ed);
+  --profile-shadow: inset 0 1px #ffffff08, 0 16px 36px #0003;
+  background: #09090b;
+  border: var(--profile-edge);
+  box-shadow: 0 32px 100px #000b;
+  border-radius: 20px;
+}
+.workspace .cinematic-detail:has(> .igdb-detail) {
+  width: min(100% - 48px, 1112px);
+  scroll-padding-block-start: 76px;
+}
+.workspace.vault-layout dialog:has(.profile-title) > header {
+  z-index: 4;
+  height: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+.workspace.vault-layout dialog:has(.profile-title) > header h2 {
+  display: none;
+}
+.workspace.vault-layout dialog:has(.profile-title) > header button {
+  position: absolute;
+  top: 16px;
+  right: 0;
+  height: 44px;
+  border: 1px solid #ffffff4a;
+  border-radius: 50%;
+  color: var(--ivory);
+  background: #08080aca;
+  box-shadow: 0 4px 14px #0004;
+  pointer-events: auto;
+}
+.workspace .search-dialog:has(.profile-title) > .search-mast button {
+  right: max(var(--search-gutter), env(safe-area-inset-right));
+}
+.search-detail:has(.igdb-detail) {
+  margin-block: 0;
+}
+.workspace .igdb-detail {
+  --panel-pad: clamp(16px, 2vw, 24px);
+  --hero-lead: clamp(124px, 19dvh, 204px);
+  margin: 0;
+  isolation: isolate;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.workspace .igdb-detail .tmdb-back {
+  position: relative;
+  z-index: 1;
+  background: #08080aca;
+  border: var(--profile-edge);
+  color: var(--ivory);
+  border-radius: 24px;
+  margin-block: 16px;
+  max-width: calc(100% - 56px);
+}
+.workspace .igdb-detail:has(.profile-title) .tmdb-back {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+/* The illustration fades behind the cover, type and first glass surfaces. */
+.igdb-detail:has(.profile-title)::before,
+.workspace .igdb-detail > .tmdb-backdrop {
+  position: absolute;
+  z-index: -1;
+  inset: 0 calc(-1 * var(--detail-pad)) auto;
+  margin: 0;
+  height: calc(var(--hero-lead) + 480px);
+  pointer-events: none;
+  mask-image: linear-gradient(black 44%, transparent 100%);
+}
+.igdb-detail:has(.profile-title)::before {
+  content: "";
+  background:
+    radial-gradient(ellipse at 18% 0, #421d26, transparent 70%),
+    linear-gradient(135deg, #27262b, #101012);
+}
+.workspace .igdb-detail > .tmdb-backdrop img {
+  object-position: center 36%;
+}
+.igdb-detail .tmdb-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, #07070b40, transparent 90%),
+    linear-gradient(
+      #08080b06,
+      #09090b24 12%,
+      #09090b99 var(--hero-lead),
+      #09090bbb 63%,
+      #09090bf7
+    );
+}
+.igdb-detail .tmdb-backdrop[data-cover-fallback] {
+  opacity: 0.62;
+  filter: blur(5px);
+}
+.workspace .igdb-detail .tmdb-detail-layout {
+  grid-template-columns: clamp(168px, 20vw, 232px) minmax(0, 1fr);
+  gap: clamp(24px, 3.5vw, 48px);
+  align-items: end;
+  padding-top: var(--hero-lead);
+  margin-bottom: clamp(26px, 3vw, 40px);
+}
+.workspace .igdb-detail:not(:has(.tmdb-backdrop)) .tmdb-detail-layout {
+  padding-top: 82px;
+}
+.workspace .igdb-detail .tmdb-detail-layout .tmdb-detail-poster {
+  margin: 0;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+/* Reserve the portrait slot, but frame the actual image, not its letterbox. */
+.igdb-detail .tmdb-detail-poster .game-artwork-image img,
+.igdb-detail .tmdb-detail-poster .poster-fallback {
+  border-radius: clamp(8px, 1vw, 12px);
+  border: 1px solid #ffffff4a;
+  box-shadow:
+    0 16px 42px #0009,
+    0 2px 6px #0006;
+}
+.igdb-detail .tmdb-detail-poster .game-artwork-image img {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  margin: auto;
+}
+.igdb-detail .tmdb-detail-meta {
+  padding-bottom: 8px;
+  text-shadow: 0 2px 12px #000b;
+}
+.igdb-detail .profile-title::before {
+  content: "";
+  display: block;
+  width: 42px;
+  height: 3px;
+  background: var(--crimson);
+  margin-bottom: 18px;
+}
+.workspace.vault-layout .igdb-detail .profile-title h2 {
+  margin: 0;
+  font: 400 clamp(44px, 5.7vw, 78px)/1.01 var(--display);
+  text-wrap: balance;
+  letter-spacing: -0.036em;
+}
+.workspace .igdb-detail .profile-title p {
+  margin: 8px 0 0;
+  color: var(--paper);
+  font: italic 400 22px/1.2 var(--display);
+}
+.workspace .igdb-detail .game-catalog-facts {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 22px 0 0;
+  padding: 0;
+  gap: 12px 24px;
+  border: 0;
+}
+.igdb-detail .game-catalog-facts > div {
+  min-width: 0;
+  grid-template-columns: 17px minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+}
+.igdb-detail .profile-platforms {
+  flex-basis: 100%;
+}
+.igdb-detail .game-catalog-facts dt {
+  align-self: start;
+  padding-top: 3px;
+  color: var(--paper);
+}
+.igdb-detail .game-catalog-facts dt span {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.workspace .igdb-detail .game-catalog-facts :is(dd, li) {
+  font: 450 15px/1.5 var(--interface);
+  letter-spacing: 0;
+}
+.igdb-detail .game-catalog-facts ul {
+  gap: 4px 0;
+}
+.igdb-detail .game-catalog-facts li {
+  border: none;
+  padding: 0;
+  max-width: 100%;
+}
+.igdb-detail .game-catalog-facts li:not(:last-child)::after {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  width: 3px;
+  height: 3px;
+  margin-inline: 10px;
+  border-radius: 50%;
+  background: var(--silver);
+}
+
+/* Membership remains separate from the catalog and provider telemetry. */
+.igdb-detail .profile-record {
+  display: grid;
+  grid-template-columns: minmax(320px, 0.86fr) minmax(0, 1.14fr);
+  gap: var(--profile-gap);
+  align-items: start;
+}
+.workspace
+  .igdb-detail
+  :is(.movie-actions, .steam-status, .steam-detail-section, .release-watch) {
+  min-width: 0;
+  margin: 0;
+  padding: var(--panel-pad);
+  border: var(--profile-edge);
+  border-radius: var(--profile-radius);
+  background: var(--profile-glass);
+  box-shadow: var(--profile-shadow);
+}
+.workspace .igdb-detail .movie-actions {
+  gap: 10px;
+}
+.workspace .igdb-detail :is(.movie-actions, .steam-status) {
+  backdrop-filter: blur(12px);
+}
+.workspace .igdb-detail .steam-status {
+  max-width: none;
+  gap: 10px;
+}
+.workspace
+  .igdb-detail
+  :is(.console-platform-fields legend, .steam-status label) {
+  margin: 0;
+  color: var(--ivory);
+  font: 400 24px/1.15 var(--display);
+  letter-spacing: -0.02em;
+  text-transform: none;
+}
+.workspace .igdb-detail .console-platform-fields legend {
+  margin-bottom: 16px;
+}
+.igdb-detail .console-platform-fields {
+  gap: 12px;
+}
+.igdb-detail .console-platform-fields label {
+  padding: 0;
+  gap: 9px;
+  background: none;
+  border: 0;
+  min-width: 0;
+  font: 500 14px/1.4 var(--interface);
+}
+.workspace .igdb-detail :is(button, select, summary) {
+  min-height: 44px;
+  max-width: 100%;
+  scroll-margin-block: 12px;
+}
+.workspace .igdb-detail :is(button, select, summary):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+.workspace .igdb-detail .profile-record select {
+  min-width: 0;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: var(--profile-edge);
+  background-color: #09090c99;
+  color: var(--paper);
+  font: 400 16px/1.3 var(--interface);
+}
+.workspace .igdb-detail .steam-status select {
+  padding-right: 28px;
+}
+.workspace .igdb-detail .profile-record [data-assigned="true"] select {
+  border-color: #ffffff52;
+  background-color: #ffffff0a;
+  color: var(--ivory);
+}
+.workspace .igdb-detail .movie-add-row button {
+  background: var(--ivory);
+  color: var(--black);
+  font: 600 15px/1.3 var(--interface);
+  border: var(--profile-edge);
+  border-radius: 8px;
+}
+.workspace .igdb-detail .movie-add-row button:disabled {
+  background: #ffffff08;
+  color: var(--silver);
+  opacity: 1;
+}
+.igdb-detail .movie-removal-row:not(:empty) {
+  padding-top: 6px;
+  margin-bottom: -10px;
+}
+.igdb-detail .movie-removal-row:empty {
+  display: none;
+}
+.workspace .igdb-detail .profile-overview {
+  min-width: 0;
+  margin: 0;
+  align-self: start;
+}
+.steam-detail .profile-overview {
+  grid-column: 1/-1;
+}
+.workspace .igdb-detail :is(.profile-overview, .steam-detail-section) > h3 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 12px;
+  font: 400 clamp(26px, 2.6vw, 34px)/1.1 var(--display);
+  letter-spacing: -0.025em;
+  text-transform: none;
+}
+.igdb-detail :is(.profile-overview, .steam-detail-section) > h3::before {
+  content: "";
+  width: 22px;
+  height: 2px;
+  background: var(--crimson);
+}
+.workspace .igdb-detail .profile-overview p {
+  margin: 0;
+  max-width: 76ch;
+  font: 400 16px/1.7 var(--interface);
+  color: var(--paper);
+  white-space: pre-line;
+}
+
+/* ORACLE stays a native disclosure, including when settings are unavailable. */
+.workspace .igdb-detail .release-watch {
+  padding-block: 0;
+  background:
+    radial-gradient(ellipse at top left, #80153042, transparent 70%),
+    linear-gradient(115deg, #25171cc9, #151519eb);
+  border-color: #eeafb632;
+  backdrop-filter: blur(12px);
+  color: var(--ivory);
+  font: 400 15px/1.5 var(--interface);
+}
+.igdb-detail .release-watch summary {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  gap: 14px;
+  align-items: center;
+  cursor: pointer;
+  list-style: none;
+  padding-block: 18px;
+  border-radius: 6px;
+}
+.release-watch summary::-webkit-details-marker {
+  display: none;
+}
+.watch-symbol,
+.watch-title > span {
+  color: #ff758d;
+}
+.watch-title {
+  font: 400 25px/1.15 var(--display);
+  letter-spacing: -0.02em;
+}
+.watch-title > span {
+  display: block;
+  margin-bottom: 4px;
+  font: var(--caption);
+  letter-spacing: 0.19em;
+}
+.watch-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font: 500 13px/1.5 var(--interface);
+  color: var(--paper);
+}
+.watch-status::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.watch-status[data-status="Watching"] {
+  color: var(--success);
+}
+.watch-status[data-status="Pending"] {
+  color: var(--warning);
+}
+.watch-status[data-status="Unavailable"] {
+  color: var(--error);
+}
+.release-watch[open] .watch-chevron {
+  transform: rotate(180deg);
+}
+.igdb-detail .release-watch label {
+  display: grid;
+  gap: 8px;
+  border-top: var(--profile-edge);
+  padding-top: 16px;
+}
+.workspace .igdb-detail .release-watch p {
+  margin: 14px 0;
+  color: var(--paper);
+  font-size: 14px;
+}
+.igdb-detail .release-watch [role="alert"],
+.igdb-detail .release-watch [role="status"]:not(:empty) {
+  padding-block: 2px;
+  border-top: var(--profile-edge);
+}
+.workspace .igdb-detail .release-watch [role="alert"] {
+  color: var(--error);
+  font-family: var(--interface);
+  padding-top: 12px;
+}
+.workspace .igdb-detail .steam-detail-section {
+  margin-top: var(--profile-gap);
+}
+.workspace .igdb-detail .steam-facts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.workspace .igdb-detail .steam-facts dd {
+  font: 400 21px/1.25 var(--display);
+}
+.workspace
+  .igdb-detail
+  .steam-detail-section:first-of-type
+  .steam-facts
+  > :first-child
+  dd {
+  font-size: 28px;
+}
+.igdb-detail .steam-detail-section:first-of-type .steam-facts > :first-child {
+  border-color: var(--crimson);
+}
+.igdb-detail .steam-detail-section:first-of-type .steam-facts > :last-child {
+  grid-column: 1/-1;
+}
+.workspace .igdb-detail .steam-completion {
+  background: linear-gradient(110deg, #49162580, transparent);
+  font: var(--caption);
+  border-radius: 0 10px 10px 0;
+}
+.igdb-detail .trace-progress {
+  height: 6px;
+  border-radius: 6px;
+  overflow: hidden;
+  margin: 6px 0;
+  --accent: #fa3455;
+}
+.workspace .igdb-detail .steam-telemetry-list > li {
+  border-radius: 10px;
+}
+.workspace .igdb-detail .steam-achievement-copy p {
+  font-size: 14px;
+}
+
+@media (min-width: 801px) {
+  .profile-record:has(.movie-actions) {
+    grid-template-rows: auto 1fr;
+  }
+  .profile-record .movie-actions {
+    grid-row: span 2;
+  }
+  .workspace .igdb-detail .steam-status {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    padding-block: 20px;
+    gap: 12px;
+  }
+  .igdb-detail .steam-status span {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 800px) {
+  .igdb-detail .profile-record {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 700px) {
+  .workspace.vault-layout dialog:has(.igdb-detail) {
+    border: 0;
+    border-radius: 0;
+  }
+  .workspace .cinematic-detail:has(> .igdb-detail) {
+    width: 100%;
+    height: calc(
+      100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+    );
+  }
+  .workspace .search-dialog:has(.profile-title) > .search-mast button {
+    top: calc(12px + env(safe-area-inset-top));
+  }
+  .search-detail .igdb-detail {
+    padding-top: env(safe-area-inset-top);
+  }
+  .workspace .search-detail .igdb-detail .tmdb-back {
+    top: env(safe-area-inset-top);
+  }
+  .workspace .igdb-detail {
+    --hero-lead: clamp(94px, 16dvh, 156px);
+    --profile-radius: 14px;
+  }
+  .workspace .igdb-detail > .tmdb-backdrop,
+  .igdb-detail:has(.profile-title)::before {
+    height: calc(var(--hero-lead) + 300px);
+  }
+  .workspace.vault-layout .igdb-detail .tmdb-detail-layout {
+    grid-template-columns: clamp(86px, 28vw, 150px) minmax(0, 1fr);
+    gap: 18px 16px;
+    align-items: center;
+    margin-bottom: 20px;
+  }
+  .igdb-detail .tmdb-detail-meta {
+    display: contents;
+  }
+  .igdb-detail .tmdb-detail-meta .profile-title {
+    grid-column: 2;
+    min-width: 0;
+  }
+  /* The full title already sits alongside this narrow fallback plate. */
+  .igdb-detail .tmdb-detail-poster .poster-fallback span {
+    display: none;
+  }
+  .igdb-detail .profile-title::before {
+    margin-bottom: 12px;
+    width: 30px;
+  }
+  .workspace.vault-layout .igdb-detail .profile-title h2 {
+    font-size: clamp(30px, 8.6vw, 48px);
+    line-height: 1.06;
+    text-shadow: 0 2px 10px #000;
+  }
+  .workspace .igdb-detail .tmdb-detail-meta .game-catalog-facts:not(:empty) {
+    grid-area: auto / 1 / auto / -1;
+    gap: 8px 18px;
+    margin: 0;
+    padding: 0;
+  }
+  .workspace .igdb-detail .game-catalog-facts :is(dd, li) {
+    font-size: 14px;
+  }
+  .igdb-detail .game-catalog-facts > div {
+    gap: 10px;
+  }
+  .workspace .igdb-detail .steam-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .workspace .igdb-detail .steam-facts > :last-child {
+    grid-column: 1/-1;
+  }
+  .workspace .igdb-detail .steam-facts dd {
+    font-size: 18px;
+  }
+  .workspace
+    .igdb-detail
+    .steam-detail-section:first-of-type
+    .steam-facts
+    > :first-child
+    dd {
+    font-size: 22px;
+  }
+  .igdb-detail .release-watch summary {
+    gap: 10px;
+  }
+  .watch-title {
+    font-size: 22px;
+  }
+  .igdb-detail .console-platform-fields {
+    gap: 8px;
+  }
+  .workspace .igdb-detail .console-platform-fields select {
+    padding-inline: 5px;
+  }
+}
+@media (max-width: 370px) {
+  .igdb-detail .console-platform-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .igdb-detail .console-platform-fields label {
+    grid-template-columns: 110px minmax(0, 1fr);
+    gap: 6px;
+    align-items: center;
+  }
+  .igdb-detail .release-watch summary {
+    grid-template-columns: 1fr auto auto;
+    gap: 6px;
+  }
+  .watch-symbol {
+    display: none;
+  }
+  .watch-title {
+    font-size: 20px;
+  }
+}
+@media (max-width: 315px) {
+  .igdb-detail .console-platform-fields label {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .workspace:not([data-collection-motion="paused"]) .igdb-detail {
+    .profile-record {
+      animation: profile-arrive var(--motion-scene);
+    }
+    .tmdb-backdrop img,
+    .tmdb-detail-poster img {
+      transition: opacity var(--motion-scene);
+    }
+    .watch-chevron {
+      transition: transform var(--motion-control);
+    }
+    :is(button, select, summary) {
+      transition:
+        background-color var(--motion-control),
+        border-color var(--motion-control);
+    }
+  }
+  @keyframes profile-arrive {
+    from {
+      opacity: 0.6;
+      translate: 0 6px;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    @supports (animation-timeline: scroll()) {
+      .workspace:not([data-collection-motion="paused"])
+        .igdb-detail
+        .tmdb-backdrop
+        img {
+        animation: profile-depth linear both;
+        animation-timeline: scroll(nearest);
+        animation-range: 0 400px;
+      }
+      @keyframes profile-depth {
+        to {
+          translate: 0 16px;
+          scale: 1.03;
+        }
+      }
+    }
+  }
+}
+@media (hover: hover) {
+  .workspace.vault-layout dialog:has(.profile-title) > header button:hover,
+  .workspace .igdb-detail .profile-record select:not(:disabled):hover,
+  .workspace .igdb-detail .release-watch:has(summary:hover) {
+    border-color: var(--silver);
+  }
+  .workspace .igdb-detail .movie-add-row button:not(:disabled):hover {
+    background: white;
+  }
+}

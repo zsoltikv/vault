@@ -228,15 +228,29 @@ async function mockArchive(
           return route.fulfill({ json: session });
         case "logout":
           return route.fulfill({ json: {} });
-        case "release_setting":
+        case "release_setting": {
+          const { p_target, p_platform } = req.postDataJSON();
+          const choices =
+            p_target === "steam/11"
+              ? [6]
+              : p_target === "steam/22"
+                ? []
+                : [167, 169];
+          expect(["steam/11", "steam/22", "game/game-1"]).toContain(p_target);
+          expect([undefined, 0, ...choices]).toContain(p_platform);
           return route.fulfill({
             json: {
-              choices: [],
-              enabled: false,
+              choices,
+              enabled: !!p_platform,
+              platform: p_platform || null,
+              reason: p_platform ? "pending" : null,
+              date: null,
+              checked: null,
+              region: null,
               devices: 0,
-              reason: "identity",
             },
           });
+        }
         case "is_vault_owner":
           return route.fulfill({ json: true });
         case "collection_entries":
@@ -670,6 +684,83 @@ test("collection entrances preserve controls and animate only new batch items", 
   expect(unexpected).toEqual([]);
 });
 
+test("game profiles keep personal status independent of Release Watch", async ({
+  page,
+  context,
+  browserName,
+}, info) => {
+  test.setTimeout(90_000);
+  const unexpected = await mockArchive(context, false, false, true);
+  const phone = browserName === "webkit";
+  await page.setViewportSize(
+    phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+  );
+  await page.goto(fixtureBase);
+  await signIn(page);
+  await page
+    .getByRole("navigation", { name: "Archive" })
+    .getByRole("link", { name: "Games", exact: true })
+    .click();
+  for (const steam of [false, true]) {
+    if (steam)
+      await page.getByRole("link", { name: "Steam Collection" }).click();
+    const trigger = steam
+      ? page.getByRole("button", { name: "View Lunar Station" })
+      : page.locator(".console-gallery button").first();
+    if (phone) await trigger.tap();
+    else await trigger.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Lunar Station" });
+    const watch = dialog.locator(".release-watch");
+    const toggle = watch.locator("summary");
+    await expect(
+      dialog.getByRole("heading", { name: "Lunar Station" }),
+    ).toBeVisible();
+    await expect(toggle).toContainText("Off");
+    await expect(toggle).toBeInViewport({ ratio: 1 });
+    const capture = async (label: string) => {
+      expect(
+        await dialog.evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBeLessThanOrEqual(1);
+      await page.screenshot({
+        path: info.outputPath((steam ? "steam-" : "console-") + label + ".png"),
+        scale: "css",
+        animations: "disabled",
+      });
+    };
+    await expect(dialog.locator(".tmdb-backdrop img")).not.toHaveAttribute(
+      "data-artwork-pending",
+      "true",
+    );
+    await capture("hero");
+    if (phone) await toggle.tap();
+    else await toggle.press("Enter");
+    const select = watch.getByRole("combobox", {
+      name: "Watch for date changes",
+    });
+    await select.selectOption(steam ? "6" : "167");
+    await expect(toggle).toContainText("Pending");
+    await expect(watch.getByRole("status")).toContainText(
+      "Waiting for the first check",
+    );
+    await expect(
+      dialog.getByRole("combobox", {
+        name: steam ? "Status for Lunar Station" : "PlayStation status",
+      }),
+    ).toHaveValue("Playing");
+    await watch.scrollIntoViewIfNeeded();
+    await capture("watch");
+    await select.selectOption("0");
+    await expect(toggle).toContainText("Off");
+    if (steam) {
+      await dialog.locator("progress").scrollIntoViewIfNeeded();
+      await capture("telemetry");
+    }
+    await dialog.getByRole("button", { name: "Close dialog" }).click();
+    await expect(trigger).toBeFocused();
+  }
+  expect(unexpected).toEqual([]);
+});
+
 test("narrow and tablet layouts keep archive controls clear of the artwork", async ({
   page,
   context,
@@ -704,6 +795,17 @@ test("narrow and tablet layouts keep archive controls clear of the artwork", asy
     );
     await tile.click();
     await expect(modal.locator(".tmdb-backdrop img")).toBeVisible();
+    const cover = modal.locator(".tmdb-detail-poster");
+    const heading = modal.getByRole("heading", { name: "Lunar Station" });
+    const artwork = await cover.boundingBox();
+    const title = await heading.boundingBox();
+    if (!artwork || !title) throw new Error("Missing game identity");
+    expect(title.x).toBeGreaterThan(artwork.x + artwork.width);
+    expect(title.y).toBeLessThan(artwork.y + artwork.height);
+    await expect(modal.locator(".profile-record")).toHaveCSS(
+      "animation-name",
+      "none",
+    );
     await expect(modal.locator(".console-platform-fields select")).toHaveCount(
       2,
     );
@@ -738,13 +840,17 @@ test("narrow and tablet layouts keep archive controls clear of the artwork", asy
       const cover = dialog
         .querySelector(".tmdb-detail-poster")!
         .getBoundingClientRect();
+      const title = dialog
+        .querySelector(".profile-title")!
+        .getBoundingClientRect();
       const status = dialog.querySelector("select")!.getBoundingClientRect();
       return {
         fits: dialog.scrollWidth <= dialog.clientWidth + 1,
         sideBySide:
-          cover.right <= status.left &&
-          status.top < cover.bottom &&
-          status.bottom > cover.top,
+          cover.right <= title.left &&
+          title.top < cover.bottom &&
+          title.bottom > cover.top &&
+          status.top >= cover.bottom,
         touch: status.height >= 44,
       };
     });

@@ -5,17 +5,29 @@ import { PosterFrame } from "./PosterFrame";
 import { GameArtworkImage } from "./GameArtworkImage";
 import { SharedArtwork, type ArtworkOrigin } from "./SharedArtwork";
 
-function GameBackdrop({ id }: { id: string }) {
-  const [unavailable, setUnavailable] = useState(false);
-  if (unavailable) return null;
+function GameBackdrop({
+  artwork,
+  cover,
+}: {
+  artwork: string | null;
+  cover: string | null;
+}) {
+  const [index, setIndex] = useState(0);
+  const candidates = artwork === cover ? [artwork] : [artwork, cover];
+  const id = candidates.filter(isGameImageId)[index];
+  if (!id) return null;
   return (
-    <div className="tmdb-backdrop" aria-hidden="true">
+    <div
+      className="tmdb-backdrop"
+      data-cover-fallback={id !== artwork || undefined}
+      aria-hidden="true"
+    >
       <GameArtworkImage
         id={id}
         profile="backdrop"
         alt=""
         eager
-        onUnavailable={() => setUnavailable(true)}
+        onUnavailable={() => setIndex(index + 1)}
       />
     </div>
   );
@@ -46,8 +58,12 @@ export function DetailArtwork({
 
   return (
     <>
-      {kind === "game" && isGameImageId(backdrop) && (
-        <GameBackdrop key={backdrop} id={backdrop} />
+      {kind === "game" && (
+        <GameBackdrop
+          key={JSON.stringify([backdrop, poster])}
+          artwork={backdrop}
+          cover={poster}
+        />
       )}
       {backdropUrl && (
         <div ref={backdropRef} className="tmdb-backdrop" aria-hidden="true">
