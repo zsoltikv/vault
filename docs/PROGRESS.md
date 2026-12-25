@@ -785,3 +785,17 @@ automatic release notifications are not enabled.
 [ORACLE delivery integration](oracle/ORACLE_FINAL_ACCEPTANCE.md): local opt-in,
 verified day changes, transactional device fan-out, signed bounded sweeps and
 PWA deep links tested offline. No live dispatch or scheduling enabled.
+
+## Cinematic game profiles
+
+The shared IGDB and Steam profile now places the title, uncropped cover
+and catalog facts over the artwork fade. The cover can also supply the
+background when no landscape loads. Personal status, Release Watch and
+the overview form one reading sequence on phones. Steam playtime and
+achievement verification still use the existing independent telemetry.
+
+Playwright exercises the existing release_setting RPC with synthetic responses.
+Profile checks cover touch and keyboard use, watch enable/disable, a failed
+change with retained verification details, reduced motion and narrow layouts.
+This is a presentation change only; it does not activate monitoring, send
+notifications or change provider contracts.

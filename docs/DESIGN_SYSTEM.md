@@ -16,14 +16,20 @@ position in the filtered ordering, never a permanent ID. Compact omits the
 number rail. Use sharp graphite borders, ivory text and crimson selection;
 always pair data states with text.
 
-Steam opens a single scrolling record with a sticky title and close button.
-The canonical backdrop sits behind the cover, metadata and personal status;
-on phones status sits beside the cover and copy flows below. Separate recent
-and total playtime from the platform readings. A segmented native progress
-bar uses verified raw counts, not a rounded percentage. Keep unavailable,
-zero, last-known and perfect states distinct. The three source states stack
-on phones. A badge can stand in for a missing achievement image, never for a
-missing unlock state. No provider or manual-status rules change.
+### Cinematic game profiles
+
+The shared console and Steam sheet sets the STIX title directly over the
+artwork fade. Use the existing cover as a soft background only when the
+landscape is absent or fails. Keep the foreground cover sharp and uncropped;
+frame the image, not its letterbox. On phones, give catalog facts the whole
+width below the title and cover. Leave the close control reachable on scroll.
+
+Group personal controls and the ORACLE Release Watch disclosure on dark
+glass, side by side on wide screens and in reading order on phones. Show
+the current watch state in text even when collapsed. Unsaved search results
+keep their add controls without a watch. Keep the overview in a readable
+column, and Steam telemetry independent of manual status. Fine-pointer
+scroll depth and scene transitions respect both motion preferences.
 
 ## Earlier Astral — frontend review
 
@@ -46,7 +52,7 @@ The approved particle geometry provides origin, overview, movie, TV, games and q
 
 Phase 11F keeps the Overview and Origin hero compositions. Collection and Settings headings use dedicated copy and artwork tracks, stacked on phones; the artwork stays within its own track during transitions. Collection controls share a 44px baseline with a visible focus ring and wrap without compressing target sizes. The media watchlist and manual console queues remain separate. The Settings motion preference uses a native checkbox styled as a switch, and restore review sits in a separate panel without altering confirmation.
 
-Game details carry the Memory Core typography into a feature sheet: a title with negative space, a framed portrait cover against the fading canonical backdrop, and quiet release, genre and platform facts. On phones the cover becomes a centered plate above a single reading column. Steam playtime spans the sheet; achievement progress has its own inscription, with unlock state and rarity kept readable in the achievement register. Perfect Games uses portrait artwork and an ivory serif verification label with a restrained crimson medal. Current and previously verified completions remain distinct, and the editable manual status is separate from the achievement record.
+Game details carry the Memory Core typography into a feature sheet: a title with negative space, a framed portrait cover against the fading canonical backdrop, and quiet release, genre and platform facts. On phones the cover shares a row with the title above a single reading column. Steam playtime spans the sheet; achievement progress has its own inscription, with unlock state and rarity kept readable in the achievement register. Perfect Games uses portrait artwork and an ivory serif verification label with a restrained crimson medal. Current and previously verified completions remain distinct, and the editable manual status is separate from the achievement record.
 
 Console and Steam shelves give artwork a larger plate without stretching landscape fallbacks. On iPhone the title and telemetry get their own reading area, with Steam status below rather than beside the title. Detail actions use a 44px baseline: membership and selected statuses first, metadata refresh second, and destructive removal in a separate row with explicit confirmation. Ivory Xbox and PlayStation marks identify personal memberships alongside readable status text; native controls retain text labels and provider catalog platforms remain metadata. Overview omits Recently Added and Backlog without changing the Memory Core.
 

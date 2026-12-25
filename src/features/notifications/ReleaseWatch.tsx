@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ChevronDown, Orbit } from "lucide-react";
 import { releaseWatch, type Watch } from "../../services/releaseWatch";
 
 const platforms: Record<number, string> = {
@@ -48,19 +49,32 @@ export function ReleaseWatch({ target }: { target: string }) {
       setBusy(false);
     }
   }
+  const status = failed
+    ? "Unavailable"
+    : !watch
+      ? "Checking…"
+      : !watch.enabled
+        ? "Off"
+        : watch.reason === "verified"
+          ? "Watching"
+          : "Pending";
   return (
     <details className="release-watch">
       <summary>
-        Release alerts ·{" "}
-        {failed
-          ? "Unavailable"
-          : !watch
-            ? "Checking…"
-            : !watch.enabled
-              ? "Off"
-              : watch.reason === "verified"
-                ? "Watching"
-                : "Pending"}
+        <Orbit
+          className="watch-symbol"
+          size={26}
+          strokeWidth={1.5}
+          aria-hidden="true"
+        />
+        <span className="watch-title">
+          <span>ORACLE</span>
+          Release Watch
+        </span>
+        <span className="watch-status" data-status={status}>
+          {status}
+        </span>
+        <ChevronDown className="watch-chevron" size={18} aria-hidden="true" />
       </summary>
       {failed && (
         <p role="alert">

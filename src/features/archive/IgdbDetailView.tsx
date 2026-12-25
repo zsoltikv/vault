@@ -1,11 +1,11 @@
 import { ReleaseWatch } from "../notifications/ReleaseWatch";
+import { formatGameRelease } from "./gameRelease";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, CalendarDays, Gamepad2, Layers } from "lucide-react";
 import { type GameEntry } from "../../services/collection";
 import { noConsole, personalPlatforms } from "../../services/consoleArchive";
 import { ConsolePlatformFields } from "./ConsolePlatformFields";
 import { addGame, type GameDetails } from "../../services/igdb";
-import { formatGameRelease } from "./gameRelease";
 import { DetailArtwork } from "./DetailArtwork";
 import {
   gameMutationError,
@@ -22,6 +22,7 @@ type ArtworkProps = {
 
 export function GameArtwork({
   fallbackUrl = null,
+  watchTarget,
   details,
   initialTitle,
   openingArtwork,
@@ -30,66 +31,85 @@ export function GameArtwork({
   details?: GameDetails | undefined;
   children: ReactNode;
   fallbackUrl?: string | null;
+  watchTarget?: string;
 }) {
   return (
-    <DetailArtwork
-      kind="game"
-      title={details?.title ?? initialTitle}
-      poster={details?.cover ?? null}
-      backdrop={details?.artwork ?? null}
-      fallbackUrl={fallbackUrl}
-      openingArtwork={openingArtwork}
-    >
-      {details && details.title !== initialTitle && (
-        <h3 className="tmdb-detail-title">{details.title}</h3>
-      )}
-      <p className="tmdb-overview">
-        {details
-          ? (details.overview ?? "No overview available.")
-          : "Saved IGDB metadata is unavailable."}
-      </p>
-      {details && (
-        <dl className="game-catalog-facts">
-          <div>
-            <dt>IGDB catalog date</dt>
-            <dd>
-              {details.release?.precision === "day" ? (
-                <time dateTime={details.release.value}>
-                  {formatGameRelease(details)}
-                </time>
-              ) : (
-                formatGameRelease(details)
-              )}
-            </dd>
-          </div>
-          {!!details.genres.length && (
+    <>
+      <DetailArtwork
+        kind="game"
+        title={details?.title ?? initialTitle}
+        poster={details?.cover ?? null}
+        backdrop={details?.artwork ?? null}
+        fallbackUrl={fallbackUrl}
+        openingArtwork={openingArtwork}
+      >
+        <div className="profile-title">
+          <h2>{initialTitle}</h2>
+          {details && details.title !== initialTitle && <p>{details.title}</p>}
+        </div>
+        {details && (
+          <dl className="game-catalog-facts">
             <div>
-              <dt>Genres</dt>
+              <dt>
+                <CalendarDays aria-hidden="true" size={16} />
+                <span>IGDB catalog date</span>
+              </dt>
               <dd>
-                <ul aria-label="Genres" role="list">
-                  {details.genres.map((name) => (
-                    <li key={name}>{name}</li>
-                  ))}
-                </ul>
+                {details.release?.precision === "day" ? (
+                  <time dateTime={details.release.value}>
+                    {formatGameRelease(details)}
+                  </time>
+                ) : (
+                  formatGameRelease(details)
+                )}
               </dd>
             </div>
-          )}
-          {!!details.platforms.length && (
-            <div>
-              <dt>Catalog platforms</dt>
-              <dd>
-                <ul aria-label="Catalog platforms" role="list">
-                  {details.platforms.map((name) => (
-                    <li key={name}>{name}</li>
-                  ))}
-                </ul>
-              </dd>
-            </div>
-          )}
-        </dl>
-      )}
-      {children}
-    </DetailArtwork>
+            {!!details.genres.length && (
+              <div>
+                <dt>
+                  <Layers aria-hidden="true" size={16} />
+                  <span>Genres</span>
+                </dt>
+                <dd>
+                  <ul aria-label="Genres" role="list">
+                    {details.genres.map((name) => (
+                      <li key={name}>{name}</li>
+                    ))}
+                  </ul>
+                </dd>
+              </div>
+            )}
+            {!!details.platforms.length && (
+              <div className="profile-platforms">
+                <dt>
+                  <Gamepad2 aria-hidden="true" size={17} />
+                  <span>Catalog platforms</span>
+                </dt>
+                <dd>
+                  <ul aria-label="Catalog platforms" role="list">
+                    {details.platforms.map((name) => (
+                      <li key={name}>{name}</li>
+                    ))}
+                  </ul>
+                </dd>
+              </div>
+            )}
+          </dl>
+        )}
+      </DetailArtwork>
+      <div className="profile-record">
+        {children}
+        {watchTarget && <ReleaseWatch key={watchTarget} target={watchTarget} />}
+        <section className="profile-overview">
+          <h3>Overview</h3>
+          <p className="tmdb-overview">
+            {details
+              ? (details.overview ?? "No overview available.")
+              : "Saved IGDB metadata is unavailable."}
+          </p>
+        </section>
+      </div>
+    </>
   );
 }
 
@@ -116,9 +136,9 @@ export function SavedGameDetail({
       <GameArtwork
         details={details}
         initialTitle={entry.title}
+        watchTarget={"game/" + entry.id}
         openingArtwork={openingArtwork}
       >
-        <ReleaseWatch key={entry.id} target={"game/" + entry.id} />
         <MediaArchiveActions
           entry={entry}
           onRefreshArchive={onRefreshArchive}
@@ -199,6 +219,7 @@ export function IgdbDetailView({
       {saved ? (
         <GameArtwork
           details={saved.details}
+          watchTarget={"game/" + saved.entry.id}
           initialTitle={initialTitle}
           openingArtwork={openingArtwork}
         >
