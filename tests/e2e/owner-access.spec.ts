@@ -823,7 +823,7 @@ test("downloads a private backup and confirms a validated restore in Settings", 
     expect(url).toMatch(/\/vault\/assets\/[\w-]+\.(js|css)$/);
 });
 
-for (const mode of ["slow", "skip", "reduce", "timeout"] as const) {
+for (const mode of ["slow", "skip", "activate", "reduce", "timeout"] as const) {
   test(`opening respects archive readiness: ${mode}`, async ({
     page,
     context,
@@ -857,10 +857,18 @@ for (const mode of ["slow", "skip", "reduce", "timeout"] as const) {
     if (mode === "slow") {
       await page.clock.fastForward(3000);
       await expect(opening).toHaveAttribute("data-phase", "settled");
+    } else if (mode === "activate") {
+      const skip = page.getByRole("button", { name: "Skip intro" });
+      if (test.info().project.use.hasTouch) await skip.tap();
+      else {
+        await page.keyboard.press("Tab");
+        await expect(skip).toBeFocused();
+        await page.keyboard.press("Enter");
+      }
     } else if (mode === "skip") {
       await page.keyboard.press("Escape");
     }
-    if (mode === "reduce" || mode === "skip") {
+    if (mode === "reduce" || mode === "skip" || mode === "activate") {
       await expect(opening).toHaveAttribute("data-phase", "done");
       expect(
         await opening.evaluate(
@@ -882,7 +890,7 @@ for (const mode of ["slow", "skip", "reduce", "timeout"] as const) {
     release();
     if (mode === "slow") {
       await expect(opening).toHaveAttribute("data-phase", "leaving");
-      await page.clock.fastForward(520);
+      await page.clock.fastForward(640);
     }
     await expect(page.getByRole("main")).toBeFocused();
     await page.getByRole("link", { name: "Movies", exact: true }).click();

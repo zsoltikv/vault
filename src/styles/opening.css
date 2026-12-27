@@ -10,46 +10,82 @@ html:has(.opening:not([data-phase="leaving"])) {
   place-items: center;
   overflow: hidden;
   isolation: isolate;
-  background: var(--black);
-  --lockup: min(62vw, 46vh, clamp(240px, 21vw, 360px));
-}
-
-.opening-light {
-  position: absolute;
-  width: calc(3.8 * var(--lockup));
-  aspect-ratio: 1.4;
-  background:
-    radial-gradient(ellipse 29% 27% at 50% 43%, #d213351e, transparent),
-    radial-gradient(ellipse closest-side, #35353850, transparent);
-}
-.opening-light::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle, #ece7dc26 0.75px, transparent 1px)
-    center / 18px 18px;
-  mask-image: radial-gradient(
-    ellipse closest-side,
-    transparent 25%,
-    #0008 46%,
-    transparent 90%
-  );
+  background: black;
+  --lockup: min(68vw, 55vh, clamp(265px, 27vw, 470px));
 }
 
 .opening-lockup {
   position: relative;
   width: var(--lockup);
-  max-width: 100%;
 }
 .opening-lockup svg {
   display: block;
+  position: relative;
   width: 100%;
 }
 .opening-lockup text {
   font: 400 100px var(--terminal);
 }
+
+/* The shaft meets the V, not the viewport center. */
+.opening-light {
+  position: absolute;
+  left: 50%;
+  top: 25%;
+  width: min(440%, 100vw);
+  height: calc(var(--lockup) * 2.75);
+  translate: -50% -45%;
+  background: url("../features/launch/shaft.webp") center / cover no-repeat;
+}
+
+/* The narrow pulse hits the center of the mark's inset at y=24.5 / 184. */
+.opening-charge {
+  position: absolute;
+  width: 260%;
+  height: 39%;
+  left: -80%;
+  top: 13.32%;
+  translate: 0 -50%;
+  opacity: 0;
+  background:
+    radial-gradient(ellipse 8% 2% at center, white, transparent),
+    radial-gradient(
+      ellipse 43% 1.1% at center,
+      #ff8191,
+      #ff0a35 35%,
+      transparent
+    ),
+    radial-gradient(ellipse 38% 5% at center, #e70a28ab, transparent),
+    radial-gradient(ellipse 24% 45% at center, #d2133588, transparent);
+}
+.opening-charge::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 5% 1.7%, white, transparent),
+    radial-gradient(ellipse 7% 15%, var(--crimson), transparent);
+}
+.opening-dust {
+  opacity: 0;
+}
+.opening-lockup::after {
+  content: "";
+  position: absolute;
+  width: 40%;
+  aspect-ratio: 1;
+  left: 32.5%;
+  top: 4%;
+  translate: -50% -50%;
+  background:
+    radial-gradient(ellipse 50% 1%, #fff, transparent),
+    radial-gradient(ellipse 2% 18%, #fff, transparent),
+    radial-gradient(circle closest-side, #fff, #d3ddff4a 23%, transparent 75%);
+  opacity: 0;
+}
 .opening-glint {
-  transform: translateX(-100px);
+  transform-box: fill-box;
+  transform: translateX(-110%);
 }
 .opening-status {
   position: absolute;
@@ -80,22 +116,47 @@ html:has(.opening:not([data-phase="leaving"])) {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .opening:not([data-phase="done"]) .opening-light {
-    animation: opening-light 1850ms ease-in-out both;
-  }
-  .opening:not([data-phase="done"]) .opening-lockup svg {
-    mask-image: linear-gradient(115deg, black 36%, transparent 62%);
-    mask-size: 320% 100%;
-    animation: opening-reveal 1020ms 340ms var(--ease-archive) both;
-  }
-  .opening:not([data-phase="done"]) .opening-glint {
-    animation: opening-sweep 910ms 500ms ease-in-out both;
+  .opening:not([data-phase="done"]) {
+    .opening-lockup::after {
+      animation: opening-catch 640ms 900ms ease-in-out both;
+    }
+
+    .opening-dust {
+      animation: opening-drift 1910ms 380ms ease-in-out both;
+    }
+    .opening-light {
+      animation: opening-shaft 1350ms ease-in-out both;
+    }
+    .opening-charge {
+      animation: opening-ignite 1470ms both;
+    }
+    .opening-charge::after {
+      animation: opening-current 780ms cubic-bezier(0.3, 0, 0.4, 1) both;
+    }
+    .opening-lockup svg {
+      animation: opening-approach 1790ms 330ms var(--ease-archive) both;
+    }
+    .opening-face {
+      animation: opening-develop 940ms 760ms ease-in-out both;
+    }
+    .opening-core {
+      animation: opening-develop 300ms 470ms both;
+    }
+    .opening-word {
+      animation: opening-develop 680ms 1150ms ease-out both;
+    }
+    .opening-glint {
+      animation: opening-sweep 880ms 940ms ease-in-out both;
+    }
+    .opening-word .opening-glint {
+      animation-delay: 1190ms;
+    }
   }
   .opening[data-phase="settled"] .opening-status {
-    animation: opening-label var(--motion-scene) both;
+    animation: opening-develop var(--motion-scene) both;
   }
   .opening[data-phase="leaving"] .opening-lockup {
-    animation: opening-dissolve 290ms ease-in both;
+    animation: opening-dissolve 370ms ease-in-out both;
   }
   .opening[data-phase="leaving"] {
     animation-name: opening-dissolve;
@@ -104,44 +165,90 @@ html:has(.opening:not([data-phase="leaving"])) {
   }
 }
 
-@keyframes opening-light {
-  0% {
-    opacity: 0;
-    transform: scale(0.88);
-  }
-  55% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0.68;
-    transform: scale(1);
-  }
-}
-@keyframes opening-reveal {
+@keyframes opening-shaft {
   from {
     opacity: 0;
-    mask-position: 100% 0;
+  }
+  32% {
+    opacity: 0.2;
+  }
+}
+@keyframes opening-ignite {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.62);
+  }
+  24% {
+    opacity: 0.63;
+  }
+  40% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(0.65);
+  }
+}
+@keyframes opening-current {
+  from {
+    transform: translateX(-48%);
   }
   to {
+    transform: translateX(0);
+  }
+}
+@keyframes opening-approach {
+  from {
+    opacity: 0;
+    transform: scale(0.91);
+  }
+  26% {
     opacity: 1;
-    mask-position: 0 0;
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes opening-develop {
+  from {
+    opacity: 0;
   }
 }
 @keyframes opening-sweep {
   from {
-    transform: translateX(-100px) skewX(-24deg);
+    transform: translateX(-110%) skewX(-23deg);
   }
   to {
-    transform: translateX(380px) skewX(-24deg);
-  }
-}
-@keyframes opening-label {
-  from {
-    opacity: 0;
+    transform: translateX(420%) skewX(-23deg);
   }
 }
 @keyframes opening-dissolve {
   to {
     opacity: 0;
+  }
+}
+@keyframes opening-catch {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  45% {
+    opacity: 0.95;
+    transform: scale(1);
+  }
+}
+@keyframes opening-drift {
+  from {
+    opacity: 0;
+    transform: scale(1.13) translate(-4px, 6px);
+  }
+  45% {
+    opacity: 0.8;
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.97) translate(3px, -6px);
   }
 }

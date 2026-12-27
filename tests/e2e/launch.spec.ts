@@ -40,13 +40,20 @@ test("one opening per document, independent of animation events", async ({
         .getAnimations({ subtree: true })
         .map((a) => (a as CSSAnimation).animationName),
     ),
-  ).toContain("opening-sweep");
+  ).toEqual(
+    expect.arrayContaining([
+      "opening-shaft",
+      "opening-ignite",
+      "opening-drift",
+      "opening-sweep",
+    ]),
+  );
   await opening.evaluate((element) =>
     element.getAnimations({ subtree: true }).forEach((a) => a.cancel()),
   );
-  await page.clock.fastForward(1950);
+  await page.clock.fastForward(2500);
   await expect(opening).toHaveAttribute("data-phase", "leaving");
-  await page.clock.fastForward(520);
+  await page.clock.fastForward(640);
   await expect(opening).toHaveCount(0);
   await expect(page.getByRole("main")).toBeVisible();
   await expect(page).toHaveURL(/#launch$/);
@@ -66,4 +73,22 @@ test("one opening per document, independent of animation events", async ({
   ).toBe(true);
   await expect(page.getByRole("main")).toBeVisible();
   await expect(opening).toHaveCount(0);
+});
+
+test("the mark and handoff survive a missing light plate", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.clock.install({ time: new Date("2026-01-01T10:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-01-01T10:00:02Z"));
+  const plate = "**/vault/assets/shaft-*.webp";
+  await page.route(plate, (route) => route.abort());
+  const request = page.waitForRequest(plate);
+  await page.goto("./#launch");
+  await request;
+  const logo = page.locator(".opening-lockup svg");
+  await expect(logo).toBeVisible();
+  await expect(logo.locator("text")).toHaveText("VAULT");
+  await expect(logo.locator("#opening-emblem path")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("main")).toBeVisible();
+  await expect(page.locator(".opening")).toHaveCount(0);
 });

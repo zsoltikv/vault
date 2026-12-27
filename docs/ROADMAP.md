@@ -142,8 +142,8 @@ verify locally in desktop Chromium and iPhone-profile WebKit. No data-model,
 Backup v3, Steam synchronization or Web Push work is in scope. Hosted rollout
 and physical-device acceptance are separate from this local milestone.
 
-### Cinematic opening
+### Cinematic opening 2.0
 
-Replace the initial loading line with a single responsive brand reveal
-coordinated with owner access, including a static reduced-motion path,
-deep-link handoff and recovery from stalled initialization.
+Keep the [crimson and silver reveal](DESIGN_SYSTEM.md#cinematic-opening-20)
+independent of data readiness. Preserve reduced motion, skip, deep links,
+recovery and the existing archive and game profiles.
