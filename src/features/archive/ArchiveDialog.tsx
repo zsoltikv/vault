@@ -1,3 +1,4 @@
+import { useOpening } from "../launch/Opening";
 import { useEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 
@@ -12,9 +13,11 @@ export function ArchiveDialog({
   children: ReactNode;
   cinematic?: boolean;
 }) {
+  const opening = useOpening();
   const ref = useRef<HTMLDialogElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
+    if (opening) return;
     const dialog = ref.current!;
     const trigger = document.activeElement;
     dialog.showModal();
@@ -25,7 +28,7 @@ export function ArchiveDialog({
       if (trigger instanceof HTMLElement && trigger.isConnected)
         trigger.focus({ preventScroll: true });
     };
-  }, []);
+  }, [opening]);
   return (
     <dialog
       ref={ref}

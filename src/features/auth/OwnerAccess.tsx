@@ -1,3 +1,4 @@
+import { Opening } from "../launch/Opening";
 import { LaunchScreen } from "../launch/LaunchScreen";
 import { Archive } from "../archive/Archive";
 import { useEffect, useRef, useState } from "react";
@@ -94,79 +95,108 @@ export function OwnerAccess() {
       throw new Error("Could not reload Xbox / PlayStation");
     }
   };
-  if (view.state === "owner")
-    return (
-      <CoreHost>
-        <Archive
-          entries={view.entries}
-          seasons={view.seasons}
-          metadata={view.metadata}
-          gameMetadata={view.gameMetadata}
-          externalMappings={view.externalMappings}
-          refreshArchive={refreshArchive}
-          signOut={signOut}
-          actionError={actionError}
-        />
-      </CoreHost>
-    );
-  if (!client)
+  const pending = !!client && view.state === "loading";
+  useEffect(() => {
+    if (!pending) return;
+    // Offer the same recovery path if Auth or a collection read never settles.
+    const timer = window.setTimeout(() => {
+      setView((current) =>
+        current.state === "loading" ? { state: "error" } : current,
+      );
+    }, 30_000);
+    return () => window.clearTimeout(timer);
+  }, [pending, attempt]);
+
+  const failed =
+    view.state === "error" ||
+    view.state === "expired" ||
+    view.state === "denied" ||
+    (actionError && view.state === "signed-out");
+  return (
+    <Opening pending={pending} failed={failed}>
+      {!pending && renderView()}
+    </Opening>
+  );
+
+  function renderView() {
+    if (view.state === "owner")
+      return (
+        <CoreHost>
+          <Archive
+            entries={view.entries}
+            seasons={view.seasons}
+            metadata={view.metadata}
+            gameMetadata={view.gameMetadata}
+            externalMappings={view.externalMappings}
+            refreshArchive={refreshArchive}
+            signOut={signOut}
+            actionError={actionError}
+          />
+        </CoreHost>
+      );
+    if (!client)
+      return (
+        <LaunchScreen>
+          <div className="access">
+            <LockKeyhole size={17} />
+            <div>
+              <strong>Owner access is not configured.</strong>
+              <p>Foundation preview · No private data is connected.</p>
+            </div>
+          </div>
+        </LaunchScreen>
+      );
     return (
       <LaunchScreen>
-        <div className="access">
+        <section className="access" aria-label="Owner access">
           <LockKeyhole size={17} />
-          <div>
-            <strong>Owner access is not configured.</strong>
-            <p>Foundation preview · No private data is connected.</p>
+          <div aria-live="polite">
+            {view.state === "signed-out" && (
+              <>
+                <strong>Owner access</strong>
+                <p>Sign in to open your private collection.</p>
+              </>
+            )}
+            {view.state === "expired" && (
+              <p className="access-warning">
+                Your session has expired. Sign in again.
+              </p>
+            )}
+            {view.state === "denied" && (
+              <p>This account does not have access to VAULT.</p>
+            )}
+            {view.state === "error" && (
+              <>
+                <p role="alert">Your archive could not be loaded.</p>
+                <button
+                  onClick={() => {
+                    setView({ state: "loading" });
+                    retry((n) => n + 1);
+                  }}
+                >
+                  Try again
+                </button>
+              </>
+            )}
+            {(view.state === "expired" || view.state === "signed-out") && (
+              <button
+                className="origin-enter"
+                onClick={() => void act(beginSignIn)}
+              >
+                Continue with GitHub <ArrowRight size={19} aria-hidden="true" />
+              </button>
+            )}
+            {view.state !== "signed-out" && view.state !== "loading" && (
+              <button onClick={() => void signOut()}>Sign out</button>
+            )}
+            {actionError && (
+              <p role="alert">
+                The account request did not finish. Please try again.
+              </p>
+            )}
           </div>
-        </div>
+        </section>
       </LaunchScreen>
     );
-  return (
-    <LaunchScreen>
-      <section className="access" aria-label="Owner access">
-        <LockKeyhole size={17} />
-        <div aria-live="polite">
-          {view.state === "loading" && (
-            <p className="skeleton">Opening your archive…</p>
-          )}
-          {view.state === "signed-out" && (
-            <>
-              <strong>Owner access</strong>
-              <p>Sign in to open your private collection.</p>
-            </>
-          )}
-          {view.state === "expired" && (
-            <p className="access-warning">
-              Your session has expired. Sign in again.
-            </p>
-          )}
-          {view.state === "denied" && (
-            <p>This account does not have access to VAULT.</p>
-          )}
-          {view.state === "error" && (
-            <>
-              <p role="alert">Your archive could not be loaded.</p>
-              <button onClick={() => retry((n) => n + 1)}>Try again</button>
-            </>
-          )}
-          {(view.state === "expired" || view.state === "signed-out") && (
-            <button
-              className="origin-enter"
-              onClick={() => void act(beginSignIn)}
-            >
-              Continue with GitHub <ArrowRight size={19} aria-hidden="true" />
-            </button>
-          )}
-          {view.state !== "signed-out" && view.state !== "loading" && (
-            <button onClick={() => void signOut()}>Sign out</button>
-          )}
-          {actionError && (
-            <p role="alert">
-              The account request did not finish. Please try again.
-            </p>
-          )}
-        </div>
-      </section>
-    </LaunchScreen>
-  );
+  }
 }

@@ -141,3 +141,9 @@ frame and display density, preserve fallback order and artwork framing, and
 verify locally in desktop Chromium and iPhone-profile WebKit. No data-model,
 Backup v3, Steam synchronization or Web Push work is in scope. Hosted rollout
 and physical-device acceptance are separate from this local milestone.
+
+### Cinematic opening
+
+Replace the initial loading line with a single responsive brand reveal
+coordinated with owner access, including a static reduced-motion path,
+deep-link handoff and recovery from stalled initialization.

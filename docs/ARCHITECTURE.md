@@ -4,6 +4,13 @@
 
 Vite bundles a strict TypeScript React client. Tailwind v4 integrates through its Vite plugin. The app entry renders owner access; signed-out and unavailable states use the public launch shell, while verified owners reach the archive. Shared CSS owns tokens, layout and original artwork. Without public Supabase configuration the shell makes no backend requests. Configured builds use the private core below. Browser requests use the repository base path and hash routes so refreshes resolve to the static entry. Vitest checks rendered content; Playwright exercises the production preview. CI separates the read-only verification job from the Pages deployment identity.
 
+The document-scoped opening runs alongside Auth and archive reads, never
+as a prerequisite for them. The destination mounts inert until handoff;
+focus, search shortcuts and native modal promotion wait, not route or data
+resolution. Escape, a tap or reduced motion removes only the cinematic wait.
+A pending read holds the still; after 30 seconds the existing recovery UI
+offers a retry. Access failures bypass the animation. No launch flag is stored.
+
 ## Private data path
 
 Browser → Supabase Auth via GitHub OAuth → authorized PostgreSQL queries or Edge Functions. Verify JWTs and an explicitly provisioned owner mapping tied to the immutable provider identity. Do not trust usernames, email alone, user-editable metadata or frontend route guards. Reject non-owner provisioning/access; deny anonymous access. Enable RLS on each exposed table with owner-scoped policies and write checks. Verify unauthenticated, non-owner and cross-owner denial before enabling private features. Never ship service-role keys, OAuth client secrets or provider credentials to Vite.
