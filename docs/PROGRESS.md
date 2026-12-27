@@ -808,3 +808,12 @@ retries and refreshes do not restart it. Playwright covers normal and
 cancelled motion, delayed reads, skip, timeout recovery and focus on a
 cold game link with synthetic data. This changes neither the provider
 contracts nor the Pages base path or worker cache policy.
+
+### Opening 2.0 — premium brand reveal
+
+Replaced the flat reveal with a crimson pulse, silver shaft, inset chrome
+reflections, drifting dust and a separate wordmark cue. The normal sequence
+takes 3.14 seconds. The existing access boundary, skip, reduced motion,
+recovery, routing and focus handoff remain in place. Playwright also checks
+touch and keyboard activation while a real archive read is held by the
+test transport. The light plate is local and non-blocking.

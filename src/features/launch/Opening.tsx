@@ -5,54 +5,13 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { VaultMark } from "./VaultMark";
+import { OpeningLockup } from "./OpeningLockup";
 
 const OpeningContext = createContext(false);
 export const useOpening = () => useContext(OpeningContext);
 const motionQuery = "(prefers-reduced-motion: reduce)";
-const revealMs = 1950;
-const dissolveMs = 520;
-
-function Lockup() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 280 184">
-      <defs>
-        <linearGradient id="opening-red" x2="0" y2="1">
-          <stop stopColor="var(--signal)" />
-          <stop offset=".6" stopColor="var(--crimson)" />
-          <stop offset="1" stopColor="var(--color-crimson-deep)" />
-        </linearGradient>
-        <linearGradient id="opening-silver" x2=".05" y2="1">
-          <stop stopColor="var(--ivory)" />
-          <stop offset=".65" stopColor="var(--paper)" />
-          <stop offset="1" stopColor="var(--silver)" />
-        </linearGradient>
-        <linearGradient id="opening-glint">
-          <stop stopColor="white" stopOpacity="0" />
-          <stop offset=".45" stopColor="white" stopOpacity=".14" />
-          <stop offset=".55" stopColor="white" stopOpacity=".55" />
-          <stop offset="1" stopColor="white" stopOpacity="0" />
-        </linearGradient>
-        <clipPath id="opening-logo">
-          <VaultMark transform="translate(91 0) scale(7)" />
-          <text x="20 80 140 200 260" y="180" textAnchor="middle">
-            VAULT
-          </text>
-        </clipPath>
-      </defs>
-      <g clipPath="url(#opening-logo)">
-        <rect width="280" height="96" fill="url(#opening-red)" />
-        <rect y="96" width="280" height="88" fill="url(#opening-silver)" />
-        <rect
-          className="opening-glint"
-          width="86"
-          height="184"
-          fill="url(#opening-glint)"
-        />
-      </g>
-    </svg>
-  );
-}
+const revealMs = 2500;
+const dissolveMs = 640;
 
 // Keep the destination mounted and loading, but do not hand off focus or
 // promote native dialogs to the top layer until the opening has left.
@@ -114,9 +73,10 @@ export function Opening({
           data-phase={leaving ? "leaving" : phase}
           style={{ animationDuration: `${dissolveMs}ms` }}
         >
-          <div className="opening-light" aria-hidden="true" />
           <div className="opening-lockup">
-            <Lockup />
+            <div className="opening-light" aria-hidden="true" />
+            <div className="opening-charge" aria-hidden="true" />
+            <OpeningLockup />
             <span
               role="status"
               className={pending && !playing ? "opening-status" : "sr-only"}

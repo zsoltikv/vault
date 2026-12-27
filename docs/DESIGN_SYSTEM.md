@@ -16,14 +16,19 @@ position in the filtered ordering, never a permanent ID. Compact omits the
 number rail. Use sharp graphite borders, ivory text and crimson selection;
 always pair data states with text.
 
-### Cinematic opening
+### Cinematic opening 2.0
 
-Use the masthead’s stepped V above the local VT323 wordmark. Start on
-Absolute Black, then bring up a restrained crimson reflection and the Core’s
-dot field. A diagonal mask reveals the lockup from 340 ms; one silver glint
-crosses the mark and letters. Hold until 1950 ms, then let the mark recede
-ahead of a 520 ms scene dissolve. Show the status text only for a longer
-wait. Reduced motion uses the still and has no minimum duration.
+Keep the archive’s stepped V, the VT323 lettering and their spacing. A
+crimson pulse meets the inset as the silhouette appears. A shaft from
+upper left catches the rim, then a moving reflection crosses the chrome
+and the lettering in sequence. The camera settles before the handoff at
+2500 ms. Fade the mark and light first within a 640 ms dissolve. Use a
+still for reduced motion and delayed reads, with no repeating effects.
+
+The original light plate contains only procedural haze, rays and dust; it
+is optional. Crop it around the V without rotating or scaling an oversized
+animated layer. Keep reflections inside the shared vector path and animate
+only transforms and opacity. No video, runtime particle loop or external art.
 
 ### Cinematic game profiles
 
