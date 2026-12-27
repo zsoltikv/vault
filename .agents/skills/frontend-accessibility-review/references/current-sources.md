@@ -1,0 +1,3 @@
+- web.dev Learn Performance: https://web.dev/learn/performance
+- W3C WCAG 2.2 Recommendation: https://www.w3.org/TR/WCAG22/
+- MDN Accessibility guide: https://developer.mozilla.org/en-US/docs/Web/Accessibility
