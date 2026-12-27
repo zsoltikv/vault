@@ -1,3 +1,4 @@
+import { waitForOpening } from "./opening";
 import { readFile } from "node:fs/promises";
 import {
   expect,
@@ -241,6 +242,7 @@ async function exercisePush(
   if (multiTab) {
     const other = await context.newPage();
     await other.goto(base + "#settings");
+    await waitForOpening(other);
     const otherSettings = other.getByRole("region", { name: "Notifications" });
     const otherEnable = otherSettings.getByRole("button", {
       name: "Enable on this device",
@@ -281,10 +283,12 @@ async function exercisePush(
 }
 async function login(page: Page) {
   await page.goto(base);
+  await waitForOpening(page);
   await page.getByRole("button", { name: "Continue with GitHub" }).click();
   await page.waitForURL("https://fixture.supabase.co/auth/v1/authorize**");
   expect(new URL(page.url()).searchParams.get("redirect_to")).toBe(base);
   await page.goto(base + "?code=fixture-code");
+  await waitForOpening(page);
 }
 test("owner restoration reads from the server after reload and fresh login after deletion (mock transport)", async ({
   page,
@@ -352,6 +356,7 @@ test("OAuth cancellation and archive connectivity failure can recover without a 
   let unavailable = true;
   await providerFixture(context, true, false, () => unavailable);
   await page.goto(base + "?error=access_denied");
+  await waitForOpening(page);
   await expect(page.getByRole("alert")).toContainText(
     "account request did not finish",
   );
@@ -851,46 +856,47 @@ for (const mode of ["slow", "skip", "activate", "reduce", "timeout"] as const) {
       { times: 1 },
     );
     const read = page.waitForRequest("**/rest/v1/collection_entries?*");
-    await page.reload();
+    await page.goto("about:blank");
+    await page.goto(base);
     await read;
     const opening = page.locator(".opening");
-    if (mode === "slow") {
-      await page.clock.fastForward(3000);
-      await expect(opening).toHaveAttribute("data-phase", "settled");
-    } else if (mode === "activate") {
-      const skip = page.getByRole("button", { name: "Skip intro" });
-      if (test.info().project.use.hasTouch) await skip.tap();
+    await expect(opening).toHaveAttribute("data-cut", "full");
+    await page.clock.fastForward(350);
+    await expect(opening.locator(".opening-mark")).toBeVisible();
+    if (mode === "activate") {
+      if (test.info().project.use.hasTouch)
+        await page.touchscreen.tap(155, 260);
       else {
         await page.keyboard.press("Tab");
-        await expect(skip).toBeFocused();
         await page.keyboard.press("Enter");
       }
     } else if (mode === "skip") {
       await page.keyboard.press("Escape");
     }
-    if (mode === "reduce" || mode === "skip" || mode === "activate") {
-      await expect(opening).toHaveAttribute("data-phase", "done");
-      expect(
-        await opening.evaluate(
-          (el) => el.getAnimations({ subtree: true }).length,
-        ),
-      ).toBe(0);
-    }
+    await expect(opening).toHaveAttribute("data-phase", "playing");
+    await page.clock.fastForward(4010);
+    await expect(opening).toHaveAttribute("data-phase", "settled");
+    await expect(opening.locator(".opening-type")).toBeVisible();
+    await expect(opening.locator("[stroke-dasharray]")).toHaveCount(0);
+    await expect(opening.locator("canvas,button")).toHaveCount(0);
+    await expect(opening.getByRole("status")).toHaveClass("sr-only");
     await expect(page.getByRole("main")).toHaveCount(0);
     if (mode === "timeout") {
       await page.clock.fastForward(30_000);
+    } else {
+      await page.clock.fastForward(4000);
+      await expect(opening).toHaveAttribute("data-frame", "259");
+      release();
+    }
+    await expect(opening).toHaveAttribute("data-phase", "leaving");
+    await page.clock.fastForward(140);
+    await expect(opening).toHaveCount(0);
+    if (mode === "timeout") {
       await expect(page.getByRole("alert")).toContainText(
         "could not be loaded",
       );
-      await expect(opening).toHaveCount(0);
       await page.getByRole("button", { name: "Try again" }).click();
-    } else {
-      await expect(opening.locator(".opening-status")).toBeVisible();
-    }
-    release();
-    if (mode === "slow") {
-      await expect(opening).toHaveAttribute("data-phase", "leaving");
-      await page.clock.fastForward(640);
+      release();
     }
     await expect(page.getByRole("main")).toBeFocused();
     await page.getByRole("link", { name: "Movies", exact: true }).click();

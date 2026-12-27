@@ -1,3 +1,4 @@
+import { waitForOpening } from "./opening";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -95,6 +96,8 @@ test("the production worker controls the scope and recovers from offline navigat
   ).toBeVisible();
   await context.setOffline(false);
   await page.getByRole("link", { name: "Try again" }).click();
+  await expect(page.locator(".opening")).toHaveAttribute("data-cut", "full");
+  await waitForOpening(page);
   await expect(page.getByRole("heading", { name: "VAULT" })).toBeVisible();
 });
 

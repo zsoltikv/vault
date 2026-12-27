@@ -107,16 +107,7 @@ export function OwnerAccess() {
     return () => window.clearTimeout(timer);
   }, [pending, attempt]);
 
-  const failed =
-    view.state === "error" ||
-    view.state === "expired" ||
-    view.state === "denied" ||
-    (actionError && view.state === "signed-out");
-  return (
-    <Opening pending={pending} failed={failed}>
-      {!pending && renderView()}
-    </Opening>
-  );
+  return <Opening pending={pending}>{!pending && renderView()}</Opening>;
 
   function renderView() {
     if (view.state === "owner")

@@ -1,4 +1,4 @@
-html:has(.opening:not([data-phase="leaving"])) {
+html:has(.opening) {
   overflow: hidden;
 }
 
@@ -6,249 +6,92 @@ html:has(.opening:not([data-phase="leaving"])) {
   position: fixed;
   inset: 0;
   z-index: 1000;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  isolation: isolate;
-  background: black;
-  --lockup: min(68vw, 55vh, clamp(265px, 27vw, 470px));
-}
-
-.opening-lockup {
-  position: relative;
-  width: var(--lockup);
-}
-.opening-lockup svg {
-  display: block;
-  position: relative;
+  margin: 0;
+  padding: 0;
+  border: none;
   width: 100%;
-}
-.opening-lockup text {
-  font: 400 100px var(--terminal);
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  background: #000;
+  color: #ff3447;
 }
 
-/* The shaft meets the V, not the viewport center. */
-.opening-light {
+.opening::backdrop {
+  background: black;
+}
+
+.opening-screen,
+.opening-screen canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.opening-screen canvas {
+  transform: translateZ(0);
+}
+
+.opening-signal {
   position: absolute;
   left: 50%;
-  top: 25%;
-  width: min(440%, 100vw);
-  height: calc(var(--lockup) * 2.75);
-  translate: -50% -45%;
-  background: url("../features/launch/shaft.webp") center / cover no-repeat;
+  transform: translate(-50%, -50%);
+  width: min(94vw, 161vh);
+  will-change: opacity;
+  animation: phosphor-voltage 890ms steps(1) infinite;
 }
 
-/* The narrow pulse hits the center of the mark's inset at y=24.5 / 184. */
-.opening-charge {
-  position: absolute;
-  width: 260%;
-  height: 39%;
-  left: -80%;
-  top: 13.32%;
-  translate: 0 -50%;
-  opacity: 0;
-  background:
-    radial-gradient(ellipse 8% 2% at center, white, transparent),
-    radial-gradient(
-      ellipse 43% 1.1% at center,
-      #ff8191,
-      #ff0a35 35%,
-      transparent
-    ),
-    radial-gradient(ellipse 38% 5% at center, #e70a28ab, transparent),
-    radial-gradient(ellipse 24% 45% at center, #d2133588, transparent);
+.opening-signal[data-scene="wordmark"] {
+  width: min(max(32vw, 48vmin), 59vh);
 }
-.opening-charge::after {
+
+.opening-signal[data-lit="true"]::before {
   content: "";
   position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(ellipse 5% 1.7%, white, transparent),
-    radial-gradient(ellipse 7% 15%, var(--crimson), transparent);
+  inset: -65% 25%;
+  background: radial-gradient(
+    ellipse,
+    #a200214d,
+    #78001421 38%,
+    transparent 70%
+  );
 }
-.opening-dust {
-  opacity: 0;
+
+.opening-signal[data-scene="wordmark"]::before {
+  inset: -100% -40%;
 }
-.opening-lockup::after {
-  content: "";
-  position: absolute;
-  width: 40%;
-  aspect-ratio: 1;
-  left: 32.5%;
-  top: 4%;
-  translate: -50% -50%;
-  background:
-    radial-gradient(ellipse 50% 1%, #fff, transparent),
-    radial-gradient(ellipse 2% 18%, #fff, transparent),
-    radial-gradient(circle closest-side, #fff, #d3ddff4a 23%, transparent 75%);
-  opacity: 0;
-}
-.opening-glint {
-  transform-box: fill-box;
-  transform: translateX(-110%);
-}
-.opening-status {
-  position: absolute;
-  top: calc(100% + 28px);
+
+.opening-signal svg {
+  display: block;
   width: 100%;
-  text-align: center;
-  color: var(--silver);
-  font: var(--caption);
-}
-.opening-skip {
-  position: absolute;
-  inset: 0;
-  outline: none;
-  cursor: default;
-  touch-action: manipulation;
-}
-.opening-skip span {
-  position: absolute;
-  right: max(24px, env(safe-area-inset-right));
-  bottom: max(24px, env(safe-area-inset-bottom));
-  font: var(--caption);
-  opacity: 0;
-}
-.opening-skip:focus-visible span {
-  opacity: 1;
-  outline: 2px solid var(--focus);
-  outline-offset: 6px;
+  height: auto;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .opening:not([data-phase="done"]) {
-    .opening-lockup::after {
-      animation: opening-catch 640ms 900ms ease-in-out both;
-    }
-
-    .opening-dust {
-      animation: opening-drift 1910ms 380ms ease-in-out both;
-    }
-    .opening-light {
-      animation: opening-shaft 1350ms ease-in-out both;
-    }
-    .opening-charge {
-      animation: opening-ignite 1470ms both;
-    }
-    .opening-charge::after {
-      animation: opening-current 780ms cubic-bezier(0.3, 0, 0.4, 1) both;
-    }
-    .opening-lockup svg {
-      animation: opening-approach 1790ms 330ms var(--ease-archive) both;
-    }
-    .opening-face {
-      animation: opening-develop 940ms 760ms ease-in-out both;
-    }
-    .opening-core {
-      animation: opening-develop 300ms 470ms both;
-    }
-    .opening-word {
-      animation: opening-develop 680ms 1150ms ease-out both;
-    }
-    .opening-glint {
-      animation: opening-sweep 880ms 940ms ease-in-out both;
-    }
-    .opening-word .opening-glint {
-      animation-delay: 1190ms;
-    }
-  }
-  .opening[data-phase="settled"] .opening-status {
-    animation: opening-develop var(--motion-scene) both;
-  }
-  .opening[data-phase="leaving"] .opening-lockup {
-    animation: opening-dissolve 370ms ease-in-out both;
-  }
-  .opening[data-phase="leaving"] {
-    animation-name: opening-dissolve;
-    animation-timing-function: ease-in-out;
-    animation-fill-mode: both;
-  }
+.opening-mark {
+  overflow: visible;
 }
 
-@keyframes opening-shaft {
-  from {
-    opacity: 0;
-  }
-  32% {
-    opacity: 0.2;
-  }
+.opening-type {
+  overflow: hidden;
 }
-@keyframes opening-ignite {
-  0% {
-    opacity: 0;
-    transform: scaleX(0.62);
-  }
-  24% {
-    opacity: 0.63;
-  }
-  40% {
-    opacity: 1;
-    transform: scaleX(1);
-  }
-  100% {
-    opacity: 0;
-    transform: scaleX(0.65);
-  }
-}
-@keyframes opening-current {
-  from {
-    transform: translateX(-48%);
-  }
-  to {
-    transform: translateX(0);
-  }
-}
-@keyframes opening-approach {
-  from {
-    opacity: 0;
-    transform: scale(0.91);
-  }
-  26% {
-    opacity: 1;
-  }
-  to {
-    transform: none;
-  }
-}
-@keyframes opening-develop {
-  from {
-    opacity: 0;
-  }
-}
-@keyframes opening-sweep {
-  from {
-    transform: translateX(-110%) skewX(-23deg);
-  }
-  to {
-    transform: translateX(420%) skewX(-23deg);
-  }
-}
-@keyframes opening-dissolve {
-  to {
-    opacity: 0;
-  }
-}
-@keyframes opening-catch {
+
+@keyframes phosphor-voltage {
   0%,
-  100% {
-    opacity: 0;
-    transform: scale(0.3);
+  34%,
+  62%,
+  95% {
+    opacity: 1;
   }
-  45% {
-    opacity: 0.95;
-    transform: scale(1);
+  13%,
+  70% {
+    opacity: 0.97;
   }
-}
-@keyframes opening-drift {
-  from {
-    opacity: 0;
-    transform: scale(1.13) translate(-4px, 6px);
-  }
-  45% {
-    opacity: 0.8;
-  }
-  to {
-    opacity: 0;
-    transform: scale(0.97) translate(3px, -6px);
+  30%,
+  59%,
+  91% {
+    opacity: 0.93;
   }
 }

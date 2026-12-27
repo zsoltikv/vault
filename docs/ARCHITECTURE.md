@@ -4,12 +4,30 @@
 
 Vite bundles a strict TypeScript React client. Tailwind v4 integrates through its Vite plugin. The app entry renders owner access; signed-out and unavailable states use the public launch shell, while verified owners reach the archive. Shared CSS owns tokens, layout and original artwork. Without public Supabase configuration the shell makes no backend requests. Configured builds use the private core below. Browser requests use the repository base path and hash routes so refreshes resolve to the static entry. Vitest checks rendered content; Playwright exercises the production preview. CI separates the read-only verification job from the Pages deployment identity.
 
-The document-scoped opening runs alongside Auth and archive reads, never
-as a prerequisite for them. The destination mounts inert until handoff;
-focus, search shortcuts and native modal promotion wait, not route or data
-resolution. Escape, a tap or reduced motion removes only the cinematic wait.
-A pending read holds the still; after 30 seconds the existing recovery UI
-offers a retry. Access failures bypass the animation. No launch flag is stored.
+The opening runs alongside Auth and archive reads. The destination mounts
+inert: focus, shortcuts and native detail dialogs wait, not route or data
+resolution. A top-layer dialog also covers an already-open search on resume.
+The presentation clock stops on the completed wordmark if the owner read
+is pending. Once ready, including a terminal access error, the signal tears
+away. The 30-second recovery and retry remain owned by OwnerAccess; another
+pending read after handoff shows the settled mark, not a new intro.
+
+- A new document defaults to the full cut. [Navigation Timing](https://developer.mozilla.org/en-US/docs/Web/API/PerformanceNavigationTiming/type)
+  identifies reloads and history traversals for the short cut. A hash or
+  menu change creates no document and cannot start playback.
+- A [visibility change](https://developer.mozilla.org/en-US/docs/Web/API/Document/visibilitychange_event)
+  to hidden unmounts the signal and cancels its timer. The next visible
+  presentation plays the short cut, including after an interrupted opening.
+  [Pagehide](https://developer.mozilla.org/en-US/docs/Web/API/Window/pagehide_event)
+  and [pageshow](https://developer.mozilla.org/en-US/docs/Web/API/Window/pageshow_event)
+  feed the same latch for history-cache restores. A document first opened
+  in the background waits for its first presentation. Focus alone does nothing.
+- [WebKit can suspend iOS pages](https://webkit.org/blog/8970/how-web-content-can-affect-power-usage/).
+  A mobile process can disappear without a final event. A fresh navigation
+  after termination plays in full, but a system restoration reported as a
+  reload/history traversal gets the short cut. Conversely, a discarded tab
+  reopened as a new navigation gets the full cut. No web API used here
+  proves force-quit. No stored flags, age thresholds or worker changes.
 
 ## Private data path
 
