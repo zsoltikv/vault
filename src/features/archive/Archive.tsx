@@ -1,3 +1,5 @@
+import { VaultMark } from "../launch/VaultMark";
+import { useOpening } from "../launch/Opening";
 import { PushSettings } from "../notifications/PushSettings";
 import { BackupSettings } from "../backup/BackupSettings";
 import { flushSync } from "react-dom";
@@ -89,6 +91,7 @@ export function Archive({
       ),
     [collectionEntries],
   );
+  const opening = useOpening();
   const [page, setPage] = useState<Page>(route),
     [density, setDensity] = useState<ArchiveDensity>("gallery"),
     [sort, setSort] = useState("Title"),
@@ -181,6 +184,7 @@ export function Archive({
   }, [page]);
   useEffect(() => {
     // Let a departing modal release the top layer before focusing the new page.
+    if (opening) return;
     if (
       !history.state?.vaultSearch &&
       !history.state?.vaultArtworkDetail &&
@@ -188,7 +192,7 @@ export function Archive({
     ) {
       main.current?.focus({ preventScroll: true });
     }
-  }, [page]);
+  }, [page, opening]);
   useEffect(() => {
     if (activeDetail || !dialogReturn.current) return;
     const { trigger, fallback, x, y } = dialogReturn.current;
@@ -213,6 +217,7 @@ export function Archive({
     });
   }
   useEffect(() => {
+    if (opening) return;
     function shortcut(event: KeyboardEvent) {
       if (
         !(event.ctrlKey || event.metaKey) ||
@@ -232,7 +237,7 @@ export function Archive({
     }
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
-  }, [page]);
+  }, [page, opening]);
   function closeSearch() {
     if (closing.current) return;
     if (history.state?.vaultSearch) {
@@ -313,8 +318,7 @@ export function Archive({
             viewBox="0 0 14 14"
             fill="currentColor"
           >
-            <path d="M0 1h3v3h2v3h1v3h2V7h1V4h2V1h3v4h-2v3h-2v3H9v2H5v-2H4V8H2V5H0Z" />
-            <path d="M6 2h2v3H6Z" />
+            <VaultMark />
           </svg>{" "}
           VAULT <span className="brand-sub">The Living Archive</span>
         </a>

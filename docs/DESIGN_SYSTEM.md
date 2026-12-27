@@ -16,6 +16,15 @@ position in the filtered ordering, never a permanent ID. Compact omits the
 number rail. Use sharp graphite borders, ivory text and crimson selection;
 always pair data states with text.
 
+### Cinematic opening
+
+Use the masthead’s stepped V above the local VT323 wordmark. Start on
+Absolute Black, then bring up a restrained crimson reflection and the Core’s
+dot field. A diagonal mask reveals the lockup from 340 ms; one silver glint
+crosses the mark and letters. Hold until 1950 ms, then let the mark recede
+ahead of a 520 ms scene dissolve. Show the status text only for a longer
+wait. Reduced motion uses the still and has no minimum duration.
+
 ### Cinematic game profiles
 
 The shared console and Steam sheet sets the STIX title directly over the

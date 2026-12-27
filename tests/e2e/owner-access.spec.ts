@@ -822,3 +822,73 @@ test("downloads a private backup and confirms a validated restore in Settings", 
   for (const url of stored)
     expect(url).toMatch(/\/vault\/assets\/[\w-]+\.(js|css)$/);
 });
+
+for (const mode of ["slow", "skip", "reduce", "timeout"] as const) {
+  test(`opening respects archive readiness: ${mode}`, async ({
+    page,
+    context,
+  }) => {
+    await providerFixture(context, true);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await login(page);
+    await expect(page.getByRole("main")).toBeVisible();
+    await page.emulateMedia({
+      reducedMotion: mode === "reduce" ? "reduce" : "no-preference",
+    });
+    const now = Date.now();
+    await page.clock.install({ time: now });
+    await page.clock.pauseAt(now + 2000);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await context.route(
+      "**/rest/v1/collection_entries?*",
+      async (route) => {
+        await gate;
+        await route.fallback();
+      },
+      { times: 1 },
+    );
+    const read = page.waitForRequest("**/rest/v1/collection_entries?*");
+    await page.reload();
+    await read;
+    const opening = page.locator(".opening");
+    if (mode === "slow") {
+      await page.clock.fastForward(3000);
+      await expect(opening).toHaveAttribute("data-phase", "settled");
+    } else if (mode === "skip") {
+      await page.keyboard.press("Escape");
+    }
+    if (mode === "reduce" || mode === "skip") {
+      await expect(opening).toHaveAttribute("data-phase", "done");
+      expect(
+        await opening.evaluate(
+          (el) => el.getAnimations({ subtree: true }).length,
+        ),
+      ).toBe(0);
+    }
+    await expect(page.getByRole("main")).toHaveCount(0);
+    if (mode === "timeout") {
+      await page.clock.fastForward(30_000);
+      await expect(page.getByRole("alert")).toContainText(
+        "could not be loaded",
+      );
+      await expect(opening).toHaveCount(0);
+      await page.getByRole("button", { name: "Try again" }).click();
+    } else {
+      await expect(opening.locator(".opening-status")).toBeVisible();
+    }
+    release();
+    if (mode === "slow") {
+      await expect(opening).toHaveAttribute("data-phase", "leaving");
+      await page.clock.fastForward(520);
+    }
+    await expect(page.getByRole("main")).toBeFocused();
+    await page.getByRole("link", { name: "Movies", exact: true }).click();
+    await expect(
+      page.getByRole("button", { name: /Synthetic archive title/ }),
+    ).toBeVisible();
+    await expect(opening).toHaveCount(0);
+  });
+}

@@ -1930,3 +1930,41 @@ test("release alert opens the exact saved game and exposes opt-in and device sta
   await page.goBack();
   await expect(detail).toHaveCount(0);
 });
+
+test("a cold game link fetches behind the opening and only then takes focus", async ({
+  page,
+  context,
+}) => {
+  const { connect, state } = fixture();
+  const id = "10000000-0000-4000-8000-000000000009";
+  state.saved = true;
+  state.manual = {
+    ...entry("manual", "Wishlist"),
+    id,
+    playstation_status: "Wishlist",
+  };
+  await connect(context);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await signIn(page);
+  await expect(gamesNav(page)).toBeVisible();
+  await page.goto("about:blank");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 2000);
+  await page.goto(base + "#game/" + id);
+  const intro = page.getByRole("button", { name: "Skip intro" });
+  await expect(page.locator("[inert] dialog")).toHaveCount(1);
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await page.keyboard.press("Control+k");
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await intro.click();
+  const dialog = page.getByRole("dialog", { name: game.title });
+  await expect(
+    dialog.getByRole("button", { name: "Close dialog" }),
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator(".opening")).toHaveCount(0);
+  await expect(page).toHaveURL(base + "#game");
+});

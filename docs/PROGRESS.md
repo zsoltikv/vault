@@ -799,3 +799,12 @@ Profile checks cover touch and keyboard use, watch enable/disable, a failed
 change with retained verification details, reduced motion and narrow layouts.
 This is a presentation change only; it does not activate monitoring, send
 notifications or change provider contracts.
+
+## Cinematic opening
+
+The document opens on the archive's stepped mark while owner access and
+the requested route initialize. The reveal plays once; navigation, dialogs,
+retries and refreshes do not restart it. Playwright covers normal and
+cancelled motion, delayed reads, skip, timeout recovery and focus on a
+cold game link with synthetic data. This changes neither the provider
+contracts nor the Pages base path or worker cache policy.
