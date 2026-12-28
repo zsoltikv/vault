@@ -30,20 +30,8 @@ const letters = {
   ],
 } as const;
 
-function registration(frame: number) {
-  if (frame < 144) return 0.028;
-  if (frame < 147) return 0.08;
-  if (frame < 151) return 0.125;
-  if (frame < 156) return 0.17;
-  if (frame < 168) return 0.21;
-  if (frame < 173) return 0.3 + (frame - 168) * 0.047;
-  if (frame < 190) return 0.54;
-  return Math.min(1, 0.54 + (frame - 190) / 50);
-}
-
-function Wordmark({ frame }: { frame: number }) {
+function Wordmark({ frame, progress }: { frame: number; progress: number }) {
   const id = useId();
-  const progress = registration(frame);
   const torn = frame >= 260;
   return (
     <svg className="opening-type" viewBox="0 0 358 100" strokeWidth="9.8">
@@ -145,7 +133,13 @@ function Emblem({ frame }: { frame: number }) {
   );
 }
 
-export function OpeningLockup({ frame }: { frame: number }) {
+export function OpeningLockup({
+  frame,
+  progress = 1,
+}: {
+  frame: number;
+  progress?: number;
+}) {
   const mark = frame >= 60 && frame < 139;
   const type = frame >= 140 && frame < 262;
   return (
@@ -169,7 +163,11 @@ export function OpeningLockup({ frame }: { frame: number }) {
                       : "47.5%",
           }}
         >
-          {mark ? <Emblem frame={frame} /> : <Wordmark frame={frame} />}
+          {mark ? (
+            <Emblem frame={frame} />
+          ) : (
+            <Wordmark frame={frame} progress={progress} />
+          )}
         </div>
       )}
     </div>

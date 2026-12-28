@@ -8,7 +8,12 @@ import {
   type ReactNode,
 } from "react";
 import { OpeningLockup } from "./OpeningLockup";
-import { endFrame, exposure, type Cut } from "./openingTimeline";
+import {
+  endFrame,
+  exposure,
+  wordmarkProgress,
+  type Cut,
+} from "./openingTimeline";
 
 const OpeningContext = createContext(false);
 export const useOpening = () => useContext(OpeningContext);
@@ -35,6 +40,7 @@ function Signal({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [frame, setFrame] = useState(0);
+  const [progress, setProgress] = useState(0);
   const [settled, setSettled] = useState(false);
   const leaving = settled && !pending;
 
@@ -51,18 +57,26 @@ function Signal({
     }
     const start = performance.now();
     let timer: number;
+    let animation: number;
     function tick() {
-      const cue = exposure(performance.now() - start, cut, leaving);
+      const elapsed = performance.now() - start;
+      const cue = exposure(elapsed, cut, leaving);
+      const draw = leaving ? 1 : wordmarkProgress(elapsed, cut);
+      setProgress(draw);
       if (cue.next === null) {
         if (leaving) finish();
         else setSettled(true);
         return;
       }
       setFrame(cue.frame);
-      timer = window.setTimeout(tick, Math.ceil(cue.next));
+      if (draw > 0 && draw < 1) animation = window.requestAnimationFrame(tick);
+      else timer = window.setTimeout(tick, Math.ceil(cue.next));
     }
     tick();
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      window.cancelAnimationFrame(animation);
+    };
   }, [cut, settled, leaving, finish]);
 
   return (
@@ -75,7 +89,7 @@ function Signal({
       data-frame={frame}
       data-phase={leaving ? "leaving" : settled ? "settled" : "playing"}
     >
-      <OpeningLockup frame={frame} />
+      <OpeningLockup frame={frame} progress={progress} />
       <span role="status" className="sr-only">
         Opening your archive…
       </span>

@@ -1,7 +1,7 @@
 export type Cut = "full" | "short";
 
-// Source frame (30 Hz), full ms, return ms. Keep the two registration
-// stalls; reclaim time principally from leader and static exposure.
+// Source frame (30 Hz), full ms, return ms.
+const wordmarkStart = [140, 1667, 780] as const;
 const bendStart = [190, 2810, 1285] as const;
 const bendEnd = [213, 3577, 1630] as const;
 const cues = [
@@ -25,7 +25,7 @@ const cues = [
   [134, 1467, 680],
   [137, 1567, 715],
   [139, 1633, 755],
-  [140, 1667, 780],
+  wordmarkStart,
   [142, 1733, 820],
   [144, 1800, 855],
   [147, 1900, 900],
@@ -53,6 +53,19 @@ const exit = [
   [264, 120, 100],
   [266, 140, 120],
 ] as const;
+
+// Grow the rails across held CRT frames without retiming the signal.
+export function wordmarkProgress(ms: number, cut: Cut) {
+  const column = cut === "full" ? 1 : 2;
+  const start = wordmarkStart[column];
+  const bend = bendStart[column];
+  const end = bendEnd[column];
+  if (ms < start) return 0;
+  if (ms >= end) return 1;
+  if (ms < bend)
+    return 0.028 + (0.54 - 0.028) * ((ms - start) / (bend - start));
+  return 0.54 + 0.46 * ((ms - bend) / (end - bend));
+}
 
 export function exposure(ms: number, cut: Cut, leaving: boolean) {
   const track = leaving ? exit : cues;
