@@ -148,3 +148,10 @@ Replace the silver lockup with the [two-cut signal sequence](DESIGN_SYSTEM.md#cr
 Keep initialization concurrent, resume on foreground, hold for pending reads
 and retain the existing recovery and deep-link behavior. Physical Home Screen
 and app-switcher checks remain separate from browser emulation.
+
+### Crimson CRT archive — feature review
+
+Carry the opening's visual identity into the public Origin and all existing
+archive routes. Preserve the opening and game sheet. Compare desktop, tablet
+and phone renders using synthetic records. Owner review precedes any merge
+or Pages deployment; installed-device acceptance is separate.

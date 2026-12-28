@@ -1,20 +1,37 @@
 # VAULT — The Living Archive
 
-## Astral terminal — local visual review
+## Crimson CRT archive — feature preview
 
-The Memory Core remains the center of the origin and overview. Keep the 11D.2
-geometry, movement controls, still and safe-area tab bar. A faint dot field
-sits behind the sculpture, not over reading surfaces. The stepped V, split
-crimson underline, scan marks and block cursor identify the shell. These
-decorations carry no accessible text.
+The opening cuts to a working instrument, not another intro. The Origin and
+masthead use a fixed SVG print of the completed VAULT rails. Keep the stepped
+emblem at the public entrance. Set navigation, index numbers and short labels
+in tracked system monospace; use system sans for control text, numbers and
+headings, local STIX italic for the final phrase of a scene title and STIX
+regular for editorial titles. Never rasterize text or tint cover art.
 
-Use local [VT323](../public/VT323-OFL.txt) with a monospace fallback and swap
-loading for headings, navigation and short readouts. Keep system sans for
-input, synopsis, platform time and achievement descriptions, monospace for
-small data labels, and STIX for editorial captions. Gallery numbers indicate
-position in the filtered ordering, never a permanent ID. Compact omits the
-number rail. Use sharp graphite borders, ivory text and crimson selection;
-always pair data states with text.
+- [Materials](../src/styles/theme.css) are scoped to the destination.
+  Reserve the opening beam (#ff3447) for large emphasis and narrow lines.
+  Use the lighter phosphor for instruments, pale key light for keyboard
+  focus, etched rules for grouping and brighter edges for controls. Recess
+  fields and raise action keys. Keep state text, checks and icons alongside
+  color; gallery ordinals refer to the current filtered order, not identity.
+- [Scope](../src/styles/scope.css): center the seeded Core over the engraved
+  dial. A single tiled grain texture and fine raster belong to the heading
+  field, not a viewport overlay. Keep the axis outside the control layer.
+  The reticle locks once in 420 ms after handoff or a route change; the
+  small registration error affects the beam only. No recurring flicker.
+- [Shell](../src/styles/terminal.css): horizontal masthead, four readouts
+  and a lead still on wide screens. On phones the scope sits below the
+  headline, above search, a 2×2 index and five safe-area destinations.
+  Keep the scrollable watching rail. On short screens contract the scope
+  rather than shrinking targets. On coarse pointers keep the dial and
+  horizontal axis, but omit the dot mask and blur behind non-game sheets.
+- [Instruments](../src/styles/instruments.css): distinguish browsing,
+  catalog search, film and season sheets, Steam telemetry and numbered
+  settings sections. Use 165 ms activation and finite loading passes.
+  System reduced motion and manual pause leave a composed still; the
+  opening is independent. The [game sheet](../src/styles/game-profile.css)
+  retains its own typography, artwork, glass controls and transitions.
 
 ### Crimson CRT opening
 

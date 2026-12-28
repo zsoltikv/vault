@@ -7,7 +7,7 @@ it("renders the public Origin without exposing the private workspace", () => {
   const html = renderToStaticMarkup(<App />);
   for (const label of [
     "Foundation preview",
-    "Everything leaves a trace.",
+    "Everything leaves a <em>trace.</em>",
     "film",
     "television",
     "games",

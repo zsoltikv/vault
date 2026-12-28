@@ -481,6 +481,11 @@ test("collection headings and toolbar controls fit at the layout breakpoints", a
   await page.goto(fixtureBase);
   await signIn(page);
   await expect(page.locator(".overview-hero .core-print")).toBeVisible();
+  expect(
+    await page
+      .locator(".overview-hero .core")
+      .evaluate((core) => getComputedStyle(core, "::after").animationName),
+  ).toBe("none");
   for (const width of [320, 390, 700, 701, 768, 900, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     for (const [route, title] of [
@@ -602,6 +607,11 @@ test("collection entrances preserve controls and animate only new batch items", 
   const search = page.getByRole("searchbox", { name: "Filter titles" });
   const sort = page.getByRole("combobox", { name: "Sort titles" });
   await expect(sort).toHaveValue("Title");
+  const pulse = () =>
+    page
+      .locator(".core")
+      .evaluate((core) => getComputedStyle(core, "::after").animationName);
+  expect(await pulse()).toBe("scope-lock");
   await expect(tiles.first()).toHaveCSS("animation-duration", "0.28s");
   const entrance = () =>
     tiles.first().evaluate((tile) => getComputedStyle(tile).animationName);
@@ -677,6 +687,7 @@ test("collection entrances preserve controls and animate only new batch items", 
     .uncheck();
   await navigation.getByRole("link", { name: "Movies" }).click();
   await expect(tiles.first()).toHaveCSS("animation-name", "none");
+  expect(await pulse()).toBe("none");
   await tiles.first().click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.locator(".tmdb-detail-poster")).toBeVisible();

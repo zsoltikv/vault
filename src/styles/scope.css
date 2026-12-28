@@ -1,0 +1,406 @@
+/* One calibrated projection per scene. Keep the texture off reading surfaces. */
+.vault-layout {
+  background:
+    radial-gradient(ellipse 52% 360px at 75% 180px, #4b091440, transparent),
+    radial-gradient(ellipse 45% 230px at 0 0, #3e060e42, transparent), #060506;
+}
+.origin-main,
+.overview-hero,
+.core-heading {
+  position: relative;
+  isolation: isolate;
+}
+:is(.origin-main, .overview-hero, .core-heading)::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background:
+    var(--grain), var(--raster),
+    radial-gradient(ellipse 60% 48% at 75% 53%, #980b211e, transparent),
+    radial-gradient(ellipse 20% 5% at 0 54%, #ae0b2338, transparent);
+  mask-image: radial-gradient(ellipse 52% 70%, black 42%, transparent);
+}
+:is(.origin-main, .overview-hero)::after {
+  content: "";
+  position: absolute;
+  inset: 24px 0;
+  pointer-events: none;
+  background:
+    var(--registration) left top,
+    var(--registration) left top,
+    var(--registration) right top,
+    var(--registration) right top,
+    var(--registration) left bottom,
+    var(--registration) left bottom,
+    var(--registration) right bottom,
+    var(--registration) right bottom;
+  background-repeat: no-repeat;
+  background-size:
+    13px 1px,
+    1px 13px;
+  opacity: 0.68;
+}
+.origin .core {
+  margin-inline: 0;
+}
+:is(.origin-main, .overview-hero, .core-heading) .core::before {
+  inset: 2% 0;
+  background:
+    url("./dial.svg") center/contain no-repeat,
+    radial-gradient(
+      ellipse closest-side,
+      #cf112329,
+      #7004151a 72%,
+      transparent
+    );
+}
+.core-surface::before,
+.core-surface::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+.core-surface::before {
+  inset: 0;
+  background: radial-gradient(circle, #ffb4ad57 0.7px, transparent 1px)
+    center/18px 18px;
+  mask-image: radial-gradient(ellipse, black, transparent 72%);
+}
+.core-surface::after {
+  inset: 0 0 0 -6%;
+  background:
+    repeating-linear-gradient(#07040822 0 1px, transparent 1px 4px),
+    linear-gradient(
+        90deg,
+        transparent,
+        #ff465b55 11%,
+        #ffe6d188 15%,
+        transparent 36% 58%,
+        #ff293a85 91%,
+        transparent
+      )
+      center 55% / 100% 1px no-repeat,
+    radial-gradient(
+      ellipse 22% 1.1% at 15% 55%,
+      #ffb5959c,
+      #ff12392e 30%,
+      transparent
+    ),
+    radial-gradient(ellipse 10% 1.5% at 90% 55%, #fc12264f, transparent);
+}
+.core-label {
+  color: #ded8d9;
+}
+.core-label i {
+  border-radius: 0;
+  background: #ff8c93;
+  box-shadow: var(--bloom);
+}
+.core[data-paused] i {
+  background: var(--silver);
+  box-shadow: none;
+}
+.core-heading .core::before {
+  opacity: 0.76;
+}
+.core-heading .core-surface::after {
+  inset-inline: 0;
+}
+.origin .core::before {
+  inset: 10% 0;
+}
+.origin .core-label {
+  bottom: 32px;
+  right: 12px;
+}
+.origin-masthead .brand-sub {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font: var(--read-label);
+}
+.origin-masthead svg {
+  color: var(--beam);
+}
+.archive-wordmark {
+  display: block;
+  color: var(--beam);
+  filter: drop-shadow(0 0 10px #ff002635);
+}
+.archive-wordmark svg {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+}
+.origin h1 {
+  margin: 0;
+  width: min(94%, 490px);
+}
+.origin-tagline {
+  font: 400 clamp(24px, 2.85vw, 53px)/1.12 var(--interface);
+  letter-spacing: -0.036em;
+  margin-top: 30px;
+}
+.origin-intro {
+  font-size: clamp(14px, 1.15vw, 18px);
+}
+.origin .access {
+  margin-top: clamp(24px, 3vw, 52px);
+  padding: 18px 0 2px;
+  max-width: 425px;
+  border-top: 1px solid var(--etch);
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 14px;
+}
+.access > svg {
+  display: block;
+  color: var(--phosphor);
+  margin-top: 2px;
+}
+.access strong {
+  display: block;
+  font: var(--read-label);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+.origin-copy {
+  padding-inline-start: 1.6vw;
+}
+.workspace .hero-heading h1,
+.workspace .collection-heading h1 {
+  font-family: var(--interface);
+  font-weight: 450;
+  letter-spacing: -0.042em;
+  line-height: 1.02;
+  color: #e7e5e5;
+  text-shadow: 0 1px 14px #ffe4dc10;
+}
+.workspace .hero-heading h1 {
+  font-size: min(5.85vw, 112px);
+}
+.workspace .collection-heading h1 {
+  font-size: min(5.1vw, 98px);
+}
+.workspace h1 em,
+.origin-tagline em {
+  font: italic 1.15em/0.8 var(--display);
+  letter-spacing: -0.035em;
+  color: var(--beam);
+  text-shadow: var(--halation);
+}
+.workspace .hero-heading .archive-label,
+.workspace .core-heading .archive-label {
+  display: flex;
+  align-items: center;
+  font: var(--read-label);
+  letter-spacing: 0.19em;
+  gap: 14px;
+  color: #ccc4c6;
+  margin-bottom: 16px;
+}
+:is(.hero-heading, .core-heading) .archive-label::before,
+.workspace .watch-heading h2::before,
+.steam-detail-section > h3::before {
+  content: "";
+  display: inline-block;
+  width: 15px;
+  height: 12px;
+  background: var(--ticks);
+}
+.workspace .watch-heading h2::before {
+  margin-right: 14px;
+}
+@media (min-width: 701px) {
+  .overview-hero {
+    padding: clamp(54px, 4.6vw, 82px) 1vw;
+    min-height: clamp(340px, 31vw, 575px);
+    align-content: center;
+    grid-template-rows: auto auto;
+  }
+  .overview-hero .core {
+    margin: calc(-1 * clamp(46px, 4vw, 70px)) 0
+      calc(-1 * clamp(42px, 3.8vw, 68px)) 0;
+  }
+  .hero-search {
+    width: min(94%, 520px);
+  }
+}
+@media (max-width: 700px) {
+  :is(.origin-main, .overview-hero)::after {
+    inset: 16px 0;
+  }
+  .overview-hero::after {
+    bottom: 86px;
+  }
+  :is(.origin-main, .overview-hero, .core-heading)::before {
+    background-position: center;
+    opacity: 0.7;
+  }
+  .workspace .hero-heading h1 {
+    font-size: min(11.45vw, 72px);
+  }
+  .workspace .collection-heading h1 {
+    font-size: min(8.7vw, 55px);
+  }
+  .workspace :is(.hero-heading, .core-heading) .archive-label {
+    font-size: 11px;
+    margin-bottom: 10px;
+  }
+  .overview-hero .core {
+    margin: 0;
+  }
+  .core-surface::after {
+    inset-inline: 0;
+  }
+  .overview-hero .core::before,
+  .origin .core::before {
+    opacity: 0.55;
+  }
+  .core-label,
+  .origin .core-label {
+    right: 5px;
+    bottom: 2px;
+  }
+  .origin .core-label {
+    bottom: 15px;
+  }
+  .origin-copy {
+    padding: 40px 10px 0;
+  }
+  .origin h1 {
+    width: min(77%, 340px);
+  }
+  .origin-tagline {
+    margin-top: 18px;
+    font-size: min(7vw, 36px);
+  }
+  .origin .access {
+    margin-top: 16px;
+    padding-top: 14px;
+  }
+  .origin .core {
+    margin-block: 4px 14px;
+  }
+  .origin-masthead .brand-sub {
+    font-size: 10px;
+    gap: 8px;
+  }
+  .hero-heading {
+    padding-inline-start: 10px;
+  }
+  .hero-search {
+    margin-top: 20px;
+  }
+}
+
+/* A single sync pulse on acquisition, never on a timer. Only the reticle
+   can lose registration; content and the actual canvas stay in place. */
+@media (prefers-reduced-motion: no-preference) {
+  :not([inert])
+    > .vault-layout:not([data-collection-motion="paused"])
+    .core:not([data-paused])::after {
+    content: "";
+    position: absolute;
+    inset: 55% 0 auto;
+    pointer-events: none;
+    height: 1px;
+    background: var(--hairbeam);
+    opacity: 0;
+    box-shadow:
+      0 3px #f9324626,
+      0 -2px #ff334522,
+      var(--bloom);
+    animation: scope-lock var(--acquire);
+  }
+  :not([inert])
+    > .vault-layout:not([data-collection-motion="paused"])
+    .core:not([data-paused])::before {
+    animation: registration var(--acquire);
+  }
+  @keyframes scope-lock {
+    0% {
+      transform: scaleX(0.06);
+      opacity: 0;
+    }
+    30% {
+      transform: scaleX(0.84);
+      opacity: 0.85;
+    }
+    43% {
+      transform: translateY(-3px) scaleX(0.8);
+      opacity: 0.4;
+    }
+    100% {
+      transform: scaleX(1);
+      opacity: 0;
+    }
+  }
+  @keyframes registration {
+    from {
+      opacity: 0.1;
+      transform: scale(0.97);
+    }
+  }
+}
+@media (min-width: 701px) and (max-width: 910px) {
+  .dashboard-search kbd {
+    display: none;
+  }
+}
+@media (max-width: 700px) and (max-height: 720px) {
+  .overview-hero .core {
+    height: clamp(135px, 23svh, 165px);
+  }
+  .overview-hero {
+    padding-block: 26px 14px;
+  }
+  .overview-hero::after {
+    inset-block: 10px 78px;
+  }
+  .hero-search {
+    margin-top: 16px;
+  }
+}
+/* A small tiled scan pattern and short light falloff keep touch surfaces
+   free of viewport-sized filters. Preserve the dial and illuminated axis. */
+@media (pointer: coarse) {
+  .vault-layout {
+    background: #080608;
+    --glass-depth: inset 0 1px #ffffff12, inset 0 -1px #000b;
+    --recess: inset 0 1px 2px #000a;
+    --halation: 0 0 9px #ef10342b;
+    --bloom: 0 0 6px #ff193fc4;
+    --raster: linear-gradient(#fff0f206 1px, transparent 1px) left top/100% 4px;
+  }
+  .archive-wordmark {
+    filter: none;
+  }
+  :is(.origin-main, .overview-hero, .core-heading)::before {
+    mask-image: none;
+    background:
+      var(--grain),
+      radial-gradient(ellipse closest-side, #610c1c38, transparent);
+  }
+  .core-surface::before {
+    display: none;
+  }
+  .core-surface::after {
+    background: linear-gradient(
+        90deg,
+        transparent,
+        #ff465b55 11%,
+        #ffe6d188 15%,
+        transparent 36% 58%,
+        #ff293a85 91%,
+        transparent
+      )
+      center 55% / 100% 1px no-repeat;
+  }
+  .metrics::after {
+    display: none;
+  }
+}

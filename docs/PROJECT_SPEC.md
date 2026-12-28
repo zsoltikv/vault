@@ -19,7 +19,7 @@ Deliver an installable PWA under `/vault/`. Offline navigation shows a connectio
 
 Out of scope: ratings, favorites, personal reviews/notes, completion dates, episode tracking, public registration and multi-user operation. The signed-out screen provides owner access without displaying private collection data.
 
-Visual identity: follow the approved [Image Gateway design system](DESIGN_SYSTEM.md) and its independent desktop and iPhone references. This approval changes presentation targets, not collection behavior.
+Visual identity: the [Crimson CRT archive](DESIGN_SYSTEM.md) continues the approved opening across the Origin and owner workspace. Keep the independent desktop and phone layouts, the cinematic game profile and all collection behavior.
 
 ## Game collection contexts
 

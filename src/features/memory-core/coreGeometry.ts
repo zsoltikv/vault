@@ -8,7 +8,7 @@ export const presets = {
     tempo: 1,
     breath: 1,
     phase: 0,
-    exposure: 1.16,
+    exposure: 1.38,
     fill: 1,
     fps: 30,
   },
@@ -21,7 +21,7 @@ export const presets = {
     tempo: 0.7,
     breath: 0.68,
     phase: 0.12,
-    exposure: 1.03,
+    exposure: 1.3,
     fill: 0.95,
     fps: 27,
   },
@@ -154,9 +154,9 @@ export function grainField(variant: CoreVariant, count: number) {
     const light = Math.min(
       1,
       0.28 +
-        0.42 * grazing ** 1.42 +
+        0.52 * grazing ** 1.42 +
         0.27 * seam +
-        0.23 * lip +
+        0.33 * lip +
         0.12 * spark ** 5,
     );
     const division = 0.51 + 0.44 * Math.sin(u * 3.15 + band * 2.4) + 0.26 * v;

@@ -89,15 +89,7 @@ svg {
   color: var(--warning);
 }
 
-@font-face {
-  font-family: "VAULT Terminal";
-  src: url("./fonts/VT323-Regular.ttf") format("truetype");
-  font-display: swap;
-}
-
 :root {
-  --terminal: "VAULT Terminal", var(--mono);
-  --readout: 400 19px/1.1 var(--terminal);
   --signal: #ff4866;
   --panel: #111114;
   --rule: 1px solid #38383e;
@@ -106,4 +98,34 @@ svg {
     var(--signal) 0 3px,
     transparent 3px 6px
   );
+}
+
+/* CRT materials belong to the destination, never the top-layer opening. */
+.vault-layout {
+  --beam: #ff3447;
+  --phosphor: #ff5363;
+  --ember: #ff344724;
+  --bloom: 0 0 6px #ff193fc4, 0 0 19px #ed002b75;
+  --halation: 0 0 22px #ef103444;
+  --glass-edge: #766b70;
+  --etch: #393338;
+  --glass: linear-gradient(118deg, #201b1ebd, #0d0c0efa 58%, #191517de);
+  --glass-depth: inset 0 1px #ffffff0f, inset 0 -1px #000b, 0 6px 16px #0003;
+  --recess: inset 0 2px 6px #000a, 0 1px #ffffff09;
+  /* Static 96px monochrome noise, 4 alpha levels; no runtime filter. */
+  --grain: url("./grain.png");
+  --raster: repeating-linear-gradient(#fff0f206 0 1px, transparent 1px 4px);
+  --hairbeam: linear-gradient(
+    90deg,
+    transparent,
+    var(--beam) 29%,
+    #ffd8cf 50%,
+    var(--beam) 71%,
+    transparent
+  );
+  --registration: linear-gradient(var(--phosphor), var(--phosphor));
+  --key-light: #ff8c99;
+  --read-label: 500 12px/1.45 var(--mono);
+  --ignite: 165ms cubic-bezier(0.16, 0.76, 0.32, 1);
+  --acquire: 420ms var(--ease-archive);
 }

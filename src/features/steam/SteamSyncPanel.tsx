@@ -157,7 +157,7 @@ export function SteamSyncPanel({
       className="steam-sync steam-detail-section"
       aria-label="Steam synchronization"
     >
-      <h2>Steam synchronization</h2>
+      <h2 className="sr-only">Steam synchronization</h2>
       <dl className="steam-facts">
         <div>
           <dt>Last successful library sync</dt>
