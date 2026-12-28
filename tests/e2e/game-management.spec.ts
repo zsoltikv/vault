@@ -1,3 +1,4 @@
+import { waitForOpening } from "./opening";
 import {
   expect,
   test,
@@ -300,9 +301,11 @@ function fixture(seeded: { addedAt: string; details: GameDetails }[] = []) {
 
 async function signIn(page: Page) {
   await page.goto(base);
+  await waitForOpening(page);
   await page.getByRole("button", { name: "Continue with GitHub" }).click();
   await page.waitForURL("https://fixture.supabase.co/auth/v1/authorize**");
   await page.goto(base + "?code=fixture-code");
+  await waitForOpening(page);
 }
 
 const gamesNav = (page: Page) =>
@@ -1953,12 +1956,15 @@ test("a cold game link fetches behind the opening and only then takes focus", as
   await page.clock.install({ time: now });
   await page.clock.pauseAt(now + 2000);
   await page.goto(base + "#game/" + id);
-  const intro = page.getByRole("button", { name: "Skip intro" });
+  const intro = page.locator(".opening");
   await expect(page.locator("[inert] dialog")).toHaveCount(1);
-  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await expect(page.locator("[inert] dialog[open]")).toHaveCount(0);
   await page.keyboard.press("Control+k");
-  await expect(page.locator("dialog[open]")).toHaveCount(0);
-  await intro.click();
+  await expect(page.locator("[inert] dialog[open]")).toHaveCount(0);
+  await expect(intro).toHaveAttribute("data-cut", "full");
+  await page.clock.fastForward(4360);
+  await expect(intro).toHaveAttribute("data-phase", "leaving");
+  await page.clock.fastForward(140);
   const dialog = page.getByRole("dialog", { name: game.title });
   await expect(
     dialog.getByRole("button", { name: "Close dialog" }),

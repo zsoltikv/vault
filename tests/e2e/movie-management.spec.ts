@@ -1,3 +1,4 @@
+import { waitForOpening } from "./opening";
 import {
   expect,
   test,
@@ -487,9 +488,11 @@ async function setupMovieFixture(
 
 async function login(page: Page) {
   await page.goto(base);
+  await waitForOpening(page);
   await page.getByRole("button", { name: "Continue with GitHub" }).click();
   await page.waitForURL("https://fixture.supabase.co/auth/v1/authorize**");
   await page.goto(base + "?code=fixture-code");
+  await waitForOpening(page);
 }
 
 test("add identical-title movie with different TMDB ID, change status, remove with confirmation", async ({

@@ -16,19 +16,35 @@ position in the filtered ordering, never a permanent ID. Compact omits the
 number rail. Use sharp graphite borders, ivory text and crimson selection;
 always pair data states with text.
 
-### Cinematic opening 2.0
+### Crimson CRT opening
 
-Keep the archive’s stepped V, the VT323 lettering and their spacing. A
-crimson pulse meets the inset as the silhouette appears. A shaft from
-upper left catches the rim, then a moving reflection crosses the chrome
-and the lettering in sequence. The camera settles before the handoff at
-2500 ms. Fade the mark and light first within a 640 ms dissolve. Use a
-still for reduced motion and delayed reads, with no repeating effects.
+The [startup reference](https://videopress.com/v/UXkCe7Hg) was decoded from
+the supplied MP4, 266 frames at 30 fps (8.867 s of video). The table uses
+zero-based source frames. Only timing and visual observations inform the
+implementation; no source media, captured cursor, logos or audio ship.
 
-The original light plate contains only procedural haze, rays and dust; it
-is optional. Crop it around the V without rotating or scaling an oversized
-animated layer. Keep reflections inside the shared vector path and animate
-only transforms and opacity. No video, runtime particle loop or external art.
+| Source frames | Full / return start (ms) | Picture                                                                                                                                              |
+| ------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0–59          | 0 / 0                    | Near-black leader, then isolated signal specks.                                                                                                      |
+| 60–68         | 200 / 130                | Creative Assembly: two discrete left-hand contours, not a moving stamp.                                                                              |
+| 69–84         | 500 / 248                | Solid center energizes. Right contours at 72 and 76; top and bottom raster bands at 83–84.                                                           |
+| 85–136        | 1033 / 505               | Center holds slightly above mid-screen; sparse dropouts and a lower-edge disturbance.                                                                |
+| 137–141       | 1567 / 715               | Picture jumps up. Frame 139 has a bright horizontal bar but no logo. The first SEGA strokes register high at 140, not after an invented black pause. |
+| 142–167       | 1733 / 820               | Separated strokes settle into place, grow in small increments and stall behind horizontal noise.                                                     |
+| 168–189       | 2370 / 1090              | Corners turn rapidly, then the incomplete shapes hold from 173.                                                                                      |
+| 190–212       | 2810 / 1285              | Parallel rails wrap and meet in their fixed letter positions.                                                                                        |
+| 213–259       | 3577 / 1630              | Complete wordmark, faint voltage variation and isolated sync marks. Extend here only for pending access.                                             |
+| 260–265       | 4360 / 1880              | Horizontal split, loss of synchronization, black; handoff at 4500 / 2000 ms.                                                                         |
+
+Reuse the masthead's stepped V and detached center pin at five registrations.
+The flanking impressions are hairline contours; only the center fills.
+VAULT is five original SVG glyphs, not type: paired rails, angled V/A,
+rounded U and L returns and split T stem. Each rail grows in both directions
+from a different point. No moving camera, chrome, particles, music or skip.
+Both cuts retain movement even with reduced motion; this exception is local
+to the opening. Use restrained crimson peaks instead of the source's white
+flashes. The fixed-resolution interference raster is expendable; the vectors
+remain sharp without canvas and the slow-read hold uses only CSS opacity.
 
 ### Cinematic game profiles
 

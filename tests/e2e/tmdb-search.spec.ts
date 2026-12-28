@@ -1,3 +1,4 @@
+import { waitForOpening } from "./opening";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import type { GameSummary } from "../../src/services/igdb";
 
@@ -255,9 +256,11 @@ async function setupArchive(context: BrowserContext) {
 
 async function login(page: Page) {
   await page.goto(base);
+  await waitForOpening(page);
   await page.getByRole("button", { name: "Continue with GitHub" }).click();
   await page.waitForURL("https://fixture.supabase.co/auth/v1/authorize**");
   await page.goto(base + "?code=fixture-code");
+  await waitForOpening(page);
 }
 
 test("global TMDB search, categories, pagination, duplicate detection, details, and rate-limit", async ({

@@ -142,8 +142,9 @@ verify locally in desktop Chromium and iPhone-profile WebKit. No data-model,
 Backup v3, Steam synchronization or Web Push work is in scope. Hosted rollout
 and physical-device acceptance are separate from this local milestone.
 
-### Cinematic opening 2.0
+### Crimson CRT opening
 
-Keep the [crimson and silver reveal](DESIGN_SYSTEM.md#cinematic-opening-20)
-independent of data readiness. Preserve reduced motion, skip, deep links,
-recovery and the existing archive and game profiles.
+Replace the silver lockup with the [two-cut signal sequence](DESIGN_SYSTEM.md#crimson-crt-opening).
+Keep initialization concurrent, resume on foreground, hold for pending reads
+and retain the existing recovery and deep-link behavior. Physical Home Screen
+and app-switcher checks remain separate from browser emulation.

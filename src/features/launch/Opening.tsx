@@ -1,101 +1,149 @@
 import {
   createContext,
+  useCallback,
   useContext,
-  useEffect,
+  useLayoutEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { OpeningLockup } from "./OpeningLockup";
+import { endFrame, exposure, type Cut } from "./openingTimeline";
 
 const OpeningContext = createContext(false);
 export const useOpening = () => useContext(OpeningContext);
-const motionQuery = "(prefers-reduced-motion: reduce)";
-const revealMs = 2500;
-const dissolveMs = 640;
 
-// Keep the destination mounted and loading, but do not hand off focus or
-// promote native dialogs to the top layer until the opening has left.
+function initialCut(): Cut {
+  const navigation =
+    typeof window !== "undefined" &&
+    (performance.getEntriesByType("navigation")[0] as
+      PerformanceNavigationTiming | undefined);
+  return navigation &&
+    (navigation.type === "reload" || navigation.type === "back_forward")
+    ? "short"
+    : "full";
+}
+
+function Signal({
+  cut,
+  pending,
+  finish,
+}: {
+  cut: Cut;
+  pending: boolean;
+  finish: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [frame, setFrame] = useState(0);
+  const [settled, setSettled] = useState(false);
+  const leaving = settled && !pending;
+
+  useLayoutEffect(() => {
+    const screen = dialog.current!;
+    screen.showModal();
+    return () => screen.close();
+  }, []);
+
+  useLayoutEffect(() => {
+    if (settled && !leaving) {
+      setFrame(endFrame);
+      return;
+    }
+    const start = performance.now();
+    let timer: number;
+    function tick() {
+      const cue = exposure(performance.now() - start, cut, leaving);
+      if (cue.next === null) {
+        if (leaving) finish();
+        else setSettled(true);
+        return;
+      }
+      setFrame(cue.frame);
+      timer = window.setTimeout(tick, Math.ceil(cue.next));
+    }
+    tick();
+    return () => window.clearTimeout(timer);
+  }, [cut, settled, leaving, finish]);
+
+  return (
+    <dialog
+      ref={dialog}
+      className="opening"
+      aria-label="VAULT"
+      onCancel={(event) => event.preventDefault()}
+      data-cut={cut}
+      data-frame={frame}
+      data-phase={leaving ? "leaving" : settled ? "settled" : "playing"}
+    >
+      <OpeningLockup frame={frame} />
+      <span role="status" className="sr-only">
+        Opening your archive…
+      </span>
+    </dialog>
+  );
+}
+
+// Keep the destination mounted during playback. Visibility is a return
+// signal, not proof that the OS killed (or kept) a particular process.
 export function Opening({
   pending,
-  failed,
   children,
 }: {
   pending: boolean;
-  failed: boolean;
   children: ReactNode;
 }) {
-  const [phase, setPhase] = useState<"playing" | "settled" | "done">(() =>
-    typeof window !== "undefined" && window.matchMedia(motionQuery).matches
-      ? "done"
-      : "playing",
+  const [cut, setCut] = useState<Cut | null>(initialCut);
+  const [hidden, setHidden] = useState(
+    () => typeof document !== "undefined" && document.hidden,
   );
-  const playing = phase === "playing";
-  const leaving = phase === "settled" && !pending;
-  const visible = pending || (!failed && phase !== "done");
-
-  useEffect(() => {
-    if (phase === "done") return;
-    if (failed) {
-      setPhase("done");
-      return;
+  useLayoutEffect(() => {
+    let background = document.hidden;
+    let presented = !background;
+    function hide() {
+      background = true;
+      setHidden(true);
     }
-    const preference = window.matchMedia(motionQuery);
-    const skip = () => setPhase("done");
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        skip();
-      }
+    function show() {
+      if (!background || document.hidden) return;
+      background = false;
+      if (presented) setCut("short");
+      presented = true;
+      setHidden(false);
     }
-    if (preference.matches) skip();
-    preference.addEventListener("change", skip);
-    window.addEventListener("keydown", onKey);
-    const timer = playing
-      ? window.setTimeout(() => setPhase("settled"), revealMs)
-      : leaving
-        ? window.setTimeout(skip, dissolveMs)
-        : undefined;
+    function visibility() {
+      if (document.hidden) hide();
+      else show();
+    }
+    document.addEventListener("visibilitychange", visibility);
+    window.addEventListener("pagehide", hide);
+    window.addEventListener("pageshow", show);
     return () => {
-      window.clearTimeout(timer);
-      preference.removeEventListener("change", skip);
-      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("pagehide", hide);
+      window.removeEventListener("pageshow", show);
     };
-  }, [failed, leaving, phase, playing]);
-
+  }, []);
+  const finish = useCallback(() => setCut(null), []);
+  const visible = cut !== null || pending || hidden;
   return (
     <OpeningContext.Provider value={visible}>
       <div inert={visible} aria-hidden={visible || undefined}>
         {children}
       </div>
-      {visible && (
-        <div
-          className="opening"
-          data-phase={leaving ? "leaving" : phase}
-          style={{ animationDuration: `${dissolveMs}ms` }}
-        >
-          <div className="opening-lockup">
-            <div className="opening-light" aria-hidden="true" />
-            <div className="opening-charge" aria-hidden="true" />
-            <OpeningLockup />
-            <span
+      {!hidden &&
+        (cut ? (
+          <Signal cut={cut} pending={pending} finish={finish} />
+        ) : (
+          pending && (
+            <div
+              className="opening"
               role="status"
-              className={pending && !playing ? "opening-status" : "sr-only"}
+              aria-label="Opening your archive…"
             >
-              Opening your archive…
-            </span>
-          </div>
-          {playing && (
-            <button
-              type="button"
-              className="opening-skip"
-              aria-keyshortcuts="Escape"
-              onClick={() => setPhase("done")}
-            >
-              <span>Skip intro</span>
-            </button>
-          )}
-        </div>
-      )}
+              <OpeningLockup frame={endFrame} />
+            </div>
+          )
+        ))}
     </OpeningContext.Provider>
   );
 }

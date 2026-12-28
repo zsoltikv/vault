@@ -817,3 +817,26 @@ takes 3.14 seconds. The existing access boundary, skip, reduced motion,
 recovery, routing and focus handoff remain in place. Playwright also checks
 touch and keyboard activation while a real archive read is held by the
 test transport. The light plate is local and non-blocking.
+
+### Crimson CRT opening
+
+Replaced the silver lockup and light plate with a silent two-scene SVG
+signal and bounded canvas interference. See the [source frame breakdown](DESIGN_SYSTEM.md#crimson-crt-opening)
+and [foreground and reload rules](ARCHITECTURE.md#implemented-foundation).
+The full and return cuts run for 4.5 and 2 seconds before any extension
+for a pending read. Neither Escape, tapping nor reduced motion skips them.
+Retries keep the existing access boundary and do not replay the sequence.
+
+Compared desktop and iPhone-profile previews to the supplied video,
+including the one-frame loss of logo, incomplete strokes and closing tear.
+Replaced costly SVG drop shadows after WebKit missed short cues; the edge
+now uses a second vector pass over a local phosphor halo. Unrecorded local
+handoff measurements (full / reload) were 4504 / 2003 ms in desktop Chromium,
+4510 / 2016 ms in iPhone-profile WebKit and 4503 / 2004 ms in Pixel-profile
+Chromium. These are sample DOM timings, not guaranteed display frame rates
+or physical-device measurements. No live provider or production changes.
+
+A headed Chromium tab switch produced native hidden → visible events and
+the short emblem → wordmark → interactive destination handoff, both during
+and after a full opening. WebKit tablet captures covered portrait and
+landscape. A real iOS process termination cannot be verified by this probe.

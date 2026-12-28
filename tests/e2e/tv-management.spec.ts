@@ -1,3 +1,4 @@
+import { waitForOpening } from "./opening";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 const base = "http://127.0.0.1:4174/vault/";
@@ -235,9 +236,11 @@ async function setupTvFixture(
 
 async function login(page: Page) {
   await page.goto(base);
+  await waitForOpening(page);
   await page.getByRole("button", { name: "Continue with GitHub" }).click();
   await page.waitForURL("https://fixture.supabase.co/auth/v1/authorize**");
   await page.goto(base + "?code=fixture-code");
+  await waitForOpening(page);
 }
 
 test("add TV show, track seasons and specials without auto-completing, refresh metadata, and remove", async ({

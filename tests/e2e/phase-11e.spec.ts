@@ -1,3 +1,4 @@
+import { waitForOpening } from "./opening";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import type { CollectionEntry } from "../../src/services/collection";
@@ -387,9 +388,11 @@ async function mockArchive(
 }
 
 async function signIn(page: Page, base = fixtureBase) {
+  await waitForOpening(page);
   await page.getByRole("button", { name: "Continue with GitHub" }).click();
   await page.waitForURL("https://fixture.supabase.co/auth/v1/authorize**");
   await page.goto(base + "?code=fixture-code");
+  await waitForOpening(page);
 }
 
 test("retained Steam achievements keep their verified values and freshness labels", async ({
@@ -1005,6 +1008,7 @@ test("safe mocked preview and visual capture", async ({
       await snapAt(target, tag, width!, height!);
     }
   };
+  await page.locator(".opening").waitFor({ state: "detached" });
   await snap(page, "after-origin");
   await signIn(page);
   await expect(page.locator(".metrics b")).toHaveText(["8", "3", "2", "1"]);

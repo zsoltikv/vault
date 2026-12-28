@@ -1,120 +1,177 @@
+import { useId } from "react";
 import { VaultMark } from "./VaultMark";
+import { Interference } from "./Interference";
 
-export function OpeningLockup() {
+// Each rail has its own ignition point along the path and its own delay.
+// The beam travels both ways from that point, never moving a whole glyph.
+const letters = {
+  V: [
+    ["M4 -3 32 86 Q43 106 54 86 L82 -3", 0.68, 0],
+    ["M16 -3 43 79 70 -3", 0.14, 0.21],
+  ],
+  A: [
+    ["M69 103 97 14 Q108 -6 119 14 L147 103", 0.19, 0.06],
+    ["M81 103 108 21 135 103", 0.54, 0.33],
+    ["M92 80H125", 0.6, 0.08],
+    ["M88 92H129", 0.3, 0.46],
+  ],
+  U: [
+    ["M151 -3 V63 Q151 95 186 95 T221 63 V-3", 0.02, 0.02],
+    ["M163 -3 V63 Q163 83 186 83 T209 63 V-3", 0.69, 0.14],
+  ],
+  L: [
+    ["M236 -3 V68 Q236 95 263 95 H299", 0.96, 0.19],
+    ["M248 -3 V68 Q248 83 263 83 H299", 0.22, 0],
+  ],
+  T: [
+    ["M276 5H358", 0.78, 0.35],
+    ["M276 17 H311 V103", 0.25, 0],
+    ["M358 17 H323 V103", 0.65, 0.12],
+  ],
+} as const;
+
+function registration(frame: number) {
+  if (frame < 144) return 0.028;
+  if (frame < 147) return 0.08;
+  if (frame < 151) return 0.125;
+  if (frame < 156) return 0.17;
+  if (frame < 168) return 0.21;
+  if (frame < 173) return 0.3 + (frame - 168) * 0.047;
+  if (frame < 190) return 0.54;
+  return Math.min(1, 0.54 + (frame - 190) / 50);
+}
+
+function Wordmark({ frame }: { frame: number }) {
+  const id = useId();
+  const progress = registration(frame);
+  const torn = frame >= 260;
   return (
-    <svg aria-hidden="true" viewBox="0 0 280 184">
+    <svg className="opening-type" viewBox="0 0 358 100" strokeWidth="9.8">
       <defs>
-        <linearGradient id="opening-chrome" x2=".28" y2="1">
-          <stop stopColor="#59606d" />
-          <stop offset=".19" stopColor="#fff" />
-          <stop offset=".32" stopColor="#afb7c4" />
-          <stop offset=".45" stopColor="#353b47" />
-          <stop offset=".48" stopColor="#0d0e14" />
-          <stop offset=".65" stopColor="#636674" />
-          <stop offset=".78" stopColor="#f7f8ff" />
-          <stop offset="1" stopColor="#45121c" />
-        </linearGradient>
-        <linearGradient id="opening-rim" x2=".8" y2=".6">
-          <stop stopColor="white" />
-          <stop offset=".24" stopColor="#818a9e" />
-          <stop offset=".43" stopColor="white" />
-          <stop offset=".58" stopColor="#2b2833" />
-          <stop offset=".76" stopColor="#eeeef5" />
-          <stop offset="1" stopColor="var(--signal)" />
-        </linearGradient>
-        <linearGradient id="opening-silver" x2=".04" y2="1">
-          <stop stopColor="white" />
-          <stop offset=".54" stopColor="#dae0ea" />
-          <stop offset=".81" stopColor="#93939f" />
-          <stop offset="1" stopColor="var(--ivory)" />
-        </linearGradient>
-        <linearGradient id="opening-ruby" x2=".24" y2="1">
-          <stop stopColor="#fff5ec" />
-          <stop offset=".18" stopColor="var(--signal)" />
-          <stop offset=".56" stopColor="var(--crimson)" />
-          <stop offset=".9" stopColor="#740017" />
-          <stop offset="1" stopColor="#ff8c9a" />
-        </linearGradient>
-        <linearGradient id="opening-glint">
-          <stop stopColor="white" stopOpacity="0" />
-          <stop offset=".44" stopColor="white" stopOpacity=".14" />
-          <stop offset=".54" stopColor="white" />
-          <stop offset=".6" stopColor="white" stopOpacity=".45" />
-          <stop offset="1" stopColor="white" stopOpacity="0" />
-        </linearGradient>
-        <clipPath id="opening-emblem">
-          <VaultMark />
-        </clipPath>
-        <clipPath id="opening-type">
-          <text x="20 80 140 200 260" y="180" textAnchor="middle">
-            VAULT
-          </text>
-        </clipPath>
+        <g
+          id={id}
+          fill="none"
+          stroke="currentColor"
+
+          strokeLinejoin="round"
+        >
+          {Object.entries(letters).map(([name, rails]) => (
+            <g key={name} data-letter={name}>
+              {rails.map(([path, origin, delay]) => {
+                const length = (progress - delay) / (1 - delay);
+                if (length <= 0) return null;
+                return (
+                  <path
+                    key={path}
+                    d={path}
+                    pathLength="1"
+                    strokeLinecap={length < 0.94 ? "round" : "butt"}
+                    strokeDasharray={length < 1 ? `${length} 2` : undefined}
+                    strokeDashoffset={-origin * (1 - length)}
+                  />
+                );
+              })}
+            </g>
+          ))}
+        </g>
+        {torn && (
+          <>
+            <clipPath id={id + "-top"}>
+              <rect width="358" height="67" />
+            </clipPath>
+            <clipPath id={id + "-bottom"}>
+              <rect y="68" width="358" height="32" />
+            </clipPath>
+          </>
+        )}
       </defs>
-      {/* Round line caps form two sparse groups of motes without a simulation. */}
-      <g className="opening-dust" strokeLinecap="round" fill="none">
-        <path
-          stroke="white"
-          strokeWidth=".95"
-          d="M17 9h0 M29 15h0 M49 32h0 M79 21h0 M63 42h0 M50 40h0 M79 59h0 M98 63h0 M76 50h0 M82 31h0 M39 23h0 M14 57h0 M127 69h0 M170 71h0 M192 59h0"
-        />
-        <path
-          stroke="var(--signal)"
-          strokeWidth="1.25"
-          d="M33 87h0 M54 71h0 M106 100h0 M69 89h0 M205 49h0 M235 56h0 M226 69h0 M211 93h0 M253 71h0 M246 83h0 M179 87h0 M159 110h0"
-        />
-      </g>
-      {/* Every reflection and bevel stays inside the original masthead path. */}
-      <g transform="translate(91 0) scale(7)" clipPath="url(#opening-emblem)">
-        <rect width="14" height="14" fill="#08090c" />
-        <g className="opening-face">
-          <rect width="14" height="14" fill="url(#opening-chrome)" />
-          <path
-            d="M0 9Q3 3 14 2V0H0Z"
-            fill="url(#opening-silver)"
-            opacity=".34"
-          />
-          <path
-            d="M0 14V8Q10 10 14 3V14Z"
-            fill="url(#opening-rim)"
-            opacity=".23"
-          />
-          <g stroke="#10121b" strokeWidth=".50" fill="none">
-            <VaultMark />
-          </g>
-          <g stroke="url(#opening-chrome)" strokeWidth=".41" fill="none">
-            <VaultMark transform="translate(.08 .09)" />
-          </g>
-        </g>
-        <g stroke="url(#opening-rim)" strokeWidth=".19" fill="none">
-          <VaultMark />
-        </g>
-        <rect
-          className="opening-core"
-          x="6"
-          y="2"
-          width="2"
-          height="3"
-          stroke="#fd8993"
-          strokeWidth=".15"
-          fill="url(#opening-ruby)"
-        />
-        <rect
-          className="opening-glint"
-          width="7"
-          height="14"
-          fill="url(#opening-glint)"
-        />
-      </g>
-      <g className="opening-word" clipPath="url(#opening-type)">
-        <rect y="120" width="280" height="64" fill="url(#opening-silver)" />
-        <rect
-          className="opening-glint"
-          width="90"
-          height="184"
-          fill="url(#opening-glint)"
-        />
-      </g>
+      {torn ? (
+        <>
+          <use href={"#" + id} clipPath={`url(#${id}-top)`} />
+          <use href={"#" + id} clipPath={`url(#${id}-bottom)`} x="-29" />
+        </>
+      ) : (
+        <>
+          <use href={"#" + id} strokeWidth="12" opacity=".17" />
+          <use href={"#" + id} />
+        </>
+      )}
     </svg>
+  );
+}
+
+function Emblem({ frame }: { frame: number }) {
+  return (
+    <svg className="opening-mark" viewBox="0 0 82 16">
+      <g
+        fill="none"
+        stroke="currentColor"
+        strokeWidth=".24"
+        strokeLinejoin="round"
+      >
+        {frame < 69 && (
+          <g opacity={frame < 67 ? 0.62 : 0.23}>
+            <VaultMark transform="translate(0 1)" />
+          </g>
+        )}
+        {frame >= 64 && frame < 74 && (
+          <g opacity={frame < 71 ? 0.43 : 0.15}>
+            <VaultMark transform="translate(17 1)" />
+          </g>
+        )}
+        {frame >= 72 && frame < 81 && (
+          <g opacity={frame < 76 ? 0.2 : 0.58}>
+            <VaultMark transform="translate(51 1)" />
+          </g>
+        )}
+        {frame >= 76 && frame < 85 && (
+          <g opacity={frame < 78 ? 0.24 : frame < 81 ? 0.58 : 0.91}>
+            <VaultMark transform="translate(68 1)" />
+          </g>
+        )}
+      </g>
+      {frame >= 69 && (
+        <g
+          fill="currentColor"
+          stroke="currentColor"
+          strokeOpacity=".2"
+          strokeWidth=".2"
+          opacity={frame < 71 ? 0.76 : 1}
+        >
+          <VaultMark transform="translate(34 1)" />
+        </g>
+      )}
+    </svg>
+  );
+}
+
+export function OpeningLockup({ frame }: { frame: number }) {
+  const mark = frame >= 60 && frame < 139;
+  const type = frame >= 140 && frame < 262;
+  return (
+    <div aria-hidden="true" className="opening-screen">
+      <Interference frame={frame} />
+      {(mark || type) && (
+        <div
+          className="opening-signal"
+          data-scene={mark ? "emblem" : "wordmark"}
+          data-lit={frame >= 69}
+          style={{
+            top:
+              frame === 137
+                ? "17%"
+                : frame === 140
+                  ? "28%"
+                  : mark
+                    ? "45%"
+                    : frame === 261
+                      ? "50%"
+                      : "47.5%",
+          }}
+        >
+          {mark ? <Emblem frame={frame} /> : <Wordmark frame={frame} />}
+        </div>
+      )}
+    </div>
   );
 }
