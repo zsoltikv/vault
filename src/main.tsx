@@ -7,6 +7,8 @@ import "./styles/archive.css";
 import "./styles/steam.css";
 import "./styles/memory-core.css";
 import "./styles/terminal.css";
+import "./styles/scope.css";
+import "./styles/instruments.css";
 import "./styles/steam-record.css";
 import "./styles/game-profile.css";
 

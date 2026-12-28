@@ -1,4 +1,4 @@
-import { VaultMark } from "../launch/VaultMark";
+import { ArchiveWordmark } from "./ArchiveWordmark";
 import { useOpening } from "../launch/Opening";
 import { PushSettings } from "../notifications/PushSettings";
 import { BackupSettings } from "../backup/BackupSettings";
@@ -311,16 +311,8 @@ export function Archive({
       </a>
       <header className="archive-header">
         <a className="archive-brand" href="#dashboard" aria-label="VAULT home">
-          <svg
-            aria-hidden="true"
-            width="28"
-            height="28"
-            viewBox="0 0 14 14"
-            fill="currentColor"
-          >
-            <VaultMark />
-          </svg>{" "}
-          VAULT <span className="brand-sub">The Living Archive</span>
+          <ArchiveWordmark />
+          <span className="brand-sub">The Living Archive</span>
         </a>
         <nav className="archive-nav" aria-label="Archive">
           {nav}

@@ -69,6 +69,7 @@ export function MemoryCore({ variant }: { variant: CoreVariant }) {
 
   return (
     <figure
+      data-paused={paused || undefined}
       className="core"
       data-core-variant={variant}
       aria-hidden={!hasControls || undefined}

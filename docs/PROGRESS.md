@@ -840,3 +840,27 @@ A headed Chromium tab switch produced native hidden → visible events and
 the short emblem → wordmark → interactive destination handoff, both during
 and after a full opening. WebKit tablet captures covered portrait and
 landscape. A real iOS process termination cannot be verified by this probe.
+
+### Crimson CRT archive — isolated feature preview
+
+Based on the Pages revision `0266ff3`. Replaced the pixel masthead with a
+static rail mark and added a calibrated Memory Core stage, layered control
+surfaces, a responsive statistics strip, distinct search and detail treatments
+and numbered settings panels. Adjusted seeded illumination, not renderer
+budgets. Dropped the unused VT323 preload. No changes to the opening timeline,
+game profile implementation, service worker, authentication or data paths.
+
+Compared production opening frames with local desktop, tablet and phone
+screens using the existing synthetic archive. Bounded the decorative layer
+after a width probe exposed horizontal overflow and removed the redundant
+keyboard hint on narrow tablets. The feature branch is for review only;
+no live owner/provider operation, merge or deployment.
+
+On touch screens use a tiled scan pattern, short light falloff, unfiltered
+search and film/TV backdrops and flat missing-cover plates in the Steam
+index. Preserve the dedicated game dialog. Six long iPhone-profile WebKit
+flows exceeded the original limits before tuning, passed against the original
+build, then passed after tuning with unchanged timeouts. Exercised 520
+synthetic Steam rows at 320px and desktop width, including opening the
+last record, history and focus return, filtering and hiding ignored rows.
+Device profiles do not establish physical Safari or Home Screen performance.

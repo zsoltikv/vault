@@ -1,0 +1,550 @@
+/* Keys, recessed fields and positive action. Keep chrome off game profiles. */
+.workspace :is(.input-shell, .dashboard-search, .global-search),
+.workspace .steam-search input[type="search"],
+.workspace
+  :is(.collection-tools, .steam-shelf-controls, .steam-row > .steam-status)
+  select,
+.workspace .backup-settings input {
+  border-color: var(--glass-edge);
+  background-color: #100e10;
+  box-shadow: var(--recess);
+  caret-color: var(--phosphor);
+}
+.workspace :is(.dashboard-search, .global-search) {
+  border: 1px solid var(--glass-edge);
+  background: var(--glass);
+  color: #e0dcdd;
+  box-shadow: var(--glass-depth);
+}
+.workspace .dashboard-search {
+  position: relative;
+  gap: 17px;
+  padding-inline: 18px;
+  min-height: 52px;
+  border-color: #77686b;
+}
+.dashboard-search::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: -1px;
+  background:
+    var(--registration) left bottom,
+    var(--registration) left bottom,
+    var(--registration) right bottom,
+    var(--registration) right bottom;
+  background-repeat: no-repeat;
+  background-size:
+    10px 1px,
+    1px 10px;
+}
+.workspace .dashboard-search span {
+  font-size: 14px;
+}
+.workspace .input-shell svg,
+.search-browse svg {
+  color: var(--phosphor);
+}
+.workspace
+  :is(.global-search, .dashboard-search, .input-shell, .steam-search input):is(
+    :hover,
+    :focus-within
+  ) {
+  border-color: var(--key-light);
+  box-shadow:
+    var(--halation),
+    inset 0 0 18px var(--ember);
+}
+.workspace .collection-tools > button,
+.access .origin-enter,
+.workspace .backup-settings > button:first-of-type:not(:disabled) {
+  color: white;
+  background: linear-gradient(#c31a38, #930b23);
+  border: 1px solid #ed4e67;
+  box-shadow:
+    inset 0 1px #ffbbc540,
+    0 3px 18px #fe0f301a;
+  font: 600 14px/1.3 var(--interface);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.access .origin-enter {
+  padding-inline: 20px;
+  min-height: 48px;
+}
+.workspace .collection-tools > button:hover,
+.access .origin-enter:hover,
+.workspace .backup-settings > button:first-of-type:enabled:hover {
+  background: linear-gradient(#d01f3a, #a50b24);
+  box-shadow: var(--halation);
+  border-color: var(--key-light);
+}
+.workspace :is(.settings-section, .steam-sync-actions, .collection-more) button,
+.origin .access button {
+  border-radius: 2px;
+}
+.workspace
+  :is(.steam-sync-actions, .settings-section, .collection-more)
+  button {
+  font: 500 14px/1.35 var(--interface);
+}
+.workspace
+  :is(.settings-section, .steam-sync-actions, .collection-more)
+  button:disabled {
+  opacity: 0.64;
+  cursor: default;
+}
+.workspace
+  :is(.collection-tools, .steam-shelf-controls, .steam-row > .steam-status)
+  select {
+  font-size: 15px;
+  color: #e5e2e4;
+}
+.workspace
+  :is(.collection-tools, .steam-shelf-controls, .steam-row > .steam-status)
+  select:is(:hover, :focus-visible) {
+  border-color: var(--phosphor);
+}
+.workspace :is(.archive-nav, .collection-tabs) a:focus-visible {
+  outline-offset: -2px;
+}
+.workspace
+  :is(
+    .input-shell:focus-within,
+    .settings-section :focus-visible,
+    .archive-header :focus-visible,
+    .collection-tools :focus-visible:not(input),
+    .dashboard-search:focus-visible
+  ),
+.origin button:focus-visible {
+  outline-color: var(--key-light);
+}
+
+/* Index rails and registration marks. Leave every poster at source color. */
+.workspace .collection-tools,
+.steam-shelf-controls {
+  border-color: var(--etch);
+}
+.results-count,
+.steam-result-count {
+  gap: 9px;
+  display: flex;
+  align-items: center;
+  letter-spacing: 0.1em;
+}
+.results-count::before,
+.steam-result-count::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  flex: none;
+  background: var(--phosphor);
+  box-shadow: var(--bloom);
+}
+.workspace .gallery-grid .media-tile-art,
+.workspace .watch-rail .feature-link,
+.steam-index .steam-row .media-tile-art {
+  position: relative;
+}
+.gallery-grid .media-tile-art::after,
+.watch-rail .feature-link::after,
+.steam-index .media-tile-art::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border: 1px solid #ffffff19;
+  background: linear-gradient(135deg, #ffe6db6e 0 4px, transparent 4px) top
+    left/9px 9px no-repeat;
+}
+.workspace .gallery-grid .media-tile:is(:hover, :focus-visible) .media-tile-art,
+.workspace .watch-rail .feature-link:is(:hover, :focus-visible),
+.steam-index .steam-row:focus-within .media-tile-art {
+  border-color: var(--phosphor);
+  box-shadow: var(--halation);
+}
+:is(.gallery-grid, .steam-row > .media-tile-art, .tmdb-card-poster)
+  .poster-fallback {
+  background:
+    var(--raster), radial-gradient(ellipse at center, #28141c, transparent 70%),
+    #0a090b;
+}
+:is(.gallery-grid, .steam-row > .media-tile-art, .tmdb-card-poster)
+  .poster-fallback
+  svg {
+  color: var(--phosphor);
+  padding: 10px;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #944255;
+  border-radius: 50%;
+  margin: 0;
+}
+.workspace .gallery-grid .tile-arrow {
+  color: white;
+  background: #9c0e29;
+}
+.tile-status::before {
+  border-radius: 1px;
+}
+.tile-status[data-status="Watching"]::before {
+  box-shadow: var(--bloom);
+}
+.workspace .editorial-row:is(:hover, :focus-visible),
+.workspace .search-archive-row:is(:hover, :focus-visible) {
+  background: linear-gradient(90deg, var(--ember), transparent);
+  border-color: var(--phosphor);
+}
+.dashboard-index section {
+  border-color: var(--glass-edge);
+}
+.workspace .dashboard-index .editorial-year {
+  font: var(--read-label);
+  color: var(--silver);
+}
+.workspace .collection-tabs a[aria-current],
+.workspace .search-tabs button[aria-pressed="true"] {
+  color: var(--ivory);
+  border-color: var(--phosphor);
+  background: linear-gradient(transparent 35%, var(--ember));
+}
+.workspace .steam-sync-disclosure,
+.workspace .backup-settings .restore-review {
+  background: var(--glass);
+  box-shadow: var(--glass-depth);
+  border: 1px solid var(--etch);
+  border-left: 2px solid var(--phosphor);
+}
+.steam-sync-disclosure summary {
+  font: 500 15px/1.5 var(--interface);
+}
+.steam-sync-disclosure[open] summary {
+  border-bottom: 1px solid var(--etch);
+  margin-bottom: 14px;
+}
+.workspace .steam-sync-disclosure .steam-sync {
+  margin-block: 0;
+}
+.steam-sync-disclosure .steam-facts > div {
+  border-bottom: 1px solid var(--etch);
+  padding-bottom: 12px;
+}
+.steam-sync-disclosure .steam-facts dt {
+  margin-bottom: 5px;
+}
+@media (max-width: 700px) {
+  .steam-sync-disclosure .steam-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .steam-sync-disclosure .steam-facts > div:nth-child(n + 3) {
+    grid-column: 1/-1;
+  }
+}
+.steam-sync-disclosure .steam-facts dd {
+  font: var(--read-label);
+  font-size: 14px;
+}
+.workspace .steam-index .steam-row {
+  padding-inline: clamp(12px, 1.4vw, 24px);
+}
+.steam-index:not(.perfect-index) .steam-row:nth-child(odd) {
+  background: #100e11;
+}
+.workspace .steam-index .steam-detail-trigger strong {
+  font: 500 clamp(20px, 1.8vw, 32px)/1.15 var(--interface);
+  letter-spacing: -0.035em;
+}
+.workspace .steam-index .steam-row:is(:hover, :focus-within) {
+  box-shadow: inset 2px 0 var(--phosphor);
+  background-color: #211015;
+}
+.perfect-index .steam-row {
+  background:
+    var(--raster), radial-gradient(ellipse at 5% 0, #48121b99, transparent 55%),
+    #100e10;
+}
+.workspace
+  .steam-index
+  .steam-row
+  > .steam-status[data-assigned="true"]
+  select {
+  border-left-color: var(--phosphor);
+}
+.steam-index .steam-detail-trigger svg {
+  color: var(--phosphor);
+}
+
+/* Numbered control rack. */
+.workspace .settings .settings-section {
+  background: linear-gradient(115deg, #161316, #0c0b0d 55%, #100e10);
+  border: 1px solid var(--etch);
+  box-shadow: var(--glass-depth);
+  padding: clamp(20px, 2.4vw, 36px);
+  margin: 0 0 14px;
+  row-gap: 12px;
+}
+.workspace .settings .settings-section:focus-within {
+  border-color: var(--glass-edge);
+  box-shadow: inset 2px 0 var(--phosphor);
+}
+.workspace .settings-section h2 {
+  font-size: clamp(22px, 2.05vw, 32px);
+}
+.workspace .settings-section h2::before {
+  content: counter(chapter, decimal-leading-zero) / "";
+  background: linear-gradient(90deg, var(--beam), transparent) 30px center/62px
+    1px no-repeat;
+}
+.workspace .settings-section p {
+  max-width: 68ch;
+  color: #c5c1c5;
+}
+.workspace .settings-section p[role="alert"] {
+  color: var(--error);
+}
+.workspace .motion-setting input:checked {
+  box-shadow: var(--halation);
+}
+.workspace .backup-settings input::file-selector-button {
+  color: var(--ivory);
+  background: var(--glass);
+}
+.workspace .settings-section a {
+  text-decoration-color: var(--phosphor);
+}
+.workspace .settings-section a:hover {
+  color: var(--key-light);
+}
+
+/* Search and film / TV detail; the dedicated game sheet owns its dialog. */
+.workspace dialog:not(:has(.igdb-detail)) {
+  background:
+    radial-gradient(ellipse 75% 205px at 12% 0, #370b14a6, transparent), #090809;
+  box-shadow: 0 24px 80px #000b;
+  border-top: 1px solid var(--phosphor);
+}
+.workspace dialog:not(:has(.igdb-detail)) > header {
+  background: var(--raster), linear-gradient(115deg, #240c12, #0e0b0e 55%);
+  border-bottom: 1px solid var(--etch);
+}
+.workspace .cinematic-detail:not(:has(.igdb-detail)) header h2 {
+  font-size: clamp(25px, 3.55vw, 52px);
+}
+.workspace .search-section-head h3 {
+  font-size: clamp(18px, 1.6vw, 23px);
+}
+.workspace .search-mast h2 {
+  font-size: clamp(23px, 2.65vw, 38px);
+}
+.workspace .search-field input {
+  caret-color: var(--phosphor);
+}
+.workspace .search-field:focus-within {
+  border-color: var(--key-light);
+  box-shadow:
+    0 1px var(--beam),
+    0 12px 22px -14px #ff123a6e;
+}
+.workspace .search-tabs button {
+  padding-inline: 9px;
+}
+.workspace .search-dialog .tmdb-card-info strong {
+  font: 500 16px/1.3 var(--interface);
+}
+.workspace .search-dialog .tmdb-card:focus-within {
+  border-color: var(--phosphor);
+}
+.workspace .tmdb-detail-badges .archive-label::before {
+  background: var(--ticks);
+  height: 12px;
+  width: 15px;
+}
+.workspace
+  dialog:not(:has(.igdb-detail))
+  :is(.movie-status-row, .movie-add-row)
+  button {
+  font: 500 15px/1.35 var(--interface);
+  background: var(--glass);
+}
+.workspace
+  dialog:not(:has(.igdb-detail))
+  :is(.movie-status-row button, .season-toggle)[aria-pressed="true"] {
+  color: var(--ivory);
+  background: linear-gradient(110deg, #5b111f, #2b1017);
+  border-color: var(--phosphor);
+  box-shadow: inset 2px 0 var(--beam);
+}
+dialog:not(:has(.igdb-detail)) .movie-confirm {
+  background: #210e13;
+  border-color: #913246;
+}
+.tmdb-detail .tmdb-season-item {
+  border-color: var(--etch);
+}
+.workspace .tmdb-detail .tmdb-season-progress-summary {
+  font: var(--read-label);
+}
+.workspace
+  :is(.dashboard-program, .collection, .search-body)
+  .quiet:not(.igdb-detail *),
+.workspace .collection > .archive-empty,
+.workspace .steam-collection > p[role="status"] {
+  background: linear-gradient(95deg, #1d1318, #100e11);
+  border: 1px solid var(--etch);
+  border-left: 2px solid var(--phosphor);
+  padding: 16px;
+  color: var(--paper);
+  font: 400 15px/1.55 var(--interface);
+}
+.workspace
+  :is(.settings-section, .tmdb-detail, .search-body, .steam-sync-disclosure)
+  p:is([role="alert"], [role="status"]):not(:empty) {
+  padding: 10px 14px;
+  border-inline-start: 2px solid currentColor;
+  background: #ffffff08;
+}
+.workspace .skeleton:not(.igdb-detail *) {
+  position: relative;
+  overflow: hidden;
+  background: var(--raster), var(--glass);
+}
+@media (max-width: 700px) {
+  .workspace
+    :is(.collection-tools, .steam-shelf-controls, .steam-row > .steam-status)
+    select {
+    font-size: 16px;
+    padding-left: 9px;
+  }
+  .workspace .settings .settings-section {
+    padding: 18px 15px;
+  }
+  .workspace .search-tabs button {
+    padding-inline: 6px;
+  }
+  .workspace .steam-index .steam-row {
+    padding-inline: 10px;
+  }
+  .workspace .steam-result-count {
+    letter-spacing: 0.04em;
+  }
+  .workspace .dashboard-search span {
+    font-size: 13px;
+  }
+}
+@media (max-width: 370px) {
+  .workspace .collection-tools select,
+  .workspace .collection-tools > button {
+    font-size: 13px;
+  }
+  .workspace .search-tabs button {
+    padding-inline: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vault-layout:not([data-collection-motion="paused"])
+    :is(
+      .metrics a,
+      .archive-nav a,
+      .access button,
+      .metric-number,
+      .collection-tabs a
+    ) {
+    transition:
+      color var(--ignite),
+      background-color var(--ignite),
+      border-color var(--ignite);
+  }
+  .workspace:not([data-collection-motion="paused"])
+    .archive-nav
+    [aria-current]::after {
+    animation: illuminate var(--ignite);
+  }
+  .workspace:not([data-collection-motion="paused"])
+    .feature-link
+    .trace-progress {
+    transform-origin: left;
+    animation: illuminate var(--acquire);
+  }
+  .workspace:not([data-collection-motion="paused"])
+    :is(.tmdb-detail, .settings-section, .steam-sync-disclosure)
+    p[role="status"]:not(:empty) {
+    animation: archive-cut var(--ignite);
+  }
+  .workspace:not([data-collection-motion="paused"])
+    .skeleton:not(.igdb-detail *)::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 2px;
+    background: var(--hairbeam);
+    animation: read-head 1.4s ease-out 2 both;
+  }
+  @keyframes illuminate {
+    from {
+      opacity: 0.4;
+      transform: scaleX(0.3);
+    }
+  }
+  @keyframes read-head {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(100%);
+    }
+  }
+}
+.vault-layout
+  :is(
+    .access,
+    .collection-tools,
+    .settings-section,
+    .search-tabs,
+    .tmdb-detail,
+    .steam-sync-actions
+  )
+  button:enabled:active {
+  box-shadow: var(--recess);
+  border-color: var(--key-light);
+}
+@media (forced-colors: active) {
+  .archive-wordmark {
+    color: CanvasText;
+    filter: none;
+  }
+  .workspace :is([aria-current], [aria-pressed="true"]) {
+    text-decoration: underline;
+  }
+}
+@media (max-width: 350px) {
+  .origin .access {
+    gap: 6px;
+  }
+  .access .origin-enter {
+    padding-inline: 10px;
+    gap: 8px;
+  }
+  .workspace .collection-tools > button {
+    padding-inline: 3px;
+    gap: 3px;
+  }
+}
+/* Avoid sampling a full high-DPI backdrop behind an opaque touch sheet. */
+@media (pointer: coarse) {
+  .workspace.vault-layout dialog:not(:has(.igdb-detail))::backdrop {
+    backdrop-filter: none;
+    background: #040305ee;
+  }
+  .workspace dialog:not(:has(.igdb-detail)) {
+    box-shadow: none;
+  }
+
+  /* Do not build a raster and radial light for each absent Steam cover. */
+  .steam-row > .media-tile-art .poster-fallback {
+    background: #100e11;
+  }
+  .workspace .steam-index .steam-row > .steam-status select {
+    box-shadow: none;
+  }
+}

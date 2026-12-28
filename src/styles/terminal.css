@@ -1,155 +1,206 @@
-/* The archive shell: a pixel display over the original Astral stage. */
-.origin h1,
-.workspace :is(.hero-heading, .collection-heading) h1,
-.workspace
-  :is(
-    .cinematic-detail header,
-    .search-mast,
-    .settings-section,
-    .dashboard-program,
-    .dashboard-index
-  )
-  h2,
-.workspace .search-section-head h3,
-.workspace .steam-profile h2,
-.workspace .steam-detail-trigger strong {
-  font-family: var(--terminal);
-  letter-spacing: 0;
-  font-weight: 400;
+/* Shell, navigation and overview. Game sheets retain their own type ramp. */
+.origin .origin-masthead,
+.workspace .archive-header {
+  background: linear-gradient(110deg, #10090b, #080708 48%, #10090b);
+  border-color: var(--etch);
 }
-.workspace :is(h1, h2) em {
-  font-style: normal;
-}
-.origin h1 {
-  margin: 0;
-  line-height: 0.75;
-}
-.archive-brand {
-  font: 400 40px/0.95 var(--terminal);
-  letter-spacing: 0.025em;
-  gap: 8px;
-}
-.archive-brand svg {
-  color: var(--signal);
+.archive-brand .archive-wordmark {
+  width: clamp(96px, 9vw, 140px);
 }
 .archive-brand .brand-sub {
   margin-left: 6px;
-  border-color: var(--line);
+  border-color: var(--glass-edge);
+  font-size: 10px;
 }
 .workspace .archive-nav a,
 .workspace .global-search span,
 .workspace .collection-tabs a,
 .workspace .dashboard-search span,
 .access .origin-enter {
-  font: var(--readout);
+  font: var(--read-label);
   text-transform: uppercase;
-  letter-spacing: 0.035em;
+  letter-spacing: 0.13em;
 }
 .workspace .archive-nav a[aria-current]::after {
-  height: 3px;
-  background:
-    linear-gradient(to right, var(--accent) 72%, transparent 72%) left/100% 100%
-      no-repeat,
-    var(--ticks);
+  height: 2px;
+  background: var(--hairbeam);
+  box-shadow: var(--bloom);
 }
 @media (min-width: 701px) {
   .workspace .archive-nav {
-    gap: clamp(14px, 2vw, 36px);
+    gap: clamp(15px, 2.4vw, 48px);
   }
   .workspace .archive-nav a[aria-current]::before {
     content: "";
     width: 6px;
-    height: 10px;
+    height: 6px;
     position: absolute;
-    left: -10px;
-    background: var(--signal);
-    clip-path: polygon(
-      0 0,
-      50% 0,
-      50% 25%,
-      100% 25%,
-      100% 75%,
-      50% 75%,
-      50% 100%,
-      0 100%
-    );
+    left: -13px;
+    border-radius: 50%;
+    background: var(--phosphor);
+    box-shadow: var(--bloom);
+  }
+  .workspace .archive-nav a:hover::after {
+    transform: scaleX(1);
   }
 }
-.origin .core {
-  margin-inline: 0;
+@media (min-width: 701px) and (max-width: 950px) {
+  .workspace .archive-nav a {
+    font-size: 11px;
+    letter-spacing: 0.04em;
+  }
+  .workspace .archive-header {
+    gap: 12px;
+  }
+  .workspace .archive-nav a[aria-current]::before {
+    left: -9px;
+    width: 4px;
+    height: 4px;
+  }
 }
-.workspace .hero-heading h1 {
-  font-size: clamp(42px, 6.35vw, 120px);
-  line-height: 0.84;
-  white-space: normal;
+@media (max-width: 700px) {
+  .workspace .archive-nav {
+    background: linear-gradient(#171114, #070607 72%);
+    box-shadow: 0 -4px 14px #0006;
+  }
+  .workspace .archive-nav a {
+    font: 500 clamp(10px, 2.85vw, 13px)/1.3 var(--interface);
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .workspace .archive-nav a[aria-current]::after {
+    inset: -1px 18% auto;
+  }
+  .workspace .collection-tabs a {
+    font: 500 12px/1.35 var(--interface);
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .archive-brand .brand-sub {
+    font-size: 9px;
+  }
 }
-.workspace .hero-heading h1 em {
-  color: var(--signal);
-}
-.hero-heading h1::after,
-.origin h1::after {
-  content: "";
-  display: inline-block;
-  width: 0.32em;
-  height: 0.1em;
-  background: var(--signal);
-  margin-left: 0.06em;
-}
-.workspace .hero-heading .archive-label,
-.workspace .core-heading .archive-label {
-  display: flex;
-  align-items: center;
-  font: var(--readout);
-  text-transform: uppercase;
-  color: var(--silver);
-  gap: 10px;
-  letter-spacing: 0.08em;
-  margin: 0 0 10px;
-}
-:is(.hero-heading, .core-heading) .archive-label::before,
-.workspace .watch-heading h2::before,
-.steam-detail-section > h3::before {
-  content: "";
-  display: inline-block;
-  width: 15px;
-  height: 12px;
-  background: var(--ticks);
-}
-.workspace .watch-heading h2::before {
-  margin-right: 12px;
-}
-.core-surface::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(circle, #ece7dc36 0.85px, transparent 1px)
-    center / 18px 18px;
-  mask-image: radial-gradient(ellipse, #000 20%, transparent 72%);
-}
-.core-label i,
-.tile-status::before {
-  border-radius: 0;
+@media (max-width: 340px) {
+  .archive-brand .brand-sub {
+    display: none;
+  }
 }
 .workspace .metrics {
-  background: linear-gradient(90deg, transparent, #111114 48%, transparent);
-  border-block: var(--rule);
+  position: relative;
+  border: 1px solid var(--glass-edge);
+  background: var(--raster), var(--glass);
+  box-shadow: var(--glass-depth);
+}
+.metrics::before,
+.metrics::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+.metrics::before {
+  inset: -1px 12% auto;
+  height: 1px;
+  background: var(--hairbeam);
+  box-shadow: 0 0 12px #ff33485e;
+}
+.metrics::after {
+  inset: auto 1% 0;
+  height: 5px;
+  background:
+    repeating-linear-gradient(90deg, #ffdad932 0 1px, transparent 1px 32px),
+    repeating-linear-gradient(90deg, #ffdad916 0 1px, transparent 1px 4px)
+      bottom/100% 2px no-repeat;
+}
+.workspace .metrics a {
+  padding-inline: clamp(14px, 2vw, 36px);
 }
 .metric-number {
-  font-family: var(--terminal);
-  letter-spacing: 0;
+  font: 500 clamp(30px, 2.6vw, 50px)/1 var(--interface);
+  letter-spacing: -0.05em;
+  color: #e4e1e2;
 }
+.metric-label {
+  color: #c7c1c4;
+}
+.metric-icon,
 .metric-link,
 .workspace .dashboard-search svg,
 .search-field > svg {
-  color: var(--signal);
+  color: var(--phosphor);
+}
+.metric-icon {
+  width: 26px;
+  height: 26px;
 }
 .metrics a:is(:hover, :focus-visible) .metric-number {
-  color: var(--signal);
+  color: var(--phosphor);
+  text-shadow: var(--halation);
+}
+.workspace
+  :is(
+    .settings-section,
+    .dashboard-program,
+    .dashboard-index,
+    .search-mast,
+    .steam-profile
+  )
+  h2,
+.workspace .search-section-head h3 {
+  font-family: var(--interface);
+  font-weight: 500;
+  letter-spacing: -0.04em;
+}
+.workspace :is(.dashboard-program, .dashboard-index) h2 {
+  font-size: clamp(22px, 2.2vw, 36px);
+}
+.workspace h2 em {
+  font-style: normal;
+}
+.watch-heading a {
+  font: var(--read-label);
 }
 .workspace .watch-rail .feature-link,
 .workspace .gallery-grid .media-tile-art {
   border-radius: 0;
+}
+.workspace .watch-rail .feature-link {
+  border-color: var(--glass-edge);
+}
+.watch-rail .feature-art::after {
+  background: linear-gradient(
+    transparent 27%,
+    #0602057a calc(100% - 84px),
+    #070506f7
+  );
+}
+.feature-link .trace-progress {
+  --accent: var(--beam);
+}
+@media (max-width: 700px) {
+  .workspace .metrics a:nth-child(n) {
+    padding-inline: clamp(7px, 2.8vw, 16px);
+    column-gap: 8px;
+  }
+  .metric-number {
+    font-size: 26px;
+  }
+  .metric-icon {
+    width: 19px;
+    height: 19px;
+  }
+  .metric-label {
+    letter-spacing: 0.035em;
+    overflow-wrap: anywhere;
+  }
+  .workspace .watch-heading h2::before {
+    display: none;
+  }
+  .workspace .watch-heading h2 {
+    font-size: clamp(18px, 5vw, 25px);
+  }
+  .watch-heading a {
+    font: 500 12px/1.2 var(--interface);
+  }
 }
 .workspace .gallery-grid .media-tile .media-tile-body {
   padding-top: 10px;
@@ -165,13 +216,14 @@
 .shelf-position::after {
   content: "";
   flex: 1;
-  border-top: var(--hairline);
+  height: 1px;
+  background: linear-gradient(to right, currentColor 0 8px, var(--etch) 8px);
 }
 .gallery-grid .media-tile:is(:hover, :focus-visible) .shelf-position {
   color: var(--signal);
 }
 .gallery-grid .media-tile:is(:hover, :focus-visible) .shelf-position::after {
-  border-color: currentColor;
+  background: var(--hairbeam);
 }
 .workspace .gallery-grid .media-tile strong {
   font: 500 clamp(16px, 1.22vw, 22px)/1.3 var(--interface);
@@ -204,20 +256,9 @@
   border-color: var(--line);
   border-left: 3px solid var(--signal);
 }
-.workspace .steam-sync-disclosure {
-  border: var(--rule);
-  border-left: 3px solid var(--accent);
-}
-.steam-sync-disclosure summary {
-  font: var(--readout);
-  letter-spacing: 0.03em;
-}
 .workspace .settings-section h2::before {
-  font: var(--readout);
+  font: var(--read-label);
   color: var(--signal);
-}
-.workspace .settings-section:focus-within {
-  border-color: var(--signal);
 }
 .workspace
   :is(button, input, select, .input-shell, dialog, kbd):not(
@@ -225,12 +266,6 @@
   ),
 .workspace :is(.cinematic-detail > header, .search-mast) button {
   border-radius: 0;
-}
-.workspace .input-shell,
-.workspace .dashboard-search,
-.workspace .global-search {
-  border: var(--rule);
-  background: var(--panel);
 }
 .workspace :is(.global-search, .dashboard-search, select):hover,
 .workspace .input-shell:focus-within,
@@ -260,7 +295,6 @@
   letter-spacing: 0;
 }
 .workspace .search-section-head h3 {
-  font-size: 24px;
   line-height: 1.05;
 }
 .workspace .search-archive-row:focus-within {
@@ -281,40 +315,6 @@
     transparent 10px 12px
   );
 }
-@media (max-width: 850px) and (min-width: 701px) {
-  .workspace .archive-nav a {
-    font-size: 17px;
-  }
-  .workspace .archive-header {
-    gap: 12px;
-  }
-}
-@media (max-width: 700px) {
-  .workspace .hero-heading h1 {
-    font-size: min(13.65vw, 88px);
-  }
-  .workspace .archive-nav a {
-    font-size: clamp(15px, 4.35vw, 19px);
-    letter-spacing: 0;
-    text-transform: none;
-  }
-  .workspace .archive-nav a[aria-current]::after {
-    inset: -1px 18% auto;
-  }
-  .workspace .collection-tabs a {
-    font-size: clamp(16px, 4.35vw, 19px);
-  }
-  .workspace .hero-heading .archive-label {
-    font-size: 17px;
-  }
-  .workspace .watch-heading h2::before {
-    display: none;
-  }
-  .workspace .steam-status select,
-  .workspace .steam-shelf-controls select {
-    font-size: 16px;
-  }
-}
 @media (forced-colors: active) {
   .trace-progress {
     mask-image: none;
@@ -325,7 +325,6 @@
 .workspace .steam-search input[type="search"] {
   font: 400 16px/1.35 var(--interface);
   letter-spacing: normal;
-  background: var(--panel);
 }
 .workspace .input-shell input:focus-visible {
   outline: none;
@@ -336,13 +335,6 @@
 }
 .workspace .search-field input:focus-visible {
   outline-offset: -2px;
-}
-.workspace .collection-tools > button,
-.workspace .settings-section > button,
-.workspace .push-actions button,
-.workspace .steam-sync-actions button {
-  font: var(--readout);
-  letter-spacing: 0.025em;
 }
 .workspace .collection-tools > button:hover,
 .workspace .settings-section > button:hover,
@@ -355,7 +347,19 @@
     gap: 6px;
     padding-inline: 8px;
   }
-  .overview-hero .core {
-    margin-left: 0;
+  .workspace .metrics a {
+    padding-inline: 11px;
+    gap: 6px;
+  }
+  .metric-icon {
+    display: block;
+    width: 18px;
+    height: 18px;
+  }
+  .metric-link {
+    width: 13px;
+  }
+  .metric-label {
+    overflow-wrap: anywhere;
   }
 }
